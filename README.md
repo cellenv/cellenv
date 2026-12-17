@@ -33,7 +33,7 @@ make package   # 배포용 wheel (mosa-server에 콘솔 포함) → dist/
 make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
 ```
 
-운영(설정, 데이터·백업, 재시작, 로그, 보안, 업그레이드)은 [docs/ops/operations.md](docs/ops/operations.md), 구조는 [docs/architecture.md](docs/architecture.md).
+운영(설정, 데이터·백업, 재시작, 로그, 보안, 업그레이드)은 [docs/ops/operations.md](docs/ops/operations.md), 검증은 [docs/vnv.md](docs/vnv.md) (`make verify`), 구조는 [docs/architecture.md](docs/architecture.md).
 
 ## 공개(public) 전 체크리스트
 

@@ -142,7 +142,7 @@ export function Compose() {
                   <div className="row between"><b>{chanKey === 'channels' ? '자극 채널' : '입력 채널'} ({((params[chanKey] as number[]) ?? []).length}개 선택)</b>
                     <span className="small muted">회색: 정책상 금지 채널 · 클릭하거나 방향키와 스페이스로 선택</span></div>
                   <ChannelGrid selected={(params[chanKey] as number[]) ?? []} blocked={blocked}
-                               max={tpl.channels.max} onChange={(c) => setParams({ ...params, [chanKey]: c })} />
+                               max={tpl.channels?.max ?? undefined} onChange={(c) => setParams({ ...params, [chanKey]: c })} />
                 </div>
               )}
             </section>

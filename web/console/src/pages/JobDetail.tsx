@@ -44,11 +44,14 @@ export function JobDetail() {
   useEffect(() => {
     const ctl = new AbortController()
     setEvents([])
+    // The stream first replays every past event; refetch the job at most every 500 ms, not once per event.
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const soon = () => { if (!timer) timer = setTimeout(() => { timer = null; reload() }, 500) }
     streamEvents(id, -1, (ev) => {
       setEvents((xs) => [...xs, ev])
-      if (ev.kind === 'state' || ev.kind === 'progress' || ev.kind === 'cancel_requested' || ev.kind === 'health') reload()
-    }, ctl.signal).then(() => reload())
-    return () => ctl.abort()
+      if (ev.kind === 'state' || ev.kind === 'progress' || ev.kind === 'cancel_requested' || ev.kind === 'health') soon()
+    }, ctl.signal).then(() => reload(), () => {})
+    return () => { ctl.abort(); if (timer) clearTimeout(timer) }
   }, [id, reload])
 
   if (!job) return <div className="muted">불러오는 중…</div>
@@ -118,6 +121,13 @@ export function JobDetail() {
             <h2 style={{ margin: 0 }}>값</h2>
             <pre>{JSON.stringify(job.params, null, 2)}</pre>
             <div className="small muted">정책 digest <span className="mono">{job.policy.digest?.slice(0, 16)}</span></div>
+            {job.provenance && (
+              <div className="small muted">
+                실행 기록: 배양체 {job.provenance.culture.label}
+                {job.provenance.culture.div_days !== null && ` · DIV ${job.provenance.culture.div_days.toFixed(1)}일`}
+                {` · 직전 자극 오늘 ${job.provenance.stimulation_before_nc.today} nC, 어제 ${job.provenance.stimulation_before_nc.yesterday} nC`}
+                {job.provenance.device.agent_version && ` · 에이전트 ${job.provenance.device.agent_version}`}
+              </div>)}
           </section>
         </aside>
       </div>

@@ -25,6 +25,7 @@ from mosa.templates import REGISTRY
 from mosa_envelope import CultureStore, Policy, Pulse, evaluate, verify_chain
 from pydantic import ValidationError
 
+from .. import __version__
 from ..core.config import Settings
 from ..core.logging import log
 from ..db import Database
@@ -144,9 +145,10 @@ class Jobs:
         schedule = tpl().plan(cfg) or []
         report = evaluate(layers, schedule, culture["id"], health, self.store)
         if culture["status"] != "active":
+            ccode = "CULTURE_DEGRADED" if culture["status"] == "degraded" else "CULTURE_UNAVAILABLE"
             report["allowed"] = False
-            report["denied"].append("CULTURE_UNAVAILABLE")
-            report["checks"].append({"code": "CULTURE_UNAVAILABLE", "ok": False, "value": culture["status"], "limit": "active",
+            report["denied"].append(ccode)
+            report["checks"].append({"code": ccode, "ok": False, "value": culture["status"], "limit": "active",
                                      "unit": "", "source": ["culture"], "message": f"culture {culture['label']} is {culture['status']}"})
         out.update(report)
         out["estimate"]["duration_s"] = round(cfg.estimate_duration_s(), 1)
@@ -382,7 +384,8 @@ class Jobs:
             if self.can_start is not None and not self.can_start(job, dev):
                 continue
             lease = now + (job["estimate_s"] or 60) * self.s.lease_factor + 30
-            self.db.update("jobs", "id", job["id"], state="ASSIGNED", assigned_at=now, lease_until=lease)
+            self.db.update("jobs", "id", job["id"], state="ASSIGNED", assigned_at=now, lease_until=lease,
+                           provenance=self.provenance(job, dev, cul, now))
             self.audit.append("assign", "record", f"assigned to {dev['name']}", job_id=job["id"], culture_id=cul["id"],
                               device=dev["name"], lease_until=round(lease))
             self._event(job["id"], "state", state="ASSIGNED", device=dev["name"])
@@ -392,6 +395,22 @@ class Jobs:
                 self._start_inproc(job, cul)
             elif not self._assign_agent(job, dev, cul, lease):
                 self.db.update("jobs", "id", job["id"], state="QUEUED", assigned_at=None, lease_until=None)
+
+    def provenance(self, job: dict, dev: dict, cul: dict, now: float) -> dict:
+        """What research analysis needs on every run, fixed at assignment (design doc Part B, protocol item 5)."""
+        plated = cul.get("plated_at")
+        info = dev.get("info") or {}
+        return {
+            "culture": {"id": cul["id"], "label": cul["label"], "health": cul["health"],
+                        "div_days": round((now - plated) / 86400, 2) if plated else None},
+            "stimulation_before_nc": {"today": round(self.store.charge_on(cul["id"], now), 3),
+                                      "yesterday": round(self.store.charge_on(cul["id"], now - 86400), 3)},
+            "device": {"id": dev["id"], "name": dev["name"], "kind": dev.get("kind"), "driver": dev.get("driver"),
+                       "backend": info.get("backend"), "agent_version": dev.get("agent_version")},
+            "template": {"id": job["template"], "version": job["template_version"]},
+            "policy_digest": (job.get("policy") or {}).get("digest"),
+            "server_version": __version__,
+        }
 
     def assign_message(self, job: dict, cul: dict, lease: float) -> dict:
         return {"type": "assign", "run_id": job["id"], "job_id": job["id"], "template": job["template"],
@@ -463,7 +482,8 @@ class Jobs:
         if state == "QUEUED":
             self.db.update("jobs", "id", job_id, state="QUEUED", assigned_at=None, lease_until=None)
             return
-        self._finish(job_id, "REJECTED", code if code != "SAFETY_ENVELOPE" else "SAFETY_ENVELOPE", f"{code}: {reason}")
+        # Design doc: the device side refused it -> HW_REJECTED; the agent's own code stays in the message.
+        self._finish(job_id, "REJECTED", "HW_REJECTED", f"{code}: {reason}")
 
     def expect_bundle(self, job_id: str, sha256: str) -> str:
         self._expected_bundles[job_id] = sha256

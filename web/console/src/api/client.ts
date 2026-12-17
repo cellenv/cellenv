@@ -15,6 +15,11 @@ export const token = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
+/** What to do on 401. The research console asks for a token; an embedding app can send people to its own sign-in. */
+export const auth = {
+  onUnauthorized: (): string | null => window.prompt('이 서버는 API 토큰이 필요합니다. 관리자에게 받은 토큰을 입력하세요.'),
+}
+
 function headers(extra?: Record<string, string>): Record<string, string> {
   const h: Record<string, string> = { 'Content-Type': 'application/json', ...extra }
   const t = token.get()
@@ -26,7 +31,7 @@ function headers(extra?: Record<string, string>): Record<string, string> {
 export async function request<T>(path: string, init: RequestInit & { extra?: Record<string, string> } = {}, retried = false): Promise<T> {
   const res = await fetch(BASE + path, { ...init, headers: headers(init.extra) })
   if (res.status === 401 && !retried) {
-    const entered = window.prompt('이 서버는 API 토큰이 필요합니다. 관리자에게 받은 토큰을 입력하세요.')
+    const entered = auth.onUnauthorized()
     if (entered) { token.set(entered.trim()); return request<T>(path, init, true) }
   }
   if (!res.ok) {

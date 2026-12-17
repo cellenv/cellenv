@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from .api import agent_router, api_router
+from .api.errors import install as install_errors
 from .core.config import Settings, get_settings
 from .core.logging import log, now_ms, request_id, setup_logging
 from .services.lab import Lab
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log(logger, logging.INFO, "server stopped")
 
     app = FastAPI(title="Mosa server", version=__version__, lifespan=lifespan)
+    install_errors(app)
     app.state.settings = settings
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                        allow_methods=["*"], allow_headers=["*"])

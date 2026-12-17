@@ -15,7 +15,7 @@ export function Catalog() {
             <div className="row between"><h2 style={{ margin: 0 }}>{t.title || t.id}</h2><span className="mono muted">{t.id}@{t.version}</span></div>
             <div>{t.description}</div>
             <div className="small muted">
-              기본 실행 {dur(t.estimated_duration_s)} · {t.stimulates ? `자극 채널 ${t.channels.min}–${t.channels.max}개` : '자극 없음 (기록만)'}
+              기본 실행 {dur(t.estimated_duration_s)} · {!t.stimulates ? '자극 없음 (기록만)' : t.channels ? `자극 채널 ${t.channels.min ?? 1}–${t.channels.max ?? '제한 없음'}개` : '자극 있음'}
             </div>
             <div className="small">매개변수: {Object.keys(t.params.properties).map((k) => PARAM[k] ?? k).join(', ')}</div>
             <div className="row" style={{ marginTop: 'auto' }}>

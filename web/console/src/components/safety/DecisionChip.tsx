@@ -13,7 +13,7 @@ export function say(c: Check): string {
     case 'CHANNELS': return c.ok ? `${c.selected?.length ?? 0}개, 금지 채널 없음` : c.blocked?.length ? `금지 채널 포함: ${c.blocked.join(', ')}` : `채널 ${vl}, 한도 ${lm}`
     case 'HEALTH': return c.limit === null || c.limit === undefined ? `건강 ${num(c.value)} · 한도 그대로` : `건강 ${num(c.value)} · 한도 ×${num(c.limit)}`
     case 'CULTURE_BUDGET': return c.ok ? `오늘 ${vl} 사용 예정, 한도 ${lm}` : `오늘 누적 ${vl}가 한도 ${lm}를 넘습니다`
-    case 'CULTURE_UNAVAILABLE': return c.message
+    case 'CULTURE_UNAVAILABLE': case 'CULTURE_DEGRADED': return c.message
     default: return c.ok ? `${vl} (한도 ${lm})` : `요청 ${vl}가 한도 ${lm}를 넘습니다`
   }
 }

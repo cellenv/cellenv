@@ -106,7 +106,7 @@ def test_agent_own_check_is_final(server, tmp_path):
         job = c.post("/api/v1/jobs", json=body, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
         assert job["state"] == "QUEUED"
         done = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{job['id']}").json())["state"] not in ("QUEUED", "ASSIGNED") and j)
-        assert done["state"] == "REJECTED" and done["code"] == "SAFETY_ENVELOPE"
+        assert done["state"] == "REJECTED" and done["code"] == "HW_REJECTED" and "SAFETY_ENVELOPE" in done["error"]
         stages = [(a["stage"], a["decision"]) for a in c.get("/api/v1/audit", params={"job": job["id"]}).json()["items"]]
         assert ("admit", "deny") in stages
     finally:
@@ -118,3 +118,44 @@ def test_unknown_device_token_is_refused(server, tmp_path):
     time.sleep(1.0)
     assert agent.device_id is None
     agent.stop()
+
+
+# ---------------- failure paths (design doc Part A runbook) ----------------
+def _queued_on_offline_agent(server):
+    c = httpx.Client(base_url=server)
+    c.post("/api/v1/devices", json={"name": "CL1-B", "kind": "cl1"})
+    c.post("/api/v1/cultures", json={"label": "C-09", "device": "CL1-B"})
+    body = {"template": "stim_response", "device": "CL1-B", "culture": "C-09",
+            "params": {"channels": [27, 28], "trials": 4, "baseline_s": 1}}
+    return c, c.post("/api/v1/jobs", json=body, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+
+
+def test_offline_device_gets_no_work(server):
+    """Heartbeat missing -> no new assignment; the job waits in the queue instead of failing."""
+    c, job = _queued_on_offline_agent(server)
+    time.sleep(1.5)
+    j = c.get(f"/api/v1/jobs/{job['id']}").json()
+    assert j["state"] == "QUEUED" and j["assigned_at"] is None
+    assert c.get("/api/v1/devices").json()[1]["status"] != "online"
+
+
+def test_silent_agent_fails_the_run_as_agent_lost_without_retry(tmp_path):
+    """A RUNNING job whose agent stays silent past agent_lost_after_s ends FAILED (AGENT_LOST), never re-queued."""
+    from fastapi.testclient import TestClient
+    s = Settings(data_dir=tmp_path / "data", log_format="text", agent_lost_after_s=0.2, unreachable_after_s=0.1)
+    with TestClient(create_app(s)) as c:
+        dev = c.post("/api/v1/devices", json={"name": "CL1-C", "kind": "cl1"}).json()
+        c.post("/api/v1/cultures", json={"label": "C-10", "device": "CL1-C"})
+        body = {"template": "stim_response", "device": "CL1-C", "culture": "C-10",
+                "params": {"channels": [27, 28], "trials": 4, "baseline_s": 1}}
+        job = c.post("/api/v1/jobs", json=body, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+        lab = c.app.state.lab
+        past = time.time() - 5
+        lab.db.update("jobs", "id", job["id"], state="RUNNING", assigned_at=past, started_at=past, lease_until=past + 60)
+        lab.db.update("devices", "id", dev["id"], last_seen=past)
+        lab.jobs.watchdog()
+        j = c.get(f"/api/v1/jobs/{job['id']}").json()
+        assert j["state"] == "FAILED" and j["code"] == "AGENT_LOST"
+        lab.jobs.watchdog()
+        assert c.get(f"/api/v1/jobs/{job['id']}").json()["state"] == "FAILED"      # stays failed, no retry
+        assert any(a["code"] == "AGENT_LOST" for a in c.get(f"/api/v1/audit?job={job['id']}").json()["items"])

@@ -1,4 +1,4 @@
-.PHONY: setup test test-py test-web lint license proto proto-check e2e e2e-cl server agent console build start package image up mockups
+.PHONY: verify ui-smoke setup test test-py test-web lint license proto proto-check e2e e2e-cl server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -8,6 +8,10 @@ setup:     ## install everything: Python workspace (uv) + console (npm)
 
 # ---------- quality ----------
 test: test-py test-web
+verify: test license proto-check e2e  ## V&V gate (docs/vnv.md): unit + API + agent tests, types, license boundary, proto, end to end
+	@echo "verify: all checks passed"
+ui-smoke:  ## every console screen in Chrome against a running server: make ui-smoke URL=http://127.0.0.1:8700
+	node tests/ui/smoke.mjs $(or $(URL),http://127.0.0.1:8700)
 
 test-py:   ## Python tests, one package/app at a time (each must pass on its own)
 	for p in packages/mosa-envelope packages/mosa-core packages/mosa-protocol agents/mosa-agent-cl services/server; do uv run pytest -q $$p || exit 1; done
@@ -57,6 +61,7 @@ package: build  ## wheels in dist/: mosa-server wheel carries the built console
 	find services/server/src/mosa_server/static -mindepth 1 ! -name .gitkeep -delete
 	cp -R web/console/dist/. services/server/src/mosa_server/static/
 	for p in packages/mosa-envelope packages/mosa-core packages/mosa-protocol agents/mosa-agent-cl services/server; do uv build --wheel --out-dir dist $$p || exit 1; done
+	find services/server/src/mosa_server/static -mindepth 1 ! -name .gitkeep -delete   # keep dev runs from serving a stale copy
 
 image:     ## container image mosa-server:local (API + console)
 	docker build -f deploy/compose/Dockerfile -t mosa-server:local .

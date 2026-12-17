@@ -184,7 +184,9 @@ def test_roles_are_enforced(client):
     assert c.status_code == 201
     assert client.patch(f"/api/v1/cultures/{c.json()['id']}", json={"status": "degraded"}, headers=u["ops"]).json()["status"] == "degraded"
     r = client.post("/api/v1/jobs:validate", json={**SR, "culture": "C-01"}).json()
-    assert "CULTURE_UNAVAILABLE" in r["denied"]
+    assert "CULTURE_DEGRADED" in r["denied"]
+    client.patch(f"/api/v1/cultures/{c.json()['id']}", json={"status": "retired"}, headers=u["ops"])
+    assert "CULTURE_UNAVAILABLE" in client.post("/api/v1/jobs:validate", json={**SR, "culture": "C-01"}).json()["denied"]
 
 
 # ---------------- auth and restart ----------------
@@ -223,3 +225,26 @@ def test_signed_audit(tmp_path):
         assert c.get(f"/api/v1/audit/jobs/{job['id']}/verify").json()["signed"]
         csv = c.get("/api/v1/audit/export.csv").text
         assert csv.startswith("seq,time,stage") and job["id"] in csv
+
+
+# ---------------- run provenance and error shape (V&V additions) ----------------
+def test_provenance_recorded_on_every_run(client):
+    job = wait(client, submit(client, SR).json()["id"])
+    prov = client.get(f"/api/v1/jobs/{job['id']}").json()["provenance"]
+    assert prov["culture"]["id"] == job["culture_id"]
+    assert set(prov["stimulation_before_nc"]) == {"today", "yesterday"}
+    assert prov["template"] == {"id": "stim_response", "version": job["template_version"]}
+    assert prov["policy_digest"] and prov["server_version"]
+    # the next run on the same culture sees this run's charge as prior stimulation
+    later = wait(client, submit(client, SR).json()["id"])
+    before = client.get(f"/api/v1/jobs/{later['id']}").json()["provenance"]["stimulation_before_nc"]["today"]
+    assert before >= job["charge_nc"] > 0
+
+
+def test_errors_share_one_shape(client):
+    r = client.get("/api/v1/jobs/job_nope")
+    assert r.status_code == 404 and r.json()["detail"] == {"message": "no such job", "code": "NOT_FOUND"}
+    r = client.post("/api/v1/jobs:validate", json={"template": "stim_response"})       # params missing
+    assert r.status_code in (200, 422)
+    r = client.post("/api/v1/jobs", json={"nonsense": 1}, headers={"Idempotency-Key": "x"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "SPEC_INVALID" and r.json()["detail"]["message"]

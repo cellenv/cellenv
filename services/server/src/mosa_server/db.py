@@ -56,9 +56,13 @@ MIGRATIONS: list[str] = [
         prev TEXT NOT NULL, hash TEXT NOT NULL, sig TEXT);
     CREATE INDEX audit_job ON audit(job_id);
     """,
+    # 2: run provenance (design doc Part B protocol 5: culture, DIV, prior stimulation, versions on every run)
+    """
+    ALTER TABLE jobs ADD COLUMN provenance TEXT;
+    """,
 ]
 
-JSON_COLUMNS = {"params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "body", "data"}
+JSON_COLUMNS = {"provenance", "params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "body", "data"}
 
 
 class Database:

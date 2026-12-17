@@ -5,7 +5,7 @@ export interface Me { id: string; name: string; role: 'researcher' | 'approver' 
 
 export interface TemplateInfo {
   id: string; version: string; title: string; description: string; stimulates: boolean
-  estimated_duration_s: number | null; channels: { min: number; max: number }
+  estimated_duration_s: number | null; channels: { param: 'channels' | 'input_channels'; min: number | null; max: number | null } | null
   params: { properties: Record<string, ParamSchema>; required?: string[] }
   envelope: Record<string, unknown> | null
 }
@@ -58,6 +58,16 @@ export interface Job {
   policy: { digest: string | null; layers: { kind: string; name: string; digest: string }[]; denied: string[] }
   queue?: { position: number; wait_s: number; culture_rest_s?: number }
   events?: JobEvent[]
+  provenance?: Provenance | null
+}
+/** Fixed when the job is assigned: what research analysis needs on every run. */
+export interface Provenance {
+  culture: { id: string; label: string; health: number | null; div_days: number | null }
+  stimulation_before_nc: { today: number; yesterday: number }
+  device: { id: string; name: string; kind: string | null; driver: string | null; backend: string | null; agent_version: string | null }
+  template: { id: string; version: string }
+  policy_digest: string | null
+  server_version: string
 }
 export interface Manifest {
   format: string; state: string; files: { name: string; bytes: number; sha256: string }[]

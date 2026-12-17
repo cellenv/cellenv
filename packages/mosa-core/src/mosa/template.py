@@ -92,7 +92,8 @@ class Template(Generic[C]):
         """Catalog entry: what it does, how long a default run takes, what it needs."""
         doc = (cls.__doc__ or "").strip().splitlines()
         props = cls.Config.model_json_schema().get("properties", {})
-        ch = props.get("channels", {})
+        key = "channels" if "channels" in props else "input_channels" if "input_channels" in props else None
+        ch = props.get(key, {}) if key else {}
         try:
             default_cfg = cls.Config()
             est = default_cfg.estimate_duration_s()
@@ -101,7 +102,7 @@ class Template(Generic[C]):
         return {"id": cls.id, "version": cls.version, "title": cls.title or cls.id,
                 "description": doc[0] if doc else "", "stimulates": cls.stimulates,
                 "estimated_duration_s": est,
-                "channels": {"min": ch.get("minItems"), "max": ch.get("maxItems")} if ch else None}
+                "channels": {"param": key, "min": ch.get("minItems"), "max": ch.get("maxItems")} if ch else None}
 
 
 def firing_stats(window: SpikeWindow) -> dict:
