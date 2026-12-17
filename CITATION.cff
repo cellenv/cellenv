@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use the Mosa SDK in your research, please cite it as below."
+title: "Mosa SDK: vendor-neutral experiment templates, safety envelope and audit for cultured-neuron hardware"
+type: software
+authors:
+  - name: "The Mosa Authors"
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/SVAbel/mosa-sdk"
+keywords:
+  - organoid intelligence
+  - biocomputing
+  - multi-electrode array
+  - neural stimulation safety
+  - reproducibility

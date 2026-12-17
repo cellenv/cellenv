@@ -12,6 +12,8 @@
 - 배포 묶음: 콘솔을 포함한 `mosa-server` wheel, Dockerfile, compose.yaml.
 - `mosa-core`: `LocalRunner.run_one(job)` 공개 API.
 
+- 공개 준비: LICENSE·NOTICE·제3자 고지, SECURITY·CONTRIBUTING·CODE_OF_CONDUCT·TRADEMARKS·CITATION, PyPI 메타데이터, 릴리스 워크플로, `make license-report`.
+
 ### Changed
 - 저장소를 `packages/` (라이브러리) + `services/server`, `web/console` (애플리케이션) 구조로 정리.
 - 연구실 정책 예시를 `examples/policies/lab-policy.example.json`으로 이동.

@@ -8,7 +8,8 @@ COPY package.json package-lock.json ./
 COPY web/console/package.json web/console/
 RUN npm ci
 COPY web/console web/console
-RUN npm run build
+COPY scripts/console_licenses.mjs scripts/
+RUN npm run build && node scripts/console_licenses.mjs
 
 # ---- 2. python wheels ----
 FROM python:3.12-slim AS build

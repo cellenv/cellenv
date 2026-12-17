@@ -8,7 +8,7 @@ setup:     ## install everything: Python workspace (uv) + console (npm)
 
 # ---------- quality ----------
 test: test-py test-web
-verify: test license proto-check e2e  ## V&V gate (docs/vnv.md): unit + API + agent tests, types, license boundary, proto, end to end
+verify: test license license-report proto-check e2e  ## V&V gate (docs/vnv.md): unit + API + agent tests, types, license boundary, proto, end to end
 	@echo "verify: all checks passed"
 ui-smoke:  ## every console screen in Chrome against a running server: make ui-smoke URL=http://127.0.0.1:8700
 	node tests/ui/smoke.mjs $(or $(URL),http://127.0.0.1:8700)
@@ -24,6 +24,9 @@ lint:
 
 license:   ## `cl` may only be imported in agents/mosa-agent-cl
 	python3 scripts/license_check.py
+
+license-report:  ## runtime dependency licenses vs the allowlist in THIRD_PARTY_NOTICES.md
+	uv run python scripts/license_report.py --check
 
 proto:     ## regenerate proto/v1 from the code
 	uv run python scripts/gen_proto.py
@@ -50,8 +53,9 @@ agent:     ## a simulated device agent: make agent TOKEN=<device token from `mos
 console:   ## frontend dev server on :5173, proxies /api to :8700
 	npm run dev
 
-build:     ## build the console into web/console/dist
+build:     ## build the console into web/console/dist (with its third-party license texts)
 	npm run build
+	node scripts/console_licenses.mjs
 
 start: build  ## installed-style run: one process serves API + console on :8700
 	MOSA_CONSOLE_DIST=web/console/dist MOSA_POLICY_FILE=$(POLICY) uv run mosa-server
@@ -60,7 +64,7 @@ start: build  ## installed-style run: one process serves API + console on :8700
 package: build  ## wheels in dist/: mosa-server wheel carries the built console
 	find services/server/src/mosa_server/static -mindepth 1 ! -name .gitkeep -delete
 	cp -R web/console/dist/. services/server/src/mosa_server/static/
-	for p in packages/mosa-envelope packages/mosa-core packages/mosa-protocol agents/mosa-agent-cl services/server; do uv build --wheel --out-dir dist $$p || exit 1; done
+	for p in packages/mosa-envelope packages/mosa-core packages/mosa-protocol agents/mosa-agent-cl services/server; do uv build --out-dir dist $$p || exit 1; done
 	find services/server/src/mosa_server/static -mindepth 1 ! -name .gitkeep -delete   # keep dev runs from serving a stale copy
 
 image:     ## container image mosa-server:local (API + console)

@@ -1,0 +1,44 @@
+name: release
+
+# Push a tag like v0.1.0 to build every package and publish to PyPI.
+# Uses PyPI Trusted Publishing (OIDC): no API token in the repository.
+# One-time setup per project on pypi.org: add a pending publisher
+# (owner SVAbel, repo mosa-sdk, workflow release.yml, environment pypi)
+# for mosa-envelope, mosa-core, mosa-protocol, mosa-server and mosa-backend-cl.
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: make setup
+      - run: make verify
+      - run: make package          # wheels + sdists in dist/, console bundled into mosa-server
+      - run: uv run --with twine twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

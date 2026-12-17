@@ -35,17 +35,24 @@ make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
 
 운영(설정, 데이터·백업, 재시작, 로그, 보안, 업그레이드)은 [docs/ops/operations.md](docs/ops/operations.md), 검증은 [docs/vnv.md](docs/vnv.md) (`make verify`), 구조는 [docs/architecture.md](docs/architecture.md).
 
-## 공개(public) 전 체크리스트
+## 공개(public) 준비
 
-- [ ] 루트와 각 패키지에 LICENSE(Apache-2.0) 파일 추가
-- [ ] cl-sdk(CC-BY-NC-4.0 포함)와 CL1 EULA 관련 법률 검토, Cortical Labs 확인
-- [ ] `examples/policies/lab-policy.example.json` 수치가 예시임을 문서에 유지
-- [ ] git 기록에 비밀값이나 내부 정보가 없는지 확인
-- [ ] PyPI 패키지 이름 확인 (mosa-core, mosa-envelope, mosa-protocol, mosa-backend-cl)
+자세한 점검과 남은 결정은 [docs/release/open-source.md](docs/release/open-source.md).
+
+- [x] 루트와 각 패키지에 LICENSE(Apache-2.0), NOTICE, 제3자 고지(THIRD_PARTY_NOTICES.md)
+- [x] SECURITY, CONTRIBUTING(DCO), CODE_OF_CONDUCT, TRADEMARKS, CITATION.cff
+- [x] PyPI 메타데이터와 Trusted Publishing 릴리스 워크플로, `twine check --strict` 통과
+- [x] git 기록 비밀값 스캔
+- [x] PyPI 이름 5개 비어 있음 확인 (2026-12-18)
+- [ ] Cortical Labs 서면 확인 (어댑터 공개), "Mosa" 상표 검색
+- [ ] 저작권자 표기, GitHub·Hugging Face 조직 이름 결정
+
+**의료기기가 아니다.** 기관 윤리 승인, 장비 회사의 한도, 연구자의 판단을 대체하지 않는다. `examples/policies`의 수치는
+형식 예시이며 검증된 안전 기준이 아니다.
 
 ## 패키지 개요 (프로토타입 v3)
 
-| 패키지 | 내용 | 의존성 | 라이선스(제안) |
+| 패키지 | 내용 | 의존성 | 라이선스 |
 | --- | --- | --- | --- |
 | `mosa-envelope/` | **안전 범위 핵심 축.** 정책 명세(`mosa-envelope/1`), Guard(허용/거부와 사유 코드), 정책 교집합, 건강 점수 연동 축소, 배양체별 일일 누적 전하, 해시 체인·HMAC 감사 기록, CLI | 표준 라이브러리만 | Apache-2.0 |
 | `mosa-core/` | 템플릿, Device/Backend 인터페이스, 자체 시뮬레이터(`sim`), 로컬 큐, 결과 형식(`mosa-result/1`), CLI. 안전 검사는 mosa-envelope로 제출 시(preflight)와 자극 시(admit) 두 번 | mosa-envelope, pydantic, numpy | Apache-2.0 |
@@ -79,4 +86,4 @@ pip install -e "agents/mosa-agent-cl[cl-sim]"
 CL_SDK_ACCELERATED_TIME=1 CL_SDK_VISUALISATION=0 mosa run stim_response -p '{"channels":[27,28],"trials":10}' --backend cl
 ```
 
-라이선스 판단은 법률 자문이 아니다. 공개 전 Cortical Labs와 법률 검토로 확인한다.
+Apache-2.0. 라이선스 판단은 법률 자문이 아니다. 남은 확인 항목은 docs/release/open-source.md.
