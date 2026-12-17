@@ -1,0 +1,21 @@
+# Dev workspace only (not published). Each package under packages/ is released on its own.
+[project]
+name = "mosa-sdk-workspace"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["mosa-envelope", "mosa-core", "mosa-backend-cl", "mosa-server"]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "apps/server"]
+
+[tool.uv.sources]
+mosa-envelope = { workspace = true }
+mosa-core = { workspace = true }
+mosa-backend-cl = { workspace = true }
+mosa-server = { workspace = true }

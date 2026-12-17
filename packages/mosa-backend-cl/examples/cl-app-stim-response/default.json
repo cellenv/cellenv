@@ -1,0 +1,1 @@
+{"name": "default", "timeout_s": 600, "config_version": 1, "channels": [3, 7, 12], "pulse_width_us": 200, "amplitude_ua": 1.5, "trials": 20, "iti_s": 0.5, "window_ms": 100, "baseline_s": 5}

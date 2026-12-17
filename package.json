@@ -1,0 +1,10 @@
+{
+  "name": "mosa-sdk",
+  "private": true,
+  "workspaces": ["apps/console"],
+  "scripts": {
+    "dev": "npm run dev -w @mosa/console",
+    "build": "npm run build -w @mosa/console",
+    "typecheck": "npm run typecheck -w @mosa/console"
+  }
+}

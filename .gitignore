@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+mosa-runs/
+.DS_Store
+node_modules/
+apps/console/dist/
+.env
+.ruff_cache/
+apps/server/src/mosa_server/static/*
+!apps/server/src/mosa_server/static/.gitkeep
+mosa-data/

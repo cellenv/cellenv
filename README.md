@@ -1,0 +1,66 @@
+# mosa-sdk (연구 트랙, 오픈소스 예정)
+
+설치형 Mosa SDK와 설치형 콘솔 시안. 지금은 private이고, 아래 체크리스트를 마친 뒤 public으로 전환한다.
+호스팅 서비스(제품 트랙)는 별도 저장소 `mosa-cloud`에 있고, 이 저장소는 `mosa-cloud`를 참조하지 않는다.
+
+```
+packages/   Python 라이브러리 (mosa-envelope, mosa-core, mosa-backend-cl)
+apps/server   backend: 설치형 로컬 서버 (FastAPI, `mosa-server`)
+apps/console  frontend: 설치형 콘솔 (Vite + React + TS), design/mockups에 시안
+examples/   연구실 정책 예시
+docs/       구조(architecture.md), 운영(operations.md)
+Dockerfile, compose.yaml, .env.example   배포와 설정
+```
+
+## 빠른 시작 (uv + Python 3.12, Node 24)
+
+```bash
+make setup     # uv sync + npm install
+make test      # Python 테스트 27개 + 콘솔 타입 체크
+make e2e       # 자체 시뮬레이터로 stim_response 실행 + 감사 기록 검증
+make e2e-cl    # cl-sdk 시뮬레이터로 같은 템플릿 실행
+make start     # 콘솔 빌드 후 http://127.0.0.1:8700 에서 API + 콘솔 실행
+# 개발할 때는 터미널 두 개: make server (8700) / make console (5173)
+make package   # 배포용 wheel (mosa-server에 콘솔 포함) → dist/
+make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
+```
+
+운영(설정, 데이터·백업, 재시작, 로그, 보안, 업그레이드)은 [docs/operations.md](docs/operations.md), 구조는 [docs/architecture.md](docs/architecture.md).
+
+## 공개(public) 전 체크리스트
+
+- [ ] 루트와 각 패키지에 LICENSE(Apache-2.0) 파일 추가
+- [ ] cl-sdk(CC-BY-NC-4.0 포함)와 CL1 EULA 관련 법률 검토, Cortical Labs 확인
+- [ ] `examples/policies/lab-policy.example.json` 수치가 예시임을 문서에 유지
+- [ ] git 기록에 비밀값이나 내부 정보가 없는지 확인
+- [ ] PyPI 패키지 이름 확인 (mosa-core, mosa-envelope, mosa-backend-cl)
+
+## 패키지 개요 (프로토타입 v3)
+
+| 패키지 | 내용 | 의존성 | 라이선스(제안) |
+| --- | --- | --- | --- |
+| `mosa-envelope/` | **안전 범위 핵심 축.** 정책 명세(`mosa-envelope/1`), Guard(허용/거부와 사유 코드), 정책 교집합, 건강 점수 연동 축소, 배양체별 일일 누적 전하, 해시 체인·HMAC 감사 기록, CLI | 표준 라이브러리만 | Apache-2.0 |
+| `mosa-core/` | 템플릿, Device/Backend 인터페이스, 자체 시뮬레이터(`sim`), 로컬 큐, 결과 형식(`mosa-result/1`), CLI. 안전 검사는 mosa-envelope로 제출 시(preflight)와 자극 시(admit) 두 번 | mosa-envelope, pydantic, numpy | Apache-2.0 |
+| `mosa-backend-cl/` | 기기의 `cl` API로 Device 구현. cl-sdk는 선택 설치(`[cl-sim]`)만 | mosa-core | 자체 코드 Apache-2.0, NOTICE 참고 |
+
+## 확인한 것 (2026-12-17)
+
+- mosa-envelope: 테스트 8개 통과 (사유 코드, 정책 교집합·직렬화·digest, 속도·실행 예산, 재시작 후에도 유지되는 배양체 일일 예산, 건강 점수 축소·중단, 부작용 없는 preflight, 감사 기록 변조·삭제·잘못된 키 탐지).
+- mosa-core: 테스트 8개 통과. 연구실 정책으로 제출 단계 거절, 같은 배양체의 두 번째 작업이 일일 예산으로 거절, 결과 폴더의 `audit.jsonl` 체인 검증과 `manifest.json`의 `safety` 항목 확인.
+- mosa-backend-cl: cl-sdk 1.0.1 시뮬레이터에서 테스트 2개 통과.
+- 실기기(CL1)에서는 실행하지 않았다. `examples/policies/lab-policy.example.json`의 수치는 형식 예시이며 검증된 안전 기준이 아니다.
+
+## 실행
+
+```bash
+pip install -e packages/mosa-envelope -e packages/mosa-core
+mosa-envelope show examples/policies/lab-policy.example.json --health 0.6   # 건강 0.6일 때 실제 적용 범위
+mosa run stim_response -p '{"channels":[27,28],"trials":20}' --seed 1
+mosa-envelope verify mosa-runs/<run>/audit.jsonl                         # 감사 기록 무결성
+
+# CL 어댑터: CL1에서는 기기 내장 cl 사용, PC에서는 시뮬레이터 선택 설치
+pip install -e "packages/mosa-backend-cl[cl-sim]"
+CL_SDK_ACCELERATED_TIME=1 CL_SDK_VISUALISATION=0 mosa run stim_response -p '{"channels":[27,28],"trials":10}' --backend cl
+```
+
+라이선스 판단은 법률 자문이 아니다. 공개 전 Cortical Labs와 법률 검토로 확인한다.
