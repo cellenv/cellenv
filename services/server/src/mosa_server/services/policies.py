@@ -94,6 +94,17 @@ class Policies:
         return {"layers": [{"kind": l.kind, "name": l.name, "digest": l.policy.digest} for l in layers],
                 "rows": stack(layers, health), "effective": {"digest": eff.digest, "id": eff.id}}
 
+    def ensure(self, scope: str, name: str, body: dict, reason: str) -> dict:
+        """Create an approved first version for a scope that has none (e.g. a new project or, in the hosted
+        product, a new organization). Never replaces an existing policy: changes go through propose/decide."""
+        cur = self.active(scope)
+        if cur is not None:
+            return cur
+        row = self._insert(scope, name, Policy.from_dict({**body, "id": scope}), status="approved",
+                           proposed_by="bootstrap", reason=reason, version="v1", decided_by="bootstrap")
+        self.audit.append("policy", "record", f"{scope} v1 created: {reason}", policy=row["id"], digest=row["digest"])
+        return row
+
     # ---------- changes ----------
     def propose(self, user: dict, scope: str, body: dict, reason: str, name: str | None = None) -> dict:
         if not can(user, "policy.propose"):

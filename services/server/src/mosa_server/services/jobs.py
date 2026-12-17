@@ -84,6 +84,9 @@ class Jobs:
         self.bus = EventBus()
         self.sim = load_backend("sim")
         self.send_to_agent: Callable[[str, dict], bool] | None = None    # set by the agent hub
+        # Optional admission rule from the embedding app, e.g. device reservations in the hosted product:
+        # can_start(job_row, device) -> False keeps the job queued this pass.
+        self.can_start: Callable[[dict, dict], bool] | None = None
         self._cancel_flags: dict[str, threading.Event] = {}
         self._threads: dict[str, threading.Thread] = {}
         self._expected_bundles: dict[str, str] = {}                        # run_id -> sha256
@@ -376,6 +379,8 @@ class Jobs:
                 continue
             if dev["driver"] == "agent" and (dev.get("templates") or {}).get(tpl.id) != tpl.version:
                 continue                                    # that agent cannot run this template version yet
+            if self.can_start is not None and not self.can_start(job, dev):
+                continue
             lease = now + (job["estimate_s"] or 60) * self.s.lease_factor + 30
             self.db.update("jobs", "id", job["id"], state="ASSIGNED", assigned_at=now, lease_until=lease)
             self.audit.append("assign", "record", f"assigned to {dev['name']}", job_id=job["id"], culture_id=cul["id"],
