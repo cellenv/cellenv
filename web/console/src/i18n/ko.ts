@@ -2,6 +2,7 @@
 export const CHECK_LABEL: Record<string, string> = {
   HEALTH: '배양체 상태', CHANNELS: '채널', AMPLITUDE: '진폭', WIDTH: '펄스 폭', RATE: '주파수',
   RUN_BUDGET: '실험 전하', CULTURE_BUDGET: '배양체 예산', CULTURE_UNAVAILABLE: '배양체', SPEC_INVALID: '입력값',
+  REAL_ACCESS: '실제 장비 접근', QUOTA_EXCEEDED: '월 사용 한도',
 }
 
 export const REASON: Record<string, { text: string; fix: string }> = {
@@ -27,6 +28,8 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   CANCELLED: { text: '요청에 따라 중단했습니다. 그때까지의 기록은 남아 있습니다.', fix: '' },
   TEMPLATE_CHANGED: { text: '제출 후 서버의 템플릿 버전이 바뀌었습니다.', fix: '같은 설정으로 다시 제출하세요.' },
   INTERNAL: { text: '서버 내부 오류입니다.', fix: '로그를 확인하세요.' },
+  REAL_ACCESS: { text: '실제 장비를 쓸 수 있는 상태가 아닙니다.', fix: '시뮬레이터로 먼저 실행하거나 접근 신청 상태를 확인하세요.' },
+  QUOTA_EXCEEDED: { text: '월 사용 한도에 닿았습니다.', fix: '조직 관리자에게 한도 조정을 요청하세요.' },
 }
 
 export const STATE: Record<string, string> = {
@@ -37,7 +40,8 @@ export const STAGE: Record<string, string> = {
   cancel: '취소', health: '건강', policy: '정책', device: '장비',
 }
 export const ROLE: Record<string, string> = { researcher: '연구원', approver: '승인자', operator: '운영자', admin: '관리자' }
-export const LAYER: Record<string, string> = { device: '장비', lab: '연구실', project: '프로젝트', template: '템플릿', health: '건강 보정' }
+export const LAYER: Record<string, string> = { device: '장비', lab: '연구실', project: '프로젝트', template: '템플릿', health: '건강 보정',
+  organization: '조직', billing: '사용량' }
 export const ITEM: Record<string, string> = {
   max_amplitude_ua: '최대 진폭', max_width_us: '최대 펄스 폭', max_pulses_per_channel_per_s: '채널당 최대 빈도',
   max_channels_per_stim: '한 번에 쓰는 채널', blocked_channels: '금지 채널', max_charge_per_run_nc: '실험당 전하',

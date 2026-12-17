@@ -6,7 +6,7 @@ import { useApi } from '../api/useApi'
 import { ChainStatus } from '../components/safety/ChainStatus'
 import { ROLE } from '../i18n/ko'
 
-const MeCtx = createContext<Me | null>(null)
+export const MeCtx = createContext<Me | null>(null)
 export const useMe = () => useContext(MeCtx)
 
 const NAV: [string, string, string?][] = [

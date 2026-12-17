@@ -23,7 +23,7 @@ function headers(extra?: Record<string, string>): Record<string, string> {
 }
 
 // The server asks for a token only when it runs with MOSA_API_TOKEN or per-user tokens.
-async function request<T>(path: string, init: RequestInit & { extra?: Record<string, string> } = {}, retried = false): Promise<T> {
+export async function request<T>(path: string, init: RequestInit & { extra?: Record<string, string> } = {}, retried = false): Promise<T> {
   const res = await fetch(BASE + path, { ...init, headers: headers(init.extra) })
   if (res.status === 401 && !retried) {
     const entered = window.prompt('이 서버는 API 토큰이 필요합니다. 관리자에게 받은 토큰을 입력하세요.')
@@ -37,6 +37,17 @@ async function request<T>(path: string, init: RequestInit & { extra?: Record<str
     throw new ApiError(res.status, msg, d)
   }
   return res.json() as Promise<T>
+}
+
+/** Download with the API token (a plain link cannot send the Authorization header). */
+export async function download(url: string, filename: string): Promise<void> {
+  const res = await fetch(url, { headers: headers() })
+  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(await res.blob())
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(a.href)
 }
 
 const post = <T>(path: string, body: unknown, extra?: Record<string, string>) =>

@@ -1,11 +1,12 @@
 import type { Fix, Validation } from '../../api/types'
-import { LAYER } from '../../i18n/ko'
+import { useLayerName } from '../../app/text'
 import { short } from '../../app/format'
 import { BudgetMeter } from './BudgetMeter'
 import { DecisionChip } from './DecisionChip'
 
 /** Preflight result shown while composing: the server's jobs:validate, refreshed 300 ms after each edit. */
 export function SafetyPanel({ v, busy, error, onFix }: { v: Validation | null; busy: boolean; error: string | null; onFix: (f: Fix) => void }) {
+  const ln = useLayerName()
   return (
     <aside className="card stack" aria-live="polite">
       <div className="row between">
@@ -17,7 +18,7 @@ export function SafetyPanel({ v, busy, error, onFix }: { v: Validation | null; b
       {v && (
         <>
           <div className="small muted">
-            적용 정책: {v.layers.map((l) => `${LAYER[l.kind] ?? l.kind} ${l.name}`).join(' ∩ ')}
+            적용 정책: {v.layers.map((l) => `${ln(l.kind)} ${l.name}`).join(' ∩ ')}
             {v.policy && <> · digest <span className="mono">{short(v.policy.digest, 10)}</span></>}
           </div>
           {v.spec_errors.length > 0 && (

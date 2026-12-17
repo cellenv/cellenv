@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router'
-import { api } from '../api/client'
+import { api, download } from '../api/client'
 import { useApi } from '../api/useApi'
 import { num, short, time } from '../app/format'
 import { Heatmap } from '../components/charts/Heatmap'
@@ -30,7 +30,7 @@ export function Results() {
         <div className="row">
           {r.previous && <Link className="btn ghost" to={`/jobs/${r.previous.id}/results`}>이전 실행 보기</Link>}
           <Link className="btn ghost" to={`/compose?from=${j.id}`}>같은 설정으로 다시</Link>
-          <a className="btn" href={api.bundleUrl(j.id)}>번들 다운로드</a>
+          <button className="btn" onClick={() => download(api.bundleUrl(j.id), `${j.id}${j.simulated ? '-SIMULATED' : ''}.tar.gz`)}>번들 다운로드</button>
         </div>
       </div>
       {j.simulated && <div className="note">시뮬레이터 데이터입니다. 실제 배양체 결과와 섞어 쓰지 마세요. 다운로드 파일 이름에도 SIMULATED가 붙습니다.</div>}
@@ -57,7 +57,7 @@ export function Results() {
           <h2>파일 (manifest)</h2>
           <table><thead><tr><th>이름</th><th>크기</th><th>sha256</th></tr></thead>
             <tbody>{r.manifest?.files.map((f) => (
-              <tr key={f.name}><td><a href={api.fileUrl(j.id, f.name)}>{f.name}</a></td><td className="small">{(f.bytes / 1024).toFixed(1)} KB</td>
+              <tr key={f.name}><td><a href={api.fileUrl(j.id, f.name)} onClick={(e) => { e.preventDefault(); download(api.fileUrl(j.id, f.name), f.name) }}>{f.name}</a></td><td className="small">{(f.bytes / 1024).toFixed(1)} KB</td>
                 <td className="mono">{short(f.sha256, 12)}</td></tr>))}</tbody></table>
         </section>
         <section className="card stack">

@@ -8,6 +8,7 @@ import { ChannelGrid } from '../components/experiment/ChannelGrid'
 import { ParamForm } from '../components/experiment/ParamForm'
 import { SafetyPanel } from '../components/safety/SafetyPanel'
 import { useMe } from '../app/Layout'
+import { useText } from '../app/text'
 
 function defaults(t: TemplateInfo): Record<string, unknown> {
   const out: Record<string, unknown> = {}
@@ -19,12 +20,13 @@ export function Compose() {
   const [q] = useSearchParams()
   const nav = useNavigate()
   const me = useMe()
+  const text = useText()
   const templates = useApi(api.templates, [])
   const devices = useApi(api.devices, [], 5000)
   const cultures = useApi(() => api.cultures(), [], 10000)
   const projects = useApi(() => api.policies(), [])
   const [tplId, setTplId] = useState(q.get('template') ?? 'stim_response')
-  const [device, setDevice] = useState('sim-01')
+  const [device, setDevice] = useState(q.get('device') ?? 'sim-01')
   const [culture, setCulture] = useState('')
   const [project, setProject] = useState('')
   const [params, setParams] = useState<Record<string, unknown>>({})
@@ -116,9 +118,9 @@ export function Compose() {
                   {devCultures.map((c) => <option key={c.id} value={c.label} disabled={c.status !== 'active'}>
                     {c.label} · {c.status !== 'active' ? c.status : `오늘 예산 ${c.budget?.pct ?? 0}% 사용`}</option>)}
                 </select></label>
-              <label className="field">프로젝트 정책
+              <label className="field">{text.projectLabel}
                 <select value={project} onChange={(e) => setProject(e.target.value)}>
-                  <option value="">없음 (연구실 정책만)</option>
+                  <option value="">{text.projectNone}</option>
                   {projects.data?.projects.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select></label>
             </div>
