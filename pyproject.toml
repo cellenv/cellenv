@@ -3,7 +3,7 @@
 name = "mosa-sdk-workspace"
 version = "0.0.0"
 requires-python = ">=3.12"
-dependencies = ["mosa-envelope", "mosa-core", "mosa-backend-cl", "mosa-server"]
+dependencies = ["mosa-envelope", "mosa-core", "mosa-protocol", "mosa-backend-cl", "mosa-server"]
 
 [dependency-groups]
 dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
@@ -12,10 +12,11 @@ dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
 package = false
 
 [tool.uv.workspace]
-members = ["packages/*", "apps/server"]
+members = ["packages/*", "agents/mosa-agent-cl", "services/*"]   # agents/_template is copied, not built
 
 [tool.uv.sources]
 mosa-envelope = { workspace = true }
 mosa-core = { workspace = true }
+mosa-protocol = { workspace = true }
 mosa-backend-cl = { workspace = true }
 mosa-server = { workspace = true }

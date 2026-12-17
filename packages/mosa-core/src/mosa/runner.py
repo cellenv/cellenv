@@ -6,11 +6,12 @@ from pathlib import Path
 
 from .device import Backend
 from .envelope import EnvelopeViolation, Envelope, Guard, CultureStore, AuditLog
-from .template import RunContext, Template, firing_stats
+from .template import Cancelled, RunContext, Template, firing_stats
 
 
 class JobState(str, enum.Enum):
     QUEUED = "QUEUED"; RUNNING = "RUNNING"; COMPLETED = "COMPLETED"; REJECTED = "REJECTED"; FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
 
 
 @dataclass
@@ -75,9 +76,10 @@ class LocalRunner:
             done.append(self.run_one(self.queue.pop(0)))
         return done
 
-    def run_one(self, job: Job) -> Job:
+    def run_one(self, job: Job, on_event=None, should_stop=None) -> Job:
         """Run one admitted job now and write its result package. Schedulers (mosa-server, the hosted
-        gateway) own the queue and call this; `run_all` is the simple in-process loop."""
+        gateway) own the queue and call this; `run_all` is the simple in-process loop.
+        `on_event(dict)` streams events live; `should_stop()` cancels at the next stim/observe."""
         from . import __version__
         tpl = job.template
         cfg = tpl.Config(**job.params)
@@ -87,7 +89,7 @@ class LocalRunner:
         started = time.time()
         device = self.backend.open(**self.device_options)
         guard = self._guard(tpl)
-        ctx = RunContext(device, cfg, guard)   # second safety check, at every stimulation
+        ctx = RunContext(device, cfg, guard, on_event, should_stop)   # second safety check, at every stimulation
         rec_file = None
         try:
             if cfg.record:
@@ -97,6 +99,13 @@ class LocalRunner:
             post = firing_stats(device.observe(cfg.baseline_s)) if cfg.baseline_s else None
             rec_file = device.stop_recording() if cfg.record else None
             job.state, job.summary = JobState.COMPLETED, summary
+        except Cancelled as c:
+            rec_file = device.stop_recording() if cfg.record else None
+            why = str(c)
+            # A user cancel is CANCELLED; anything else that stops the run (a lease ending) is a failure.
+            job.state = JobState.CANCELLED if why.startswith("CANCELLED") else JobState.FAILED
+            job.error = why
+            pre = post = None; summary = None
         except EnvelopeViolation as e:
             job.state, job.error = JobState.FAILED, f"SAFETY_ENVELOPE: {e}"
             pre = post = None; summary = None

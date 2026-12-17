@@ -1,0 +1,22 @@
+# docker compose up -d   →  http://localhost:8700
+# Set MOSA_API_TOKEN in .env first: the container listens on 0.0.0.0 and refuses to start without it.
+services:
+  mosa:
+    build:
+      context: ../..
+      dockerfile: deploy/compose/Dockerfile
+    image: mosa-server:local
+    env_file: ../../.env
+    environment:
+      MOSA_HOST: 0.0.0.0
+      MOSA_DATA_DIR: /data
+      MOSA_POLICY_FILE: /config/lab-policy.json
+    ports: ["127.0.0.1:8700:8700"]
+    volumes:
+      - mosa-data:/data
+      - ../../examples/policies/lab-policy.example.json:/config/lab-policy.json:ro
+    restart: unless-stopped
+    stop_grace_period: 40s   # lets a running job finish and write its result
+
+volumes:
+  mosa-data:

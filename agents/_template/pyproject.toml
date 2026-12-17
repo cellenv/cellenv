@@ -1,0 +1,17 @@
+[project]
+name = "mosa-backend-example"
+version = "0.0.0"
+description = "Template for a new Mosa hardware backend and device agent"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = ["mosa-core>=0.1,<0.2", "mosa-protocol>=0.1,<0.2"]
+
+[project.entry-points."mosa.backends"]
+example = "mosa_backend_example:ExampleBackend"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mosa_backend_example"]

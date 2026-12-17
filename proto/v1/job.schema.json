@@ -1,0 +1,63 @@
+{
+  "properties": {
+    "template": {
+      "examples": [
+        "stim_response"
+      ],
+      "title": "Template",
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": true,
+      "title": "Params",
+      "type": "object"
+    },
+    "device": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "device id or name; default: the built-in simulator",
+      "title": "Device"
+    },
+    "culture": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "culture id or label; default: the device's first active culture",
+      "title": "Culture"
+    },
+    "project": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "project whose policy applies on top of the lab policy",
+      "title": "Project"
+    }
+  },
+  "required": [
+    "template"
+  ],
+  "title": "JobRequest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mosa/v1/job.schema.json",
+  "description": "POST /api/v1/jobs (and :validate). `params` follows templates/<id>.schema.json."
+}

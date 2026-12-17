@@ -20,6 +20,7 @@ class StimResponseConfig(TemplateConfig):
 class StimResponse(Template[StimResponseConfig]):
     """Stimulate the same channels repeatedly and count spikes in a window after each pulse."""
     id = "stim_response"
+    title = "자극-반응"
     Config = StimResponseConfig
     envelope = Envelope(max_amplitude_ua=3.0, max_width_us=400, max_charge_per_run_nc=5_000.0)
 
@@ -38,6 +39,7 @@ class StimResponse(Template[StimResponseConfig]):
             w = ctx.observe(win_s)
             evoked.append(w.counts)
             ctx.emit("trial", i=i, spikes=int(w.counts.sum()))
+            ctx.progress(i + 1, cfg.trials)
             if cfg.iti_s > win_s:
                 ctx.observe(cfg.iti_s - win_s)
         ev = np.array(evoked)

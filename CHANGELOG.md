@@ -13,7 +13,7 @@
 - `mosa-core`: `LocalRunner.run_one(job)` 공개 API.
 
 ### Changed
-- 저장소를 `packages/` (라이브러리) + `apps/server`, `apps/console` (애플리케이션) 구조로 정리.
+- 저장소를 `packages/` (라이브러리) + `services/server`, `web/console` (애플리케이션) 구조로 정리.
 - 연구실 정책 예시를 `examples/policies/lab-policy.example.json`으로 이동.
 
 ## 프로토타입 v3 (2026-12-17)

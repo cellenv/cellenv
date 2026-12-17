@@ -1,0 +1,27 @@
+[project]
+name = "mosa-backend-cl"
+version = "0.1.0"
+description = "Cortical Labs CL1 backend for mosa-core, and the CL1 device agent (mosa-agent-cl)"
+license = "Apache-2.0"   # this package's own code; see NOTICE
+requires-python = ">=3.12"
+# No dependency on cl-sdk. On a CL1 the `cl` module is the CL API that comes
+# pre-installed on the device; this package only calls it at run time.
+dependencies = ["mosa-core>=0.1,<0.2", "mosa-protocol>=0.1,<0.2"]
+
+[project.optional-dependencies]
+# Only for trying the adapter off-device against Cortical Labs' simulator.
+# Installing this extra brings in cl-sdk under its own terms (incl. CC-BY-NC-4.0).
+cl-sim = ["cl-sdk>=1.0,<2"]
+
+[project.scripts]
+mosa-agent-cl = "mosa_backend_cl.agent:main"
+
+[project.entry-points."mosa.backends"]
+cl = "mosa_backend_cl:ClBackend"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mosa_backend_cl"]

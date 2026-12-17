@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mosa/v1/envelope.schema.json",
+  "title": "mosa-envelope/1",
+  "description": "A Mosa safety policy. Layers combine by intersection: the strictest value wins.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec"
+  ],
+  "properties": {
+    "spec": {
+      "const": "mosa-envelope/1"
+    },
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "channel_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_amplitude_ua": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "max_width_us": {
+      "type": "integer",
+      "exclusiveMinimum": 0
+    },
+    "width_step_us": {
+      "type": "integer",
+      "exclusiveMinimum": 0
+    },
+    "max_channels_per_stim": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_pulses_per_channel_per_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "max_charge_per_run_nc": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "max_charge_per_culture_day_nc": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0
+    },
+    "blocked_channels": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "uniqueItems": true
+    },
+    "health_tiers": {
+      "type": "array",
+      "description": "[min_health, scale] pairs: limits scale with culture health",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    }
+  },
+  "x-reason-codes": [
+    "OK",
+    "CHANNELS",
+    "AMPLITUDE",
+    "WIDTH",
+    "RATE",
+    "RUN_BUDGET",
+    "CULTURE_BUDGET",
+    "HEALTH"
+  ]
+}

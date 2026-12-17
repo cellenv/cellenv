@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mosa/v1/result.schema.json",
+  "title": "mosa-result/1 manifest.json",
+  "type": "object",
+  "required": [
+    "format",
+    "job_id",
+    "state",
+    "template",
+    "params",
+    "device",
+    "simulated",
+    "files",
+    "safety"
+  ],
+  "properties": {
+    "format": {
+      "const": "mosa-result/1"
+    },
+    "job_id": {
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ]
+    },
+    "template": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "params": {
+      "type": "object"
+    },
+    "mosa_core": {
+      "type": "string"
+    },
+    "device": {
+      "type": "object"
+    },
+    "simulated": {
+      "type": "boolean"
+    },
+    "started_at": {
+      "type": "number"
+    },
+    "ended_at": {
+      "type": "number"
+    },
+    "total_charge_nc": {
+      "type": "number",
+      "minimum": 0
+    },
+    "safety": {
+      "type": "object",
+      "required": [
+        "policy",
+        "culture",
+        "audit_head"
+      ],
+      "properties": {
+        "policy": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string"
+            }
+          }
+        },
+        "culture": {
+          "type": "string"
+        },
+        "health": {
+          "type": "number"
+        },
+        "denied": {
+          "type": "integer"
+        },
+        "audit_head": {
+          "type": "string"
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "bytes",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

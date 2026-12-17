@@ -1,6 +1,6 @@
 """Templates: declarative, versioned experiments that run on any backend."""
 from __future__ import annotations
-from typing import ClassVar, Generic, TypeVar
+from typing import Callable, ClassVar, Generic, TypeVar
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,30 +20,58 @@ class TemplateConfig(BaseModel):
 C = TypeVar("C", bound=TemplateConfig)
 
 
-class RunContext:
-    """What a template sees while running: guarded stimulation, observation and event output."""
+class Cancelled(Exception):
+    """Raised inside a run when a cancel was requested; the runner stops at the next stim or observe."""
 
-    def __init__(self, device: Device, config: TemplateConfig, guard: Guard):
+
+class RunContext:
+    """What a template sees while running: guarded stimulation, observation and event output.
+
+    `on_event` receives every event as it happens (progress streams, agents); `should_stop` is polled
+    before each stimulation and observation, so a cancel takes effect at the next boundary and never
+    in the middle of a pulse."""
+
+    def __init__(self, device: Device, config: TemplateConfig, guard: Guard,
+                 on_event: Callable[[dict], None] | None = None,
+                 should_stop: Callable[[], bool] | None = None):
         self.device, self.config = device, config
         self.ledger = guard
         self.events: list[dict] = []
+        self._on_event, self._should_stop = on_event, should_stop
+
+    def _check_stop(self) -> None:
+        if self._should_stop is None:
+            return
+        why = self._should_stop()           # True, or a reason string such as "LEASE_EXPIRED: ..."
+        if why:
+            raise Cancelled(why if isinstance(why, str) else "CANCELLED: stopped on request")
 
     def stim(self, channels: list[int], pulse: Pulse) -> float:
+        self._check_stop()
         self.ledger.admit(self.device.now(), list(channels), pulse)   # raises before the device is touched
         return self.device.stim(list(channels), pulse)
 
     def observe(self, duration_s: float) -> SpikeWindow:
+        self._check_stop()
         return self.device.observe(duration_s)
 
     def emit(self, kind: str, **data) -> None:
-        self.events.append({"kind": kind, "t_s": round(self.device.now(), 6), **data})
+        event = {"kind": kind, "t_s": round(self.device.now(), 6), **data}
+        self.events.append(event)
+        if self._on_event is not None:
+            self._on_event(event)
+
+    def progress(self, done: int, total: int, phase: str = "trials") -> None:
+        self.emit("progress", phase=phase, done=done, total=total)
 
 
 class Template(Generic[C]):
     id: ClassVar[str]
     version: ClassVar[str] = "1.0.0"
+    title: ClassVar[str] = ""          # short human name for catalogs
     Config: ClassVar[type[TemplateConfig]]
     envelope: ClassVar[Envelope] = Envelope()
+    stimulates: ClassVar[bool] = True   # False for recording-only templates
 
     def plan(self, config: TemplateConfig) -> list | None:
         """Optional: the stimulation schedule [(t_s, channels, Pulse), ...] this config will deliver,
@@ -58,6 +86,22 @@ class Template(Generic[C]):
     def schema(cls) -> dict:
         return {"id": cls.id, "version": cls.version, "params": cls.Config.model_json_schema(),
                 "envelope": cls.envelope.to_dict()}
+
+    @classmethod
+    def info(cls) -> dict:
+        """Catalog entry: what it does, how long a default run takes, what it needs."""
+        doc = (cls.__doc__ or "").strip().splitlines()
+        props = cls.Config.model_json_schema().get("properties", {})
+        ch = props.get("channels", {})
+        try:
+            default_cfg = cls.Config()
+            est = default_cfg.estimate_duration_s()
+        except Exception:
+            est = None
+        return {"id": cls.id, "version": cls.version, "title": cls.title or cls.id,
+                "description": doc[0] if doc else "", "stimulates": cls.stimulates,
+                "estimated_duration_s": est,
+                "channels": {"min": ch.get("minItems"), "max": ch.get("maxItems")} if ch else None}
 
 
 def firing_stats(window: SpikeWindow) -> dict:

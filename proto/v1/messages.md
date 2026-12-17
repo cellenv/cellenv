@@ -1,0 +1,46 @@
+# Mosa agent protocol v1 (`mosa-agent/1`)
+
+Between a gateway (the lab server `mosa-server`, or the hosted gateway) and a device agent
+(`mosa-agent`, `mosa-agent-cl`, …). Implemented in `packages/mosa-protocol`; required fields per
+message are generated into `messages.schema.json`.
+
+## Transport
+
+* The **agent opens** one WebSocket to `{gateway}/agent/v1/connect` with `Authorization: Bearer <device token>`.
+  Labs open no inbound port. A second connection from the same device replaces the first.
+* Every frame is a JSON object with a `type`.
+* Result files go over HTTPS, not the socket: `PUT {gateway}/agent/v1/runs/{run_id}/bundle` (tar.gz), same token.
+
+## Messages
+
+| type | from | fields | meaning |
+|---|---|---|---|
+| `hello` | agent | protocol, agent_version, backend, device_kind, channel_count, limits, templates, running | first frame; `limits` is the device's own policy (`envelope.schema.json`), `templates` maps id → version the agent can run |
+| `welcome` | gateway | device_id, heartbeat_s | accepted |
+| `heartbeat` | agent | run_id, state, outbox | every `heartbeat_s` (5 s) |
+| `assign` | gateway | run_id, job_id, template, version, params, culture_id, health, policy, lease_until | run this; `policy` is lab ∩ project as approved when the job was submitted |
+| `ack` | agent | run_id | the agent's own check passed and the run started |
+| `reject` | agent | run_id, code, reason | the agent's own check refused it (`SPEC_INVALID`, `SAFETY_ENVELOPE`, `TEMPLATE_MISMATCH`, `BUSY`) |
+| `progress` | agent | run_id, event | every template event (`progress`, `trial`, …) |
+| `cancel` | gateway | run_id, reason | stop at the next stimulation boundary |
+| `artifact_ready` | agent | run_id, bytes, sha256 | a result bundle is ready |
+| `upload` | gateway | run_id, url | where to PUT it |
+| `complete` | agent | run_id, state, error, summary, manifest | after the upload; `manifest` is `result.schema.json` |
+| `received` | gateway | run_id | stored and verified; the agent deletes its copy |
+| `error` | gateway | message | the last frame was not understood |
+
+## Rules
+
+1. **The agent's check is final.** It intersects its device limits with `policy`, re-checks the job before `ack`,
+   and the Guard checks every pulse during the run. The gateway's preflight is the first of two checks, not the only one.
+2. **A run never depends on the connection.** If the socket drops mid-run the run finishes; the bundle and
+   `complete` wait in the agent's outbox and are sent after reconnecting. The gateway ignores duplicates by `run_id`.
+3. **The lease is enforced by the agent.** Past `lease_until` it stops stimulating by itself (`LEASE_EXPIRED`).
+4. **No silent retries.** A run that started and failed is not re-run on the same culture automatically.
+5. **Gateway timeouts** (lab server defaults): no heartbeat for 60 s → device `unreachable`, no new assignments,
+   an assigned-but-unstarted job goes back to the queue; no word for 30 min → a running job is `FAILED AGENT_LOST`.
+
+## Versioning
+
+A breaking change is `mosa-agent/2` in `proto/v2/`. Agents announce their version in `hello`; a gateway
+refuses versions it does not speak with an `error` and closes the socket.

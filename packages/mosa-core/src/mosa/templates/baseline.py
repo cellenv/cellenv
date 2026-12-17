@@ -1,4 +1,6 @@
+import numpy as np
 from pydantic import Field
+from ..device import SpikeWindow
 from ..template import Template, TemplateConfig, firing_stats
 
 
@@ -13,7 +15,19 @@ class BaselineConfig(TemplateConfig):
 class Baseline(Template[BaselineConfig]):
     """Record spontaneous activity without stimulation."""
     id = "baseline"
+    title = "자발 활동 기준선"
     Config = BaselineConfig
+    stimulates = False
 
     def run(self, ctx):
-        return firing_stats(ctx.observe(ctx.config.duration_s))
+        # Observe in 1 s slices so progress streams and a cancel takes effect within a second.
+        total = ctx.config.duration_s
+        n = max(1, int(np.ceil(total)))
+        windows = []
+        for i in range(n):
+            windows.append(ctx.observe(min(1.0, total - i)))
+            ctx.progress(i + 1, n, phase="recording")
+        merged = SpikeWindow(windows[0].start_s, windows[-1].end_s,
+                             np.sum([w.counts for w in windows], axis=0),
+                             [e for w in windows for e in w.events])
+        return firing_stats(merged)

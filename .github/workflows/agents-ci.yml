@@ -1,0 +1,17 @@
+name: agents-ci
+# The CL1 agent against Cortical Labs' cl-sdk simulator (installs cl-sdk under its own license),
+# weekly as well, to catch new cl-sdk releases early.
+on:
+  push: { branches: [main], paths: ["agents/**", "packages/**"] }
+  pull_request: { paths: ["agents/**", "packages/**"] }
+  schedule: [{ cron: "0 3 * * 1" }]
+
+jobs:
+  cl-sim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --all-packages --all-extras
+      - run: uv run pytest -q agents/mosa-agent-cl
+      - run: make e2e-cl

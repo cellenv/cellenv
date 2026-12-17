@@ -1,0 +1,138 @@
+{
+  "id": "reservoir_features",
+  "version": "1.0.0",
+  "params": {
+    "additionalProperties": false,
+    "description": "Each input is a vector of values in [0, 1], one per input channel.\n\nspatial: an input channel is stimulated once if its value >= threshold.\nrate:    an input channel gets round(value * max_pulses) pulses spread over the stimulus window.",
+    "properties": {
+      "baseline_s": {
+        "default": 10.0,
+        "description": "Spontaneous activity recorded before and after the run",
+        "maximum": 600,
+        "minimum": 0,
+        "title": "Baseline S",
+        "type": "number"
+      },
+      "record": {
+        "default": false,
+        "description": "Save a spike/stim recording file",
+        "title": "Record",
+        "type": "boolean"
+      },
+      "inputs": {
+        "items": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "maxItems": 1000,
+        "minItems": 1,
+        "title": "Inputs",
+        "type": "array"
+      },
+      "input_channels": {
+        "items": {
+          "type": "integer"
+        },
+        "maxItems": 8,
+        "minItems": 1,
+        "title": "Input Channels",
+        "type": "array"
+      },
+      "encoding": {
+        "default": "spatial",
+        "enum": [
+          "spatial",
+          "rate"
+        ],
+        "title": "Encoding",
+        "type": "string"
+      },
+      "threshold": {
+        "default": 0.5,
+        "maximum": 1,
+        "minimum": 0,
+        "title": "Threshold",
+        "type": "number"
+      },
+      "max_pulses": {
+        "default": 3,
+        "maximum": 5,
+        "minimum": 1,
+        "title": "Max Pulses",
+        "type": "integer"
+      },
+      "width_us": {
+        "default": 200,
+        "maximum": 400,
+        "minimum": 20,
+        "multipleOf": 20,
+        "title": "Width Us",
+        "type": "integer"
+      },
+      "amplitude_ua": {
+        "default": 1.5,
+        "exclusiveMinimum": 0,
+        "maximum": 3.0,
+        "title": "Amplitude Ua",
+        "type": "number"
+      },
+      "stim_window_ms": {
+        "default": 200,
+        "maximum": 500,
+        "minimum": 50,
+        "title": "Stim Window Ms",
+        "type": "integer"
+      },
+      "window_ms": {
+        "default": 300,
+        "maximum": 1000,
+        "minimum": 20,
+        "title": "Window Ms",
+        "type": "integer"
+      },
+      "bins": {
+        "default": 3,
+        "maximum": 20,
+        "minimum": 1,
+        "title": "Bins",
+        "type": "integer"
+      },
+      "rest_ms": {
+        "default": 100,
+        "maximum": 2000,
+        "minimum": 0,
+        "title": "Rest Ms",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "inputs",
+      "input_channels"
+    ],
+    "title": "ReservoirFeaturesConfig",
+    "type": "object"
+  },
+  "envelope": {
+    "spec": "mosa-envelope/1",
+    "id": "default",
+    "version": "1",
+    "channel_count": 64,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 8,
+    "max_pulses_per_channel_per_s": 20.0,
+    "max_charge_per_run_nc": 20000.0,
+    "max_charge_per_culture_day_nc": null,
+    "blocked_channels": [],
+    "health_tiers": [
+      [
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "title": "리저버 특징 추출"
+}

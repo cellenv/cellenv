@@ -5,8 +5,8 @@
 
 ```
 packages/   Python 라이브러리 (mosa-envelope, mosa-core, mosa-backend-cl)
-apps/server   backend: 설치형 로컬 서버 (FastAPI, `mosa-server`)
-apps/console  frontend: 설치형 콘솔 (Vite + React + TS), design/mockups에 시안
+services/server   backend: 설치형 로컬 서버 (FastAPI, `mosa-server`)
+web/console  frontend: 설치형 콘솔 (Vite + React + TS), design/mockups에 시안
 examples/   연구실 정책 예시
 docs/       구조(architecture.md), 운영(operations.md)
 Dockerfile, compose.yaml, .env.example   배포와 설정
@@ -25,7 +25,7 @@ make package   # 배포용 wheel (mosa-server에 콘솔 포함) → dist/
 make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
 ```
 
-운영(설정, 데이터·백업, 재시작, 로그, 보안, 업그레이드)은 [docs/operations.md](docs/operations.md), 구조는 [docs/architecture.md](docs/architecture.md).
+운영(설정, 데이터·백업, 재시작, 로그, 보안, 업그레이드)은 [docs/ops/operations.md](docs/ops/operations.md), 구조는 [docs/architecture.md](docs/architecture.md).
 
 ## 공개(public) 전 체크리스트
 
@@ -59,7 +59,7 @@ mosa run stim_response -p '{"channels":[27,28],"trials":20}' --seed 1
 mosa-envelope verify mosa-runs/<run>/audit.jsonl                         # 감사 기록 무결성
 
 # CL 어댑터: CL1에서는 기기 내장 cl 사용, PC에서는 시뮬레이터 선택 설치
-pip install -e "packages/mosa-backend-cl[cl-sim]"
+pip install -e "agents/mosa-agent-cl[cl-sim]"
 CL_SDK_ACCELERATED_TIME=1 CL_SDK_VISUALISATION=0 mosa run stim_response -p '{"channels":[27,28],"trials":10}' --backend cl
 ```
 

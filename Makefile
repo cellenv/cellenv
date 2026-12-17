@@ -1,4 +1,4 @@
-.PHONY: setup test test-py test-web lint e2e e2e-cl server console build start package image up mockups
+.PHONY: setup test test-py test-web lint license proto proto-check e2e e2e-cl server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -10,13 +10,22 @@ setup:     ## install everything: Python workspace (uv) + console (npm)
 test: test-py test-web
 
 test-py:   ## Python tests, one package/app at a time (each must pass on its own)
-	for p in packages/mosa-envelope packages/mosa-core packages/mosa-backend-cl apps/server; do uv run pytest -q $$p || exit 1; done
+	for p in packages/mosa-envelope packages/mosa-core packages/mosa-protocol agents/mosa-agent-cl services/server; do uv run pytest -q $$p || exit 1; done
 
 test-web:  ## console type check
 	npm run typecheck
 
 lint:
-	uv run ruff check packages apps/server
+	uv run ruff check packages agents/mosa-agent-cl services/server
+
+license:   ## `cl` may only be imported in agents/mosa-agent-cl
+	python3 scripts/license_check.py
+
+proto:     ## regenerate proto/v1 from the code
+	uv run python scripts/gen_proto.py
+
+proto-check:
+	uv run python scripts/gen_proto.py --check
 
 # ---------- research runs ----------
 e2e:       ## end-to-end on the built-in simulator, then verify the audit chain
@@ -31,26 +40,29 @@ e2e-cl:    ## same template through the CL adapter on Cortical Labs' cl-sdk simu
 server:    ## backend API on :8700 (dev)
 	MOSA_POLICY_FILE=$(POLICY) uv run mosa-server
 
+agent:     ## a simulated device agent: make agent TOKEN=<device token from `mosa-server device add`>
+	MOSA_AGENT_TOKEN=$(TOKEN) uv run mosa-agent --backend sim --device-kind sim --work-dir agent-data
+
 console:   ## frontend dev server on :5173, proxies /api to :8700
 	npm run dev
 
-build:     ## build the console into apps/console/dist
+build:     ## build the console into web/console/dist
 	npm run build
 
 start: build  ## installed-style run: one process serves API + console on :8700
-	MOSA_CONSOLE_DIST=apps/console/dist MOSA_POLICY_FILE=$(POLICY) uv run mosa-server
+	MOSA_CONSOLE_DIST=web/console/dist MOSA_POLICY_FILE=$(POLICY) uv run mosa-server
 
 # ---------- release ----------
 package: build  ## wheels in dist/: mosa-server wheel carries the built console
-	find apps/server/src/mosa_server/static -mindepth 1 ! -name .gitkeep -delete
-	cp -R apps/console/dist/. apps/server/src/mosa_server/static/
-	for p in packages/mosa-envelope packages/mosa-core packages/mosa-backend-cl apps/server; do uv build --wheel --out-dir dist $$p || exit 1; done
+	find services/server/src/mosa_server/static -mindepth 1 ! -name .gitkeep -delete
+	cp -R web/console/dist/. services/server/src/mosa_server/static/
+	for p in packages/mosa-envelope packages/mosa-core packages/mosa-protocol agents/mosa-agent-cl services/server; do uv build --wheel --out-dir dist $$p || exit 1; done
 
 image:     ## container image mosa-server:local (API + console)
-	docker build -t mosa-server:local .
+	docker build -f deploy/compose/Dockerfile -t mosa-server:local .
 
 up:        ## run the image with compose (needs .env with MOSA_API_TOKEN)
-	docker compose up -d
+	docker compose -f deploy/compose/compose.yaml up -d
 
 mockups:   ## design mockups at http://localhost:8765/Main.dc.html
-	cd apps/console/design/mockups && python3 -m http.server 8765
+	cd web/console/design/mockups && python3 -m http.server 8765
