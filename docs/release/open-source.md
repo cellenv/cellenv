@@ -69,15 +69,14 @@ publisher부터 등록한다 (등록 자체로 이름이 예약되지는 않으�
 
 ### Hugging Face
 
-지금 올릴 모델·데이터는 없다. 조직 이름은 `Mosa`가 이미 사용 중이라 `mosa-bio` 등을 쓴다 (`mosa-bio`, `mosa-lab`,
-`mosa-sdk` 비어 있음).
+지금 올릴 모델·데이터는 없다. 조직은 `mosa-sdk`로 만들었다 (2026-12-18). `Mosa` 계정은 다른 사람이 쓰고 있다.
 
 | 저장소 (안) | 종류 | 내용 | 라이선스 | 시점 |
 | --- | --- | --- | --- | --- |
-| `<org>/README` | Space (static) | 조직 카드 | Apache-2.0 | 공개와 함께 |
-| `<org>/mosa-sim-runs` | Dataset | 내장 시뮬레이터로 만든 템플릿 실행 결과(결정적 생성, 실물 데이터 아님) | CC-BY-4.0 | v0.2 |
-| `<org>/envelope-playground` | Space (static) | 정책 JSON을 넣으면 허용/거부와 사유를 보여 주는 페이지 | Apache-2.0 | v0.2 |
-| `<org>/cl1-recordings` | Dataset | 실제 CL1 기록 | 아래 조건 | 조건 충족 후 |
+| `mosa-sdk/README` | Space (static) | 조직 카드 | Apache-2.0 | 공개와 함께 |
+| `mosa-sdk/mosa-sim-runs` | Dataset | 내장 시뮬레이터로 만든 템플릿 실행 결과(결정적 생성, 실물 데이터 아님) | CC-BY-4.0 | v0.2 |
+| `mosa-sdk/envelope-playground` | Space (static) | 정책 JSON을 넣으면 허용/거부와 사유를 보여 주는 페이지 | Apache-2.0 | v0.2 |
+| `mosa-sdk/cl1-recordings` | Dataset | 실제 CL1 기록 | 아래 조건 | 조건 충족 후 |
 
 실제 배양체 기록 공개 조건 (법률 확인 3):
 - Cortical Labs EULA·클라우드 약관이 측정 데이터 공개를 허용하는지.
@@ -92,7 +91,7 @@ publisher부터 등록한다 (등록 자체로 이름이 예약되지는 않으�
 
 ## 5. 공개 순서
 
-1. (사람) 결정: 저작권자 표기, GitHub·Hugging Face 조직 이름, 공개 이메일.
+1. (사람) 결정: 저작권자 표기, GitHub 조직 이름, 공개 이메일. (Hugging Face 조직은 `mosa-sdk`로 정함)
 2. (사람) 법률 확인 1·2 요청. Cortical Labs 회신 대기 중에도 3~5는 진행 가능.
 3. PyPI pending publisher 5개, GitHub `pypi` environment.
 4. 저장소 public 전환 → `v0.1.0` 태그 → PyPI 공개 (mosa-backend-cl은 확인 후).
