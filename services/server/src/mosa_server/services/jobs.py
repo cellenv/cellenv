@@ -147,7 +147,7 @@ class Jobs:
                                      "unit": "", "source": ["culture"], "message": f"culture {culture['label']} is {culture['status']}"})
         out.update(report)
         out["estimate"]["duration_s"] = round(cfg.estimate_duration_s(), 1)
-        out["queue"] = self.queue_estimate(device["id"])
+        out["queue"] = self.queue_estimate(device["id"], culture["id"])
         out["fixes"] = self._fixes(tpl, cfg, report)
         return out
 
@@ -179,7 +179,13 @@ class Jobs:
                     fixes["RUN_BUDGET"] = {"param": name, "value": n}
         return fixes
 
-    def queue_estimate(self, device_id: str) -> dict:
+    def _rest_left(self, culture_id: str | None) -> float:
+        if not culture_id:
+            return 0.0
+        c = self.db.one("SELECT rest_until FROM cultures WHERE id=?", (culture_id,))
+        return max(0.0, (c["rest_until"] or 0) - time.time()) if c else 0.0
+
+    def queue_estimate(self, device_id: str, culture_id: str | None = None) -> dict:
         rows = self.db.all("SELECT estimate_s, state, started_at, assigned_at FROM jobs WHERE device_id=? AND state IN "
                            "('QUEUED','ASSIGNED','RUNNING')", (device_id,))
         ahead = sum(1 for r in rows if r["state"] == "QUEUED")
@@ -191,7 +197,8 @@ class Jobs:
             else:
                 began = r["started_at"] or r["assigned_at"] or time.time()
                 wait += max(0.0, est - (time.time() - began))
-        return {"position": ahead + 1, "ahead": ahead, "wait_s": round(wait, 1)}
+        rest = self._rest_left(culture_id)
+        return {"position": ahead + 1, "ahead": ahead, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1)}
 
     # ======================= submit / cancel =======================
     def submit(self, user: dict, req: dict, idempotency_key: str) -> dict:
@@ -309,7 +316,8 @@ class Jobs:
                 wait += est
             else:
                 wait += max(0.0, est - (time.time() - (r["started_at"] or r["assigned_at"] or time.time())))
-        return {"position": pos, "wait_s": round(wait, 1)}
+        rest = self._rest_left(row["culture_id"])
+        return {"position": pos, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1)}
 
     # ======================= events =======================
     def _event(self, job_id: str, kind: str, **data) -> dict:
@@ -503,7 +511,10 @@ class Jobs:
         charge = float(manifest.get("total_charge_nc") or 0)
         if not charge_counted and charge:
             self.store.add(job["culture_id"], time.time(), charge)   # agents keep their own ledger; mirror it here
-        self.db.update("jobs", "id", job_id, summary=summary, manifest=manifest, output_dir=str(out), charge_nc=charge)
+        # the device says whether the data is simulated (an agent on a simulator backend is still simulated)
+        simulated = 1 if manifest.get("simulated") or job["simulated"] else 0
+        self.db.update("jobs", "id", job_id, summary=summary, manifest=manifest, output_dir=str(out), charge_nc=charge,
+                       simulated=simulated)
         self._finish(job_id, state, code, error)
         self.audit.append("result", "pass" if state == "COMPLETED" else ("record" if state == "CANCELLED" else "deny"),
                           f"{state.lower()}, manifest saved" + (f" ({error[:120]})" if error else ""),

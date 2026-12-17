@@ -4,8 +4,9 @@ from .device import Device, Backend, SpikeWindow
 from .template import Template, TemplateConfig, RunContext, Cancelled
 from .runner import LocalRunner, Job, JobState
 from .backends import load_backend
+from .client import Client, MosaError
 
 __version__ = "0.1.0"
-__all__ = ["Envelope", "Pulse", "EnvelopeViolation", "Device", "Backend", "SpikeWindow",
+__all__ = ["Client", "MosaError", "Envelope", "Pulse", "EnvelopeViolation", "Device", "Backend", "SpikeWindow",
            "Template", "TemplateConfig", "RunContext", "Cancelled", "LocalRunner", "Job", "JobState",
            "load_backend", "__version__"]

@@ -4,23 +4,31 @@
 호스팅 서비스(제품 트랙)는 별도 저장소 `mosa-cloud`에 있고, 이 저장소는 `mosa-cloud`를 참조하지 않는다.
 
 ```
-packages/   Python 라이브러리 (mosa-envelope, mosa-core, mosa-backend-cl)
-services/server   backend: 설치형 로컬 서버 (FastAPI, `mosa-server`)
-web/console  frontend: 설치형 콘솔 (Vite + React + TS), design/mockups에 시안
-examples/   연구실 정책 예시
-docs/       구조(architecture.md), 운영(operations.md)
-Dockerfile, compose.yaml, .env.example   배포와 설정
+proto/v1/          계약: 작업·정책·결과 JSON 스키마, 에이전트 프로토콜(messages.md). 코드에서 생성 (make proto)
+packages/          mosa-envelope (안전 범위), mosa-core (템플릿·러너·Client·CLI), mosa-protocol (에이전트 프로토콜·런타임)
+agents/            mosa-agent-cl (CL1, `import cl`은 여기만), mosa-agent-sim, _template (새 장비용)
+services/server    backend: 연구실 서버 mosa-server (FastAPI + SQLite)
+web/console        frontend: 연구실 콘솔 (Vite + React + TS). app/ pages/ components/{safety,experiment,charts} api/ i18n/
+deploy/compose     Dockerfile, compose.yaml
+research/          연구 트랙 코드 (패키지는 여기를 import하지 않음)
+docs/              architecture.md, ops/operations.md
+scripts/           license_check.py, gen_proto.py
 ```
+
+흐름: 콘솔·CLI·`mosa.Client` → `mosa-server` (사전 판정, 대기열, 감사 체인) → 장비 에이전트 (자체 판정, 펄스별 Guard, 결과 업로드).
+내장 시뮬레이터 sim-01은 서버 안에서 돌고, 실기기는 `mosa-agent-cl`이 서버로 나가는 연결 하나로 붙는다.
 
 ## 빠른 시작 (uv + Python 3.12, Node 24)
 
 ```bash
 make setup     # uv sync + npm install
-make test      # Python 테스트 27개 + 콘솔 타입 체크
+make test      # Python 테스트 50개 + 콘솔 타입 체크
+make license proto-check   # cl import 경계, proto/v1 최신 여부
 make e2e       # 자체 시뮬레이터로 stim_response 실행 + 감사 기록 검증
 make e2e-cl    # cl-sdk 시뮬레이터로 같은 템플릿 실행
 make start     # 콘솔 빌드 후 http://127.0.0.1:8700 에서 API + 콘솔 실행
 # 개발할 때는 터미널 두 개: make server (8700) / make console (5173)
+# 시뮬레이터 장비 에이전트 붙이기: uv run mosa-server device add CL1-A → make agent TOKEN=<출력된 토큰>
 make package   # 배포용 wheel (mosa-server에 콘솔 포함) → dist/
 make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
 ```
@@ -33,7 +41,7 @@ make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
 - [ ] cl-sdk(CC-BY-NC-4.0 포함)와 CL1 EULA 관련 법률 검토, Cortical Labs 확인
 - [ ] `examples/policies/lab-policy.example.json` 수치가 예시임을 문서에 유지
 - [ ] git 기록에 비밀값이나 내부 정보가 없는지 확인
-- [ ] PyPI 패키지 이름 확인 (mosa-core, mosa-envelope, mosa-backend-cl)
+- [ ] PyPI 패키지 이름 확인 (mosa-core, mosa-envelope, mosa-protocol, mosa-backend-cl)
 
 ## 패키지 개요 (프로토타입 v3)
 
@@ -41,7 +49,8 @@ make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
 | --- | --- | --- | --- |
 | `mosa-envelope/` | **안전 범위 핵심 축.** 정책 명세(`mosa-envelope/1`), Guard(허용/거부와 사유 코드), 정책 교집합, 건강 점수 연동 축소, 배양체별 일일 누적 전하, 해시 체인·HMAC 감사 기록, CLI | 표준 라이브러리만 | Apache-2.0 |
 | `mosa-core/` | 템플릿, Device/Backend 인터페이스, 자체 시뮬레이터(`sim`), 로컬 큐, 결과 형식(`mosa-result/1`), CLI. 안전 검사는 mosa-envelope로 제출 시(preflight)와 자극 시(admit) 두 번 | mosa-envelope, pydantic, numpy | Apache-2.0 |
-| `mosa-backend-cl/` | 기기의 `cl` API로 Device 구현. cl-sdk는 선택 설치(`[cl-sim]`)만 | mosa-core | 자체 코드 Apache-2.0, NOTICE 참고 |
+| `mosa-protocol/` | 에이전트 프로토콜 v1 메시지와 장비 에이전트 런타임 (나가는 WebSocket, 자체 판정, 결과 outbox 재전송, 리스 만료 시 자체 정지) | mosa-core, websockets | Apache-2.0 |
+| `agents/mosa-agent-cl/` | 기기의 `cl` API로 Device 구현과 `mosa-agent-cl`. cl-sdk는 선택 설치(`[cl-sim]`)만 | mosa-core, mosa-protocol | 자체 코드 Apache-2.0, NOTICE 참고 |
 
 ## 확인한 것 (2026-12-17)
 
@@ -53,6 +62,13 @@ make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
 ## 실행
 
 ```bash
+# 서버에 붙어서 (콘솔과 같은 API)
+mosa login http://127.0.0.1:8700
+mosa check stim_response -p '{"channels":[7,27],"amplitude_ua":3}'    # 제출 전 판정과 수정 제안
+mosa submit stim_response -p '{"channels":[27,28]}' --device sim-01 --wait
+mosa jobs
+
+# 서버 없이 로컬에서
 pip install -e packages/mosa-envelope -e packages/mosa-core
 mosa-envelope show examples/policies/lab-policy.example.json --health 0.6   # 건강 0.6일 때 실제 적용 범위
 mosa run stim_response -p '{"channels":[27,28],"trials":20}' --seed 1

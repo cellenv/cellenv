@@ -53,10 +53,18 @@ class Policies:
     def get(self, pid: str) -> dict | None:
         return self.db.one("SELECT * FROM policies WHERE id=?", (pid,))
 
+    def _names(self, rows: list[dict]) -> list[dict]:
+        names = {u["id"]: u["name"] for u in self.db.all("SELECT id, name FROM users")}
+        names.update({"local": "로컬 관리자", "admin": "관리자 토큰", "bootstrap": "초기 설정"})
+        for r in rows:
+            r["proposer_name"] = names.get(r["proposed_by"], r["proposed_by"])
+            r["decider_name"] = names.get(r["decided_by"], r["decided_by"]) if r["decided_by"] else None
+        return rows
+
     def list(self, scope: str | None = None) -> list[dict]:
         if scope:
-            return self.db.all("SELECT * FROM policies WHERE scope=? ORDER BY created_at DESC", (scope,))
-        return self.db.all("SELECT * FROM policies ORDER BY created_at DESC")
+            return self._names(self.db.all("SELECT * FROM policies WHERE scope=? ORDER BY created_at DESC", (scope,)))
+        return self._names(self.db.all("SELECT * FROM policies ORDER BY created_at DESC"))
 
     def projects(self) -> list[str]:
         rows = self.db.all("SELECT DISTINCT scope FROM policies WHERE scope LIKE 'project:%' AND status='approved'")
@@ -139,6 +147,7 @@ class Policies:
         keys = sorted((set(before) | set(after)) - {"spec", "id", "version"})
         changes = [{"field": k, "before": before.get(k), "after": after.get(k)} for k in keys if before.get(k) != after.get(k)]
         queued = self.db.execute("SELECT COUNT(*) FROM jobs WHERE state='QUEUED'").fetchone()[0]
+        row, = self._names([dict(row)])
         return {"policy": row, "against": cur, "changes": changes, "queued_jobs": queued}
 
     def _insert(self, scope: str, name: str, p: Policy, *, status: str, proposed_by: str, reason: str,

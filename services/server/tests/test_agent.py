@@ -74,7 +74,7 @@ def test_agent_runs_a_job_and_uploads_a_verified_result(server, tmp_path):
         assert job["state"] == "QUEUED", job
         done = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{job['id']}").json())["state"] in ("COMPLETED", "FAILED") and j)
         assert done["state"] == "COMPLETED", done["error"]
-        assert not done["simulated"] and done["device_name"] == "CL1-A"
+        assert done["simulated"] and done["device_name"] == "CL1-A"   # sim backend behind a cl1 agent
         res = c.get(f"/api/v1/jobs/{job['id']}/results").json()
         assert res["job_chain"]["ok"] and res["job_chain"]["allowed"] == 4
         assert [a["stage"] for a in res["audit"]] == ["preflight", "assign", "admit", "result"]

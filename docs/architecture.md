@@ -1,46 +1,82 @@
 # mosa-sdk 구조
 
 연구 트랙. 설치형으로 연구실 PC나 장비 옆 머신에서 돌아가고, 나중에 오픈소스로 공개한다.
-제품 트랙(`mosa-cloud`, 호스팅 서비스)은 이 저장소의 패키지를 가져다 쓰기만 하고, 이 저장소는 제품 쪽을 모른다.
+제품 트랙(`mosa-cloud`, 호스팅 서비스)은 이 저장소의 패키지와 `proto/v1`을 가져다 쓰기만 하고, 이 저장소는 제품 쪽을 모른다.
+폴더 트리와 이름은 설계 문서의 "파이프라인·폴더 구조" 탭을 따른다. 다른 점은 아래 "설계 문서와 다른 점"에 적는다.
 
 ## 폴더 트리
 
 ```
 mosa-sdk/
-├─ packages/                    Python 라이브러리. PyPI 배포 단위, 각자 독립 버전
-│  ├─ mosa-envelope/            안전 범위: 정책, Guard, 누적 예산, 감사 체인 (stdlib만)
-│  ├─ mosa-core/                템플릿, Device/Backend 인터페이스, 시뮬레이터, 러너, 결과 형식, `mosa` CLI
-│  └─ mosa-backend-cl/          CL1 어댑터 (entry point `mosa.backends: cl`)
-├─ apps/
-│  ├─ server/                   backend: 설치형 로컬 서버 (FastAPI), `mosa-server`
-│  │  └─ src/mosa_server/
-│  │     ├─ main.py             create_app(): API + (빌드된) 콘솔을 한 프로세스로
-│  │     ├─ core/config.py      MOSA_* 환경변수 설정
-│  │     ├─ api/routes/         HTTP만: health, templates, jobs, audit, policy, devices
-│  │     ├─ schemas/            요청·응답 모델 (콘솔 types.ts와 짝)
-│  │     └─ services/           mosa-core와 이야기하는 유일한 곳
-│  └─ console/                  frontend: 설치형 콘솔 (Vite + React + TypeScript)
-│     ├─ src/app/               라우터, 레이아웃
-│     ├─ src/pages/             화면 하나당 파일 하나 (design/mockups와 1:1)
-│     ├─ src/components/        공용 UI
-│     ├─ src/api/               fetch 클라이언트, 타입, 데이터 훅
-│     └─ design/mockups/        화면 시안 (*.dc.html)
-├─ examples/policies/           연구실 정책 예시 (검증된 안전 기준 아님)
-├─ docs/
-└─ .github/workflows/ci.yml
+├─ proto/v1/                    계약. job / envelope / result / templates/*.schema.json, messages.md (에이전트 프로토콜)
+│                               scripts/gen_proto.py가 코드에서 생성하고, CI가 어긋나면 실패시킨다
+├─ packages/                    Python 라이브러리. PyPI 배포 단위
+│  ├─ mosa-envelope/            안전 범위: 정책, Guard, 정책 계층(report: 항목별 출처), 누적 예산, 감사 체인 (stdlib만)
+│  ├─ mosa-core/                템플릿(baseline, stim_response, reservoir_features), Device/Backend, 시뮬레이터, 러너
+│  │                            (진행 이벤트, 다음 자극 경계에서 취소), 결과 형식, `mosa.Client`, `mosa` CLI
+│  └─ mosa-protocol/            에이전트 프로토콜 v1 메시지, 장비 기본 한도, 장비 에이전트 런타임(`mosa-agent`)
+├─ agents/                      장비 쪽. 벤더 코드는 여기만 (scripts/license_check.py)
+│  ├─ mosa-agent-cl/            CL1 Device(`mosa.backends: cl`) + `mosa-agent-cl`
+│  ├─ mosa-agent-sim/           시뮬레이터 에이전트 사용법 (코드는 mosa-protocol)
+│  └─ _template/                새 장비 어댑터 시작점
+├─ services/server/             backend: 연구실 서버 `mosa-server` (FastAPI + SQLite)
+│  └─ src/mosa_server/
+│     ├─ main.py                create_app(): 수명주기(스케줄러), 요청 ID 로그, API + 콘솔
+│     ├─ db.py                  SQLite WAL, 앞으로만 가는 마이그레이션
+│     ├─ api/routes/            HTTP만: health, templates, jobs, audit, policies, inventory, agent
+│     ├─ schemas/               요청 모델
+│     └─ services/
+│        ├─ lab.py              서비스 조립
+│        ├─ jobs.py             사전 판정(수정 제안), 제출(Idempotency-Key), 스케줄러, 실행, 취소, 결과 검증, SSE
+│        ├─ agents.py           에이전트 허브 (WebSocket /agent/v1/connect, 번들 업로드)
+│        ├─ policies.py         연구실·프로젝트 정책 버전, 2인 승인, 계층 보기
+│        ├─ inventory.py        장비·배양체·건강 점수
+│        ├─ users.py            역할: 연구원, 승인자, 운영자, 관리자
+│        └─ audit.py            연구실 감사 체인 (해시 연결 + HMAC)
+├─ web/console/                 frontend: 연구실 콘솔 (Vite + React + TypeScript)
+│  ├─ src/app/                  라우터, 레이아웃, 포맷
+│  ├─ src/pages/                대시보드, 템플릿, 실험 작성, 작업, 작업 상세, 결과, 안전 정책, 감사 로그, 배양체·장비
+│  ├─ src/components/safety/    SafetyPanel, DecisionChip, PolicyStackView, BudgetMeter, ChainStatus
+│  ├─ src/components/experiment/ ChannelGrid, ParamForm, StatusBadge, SimulatedTag
+│  ├─ src/components/charts/    Heatmap, Series, Bars
+│  ├─ src/api/                  fetch 클라이언트(SSE 포함), 타입, 데이터 훅
+│  ├─ src/i18n/ko.ts            사유 코드별 문장과 고치는 법
+│  └─ design/mockups/           화면 시안 (*.dc.html)
+├─ deploy/compose/              Dockerfile, compose.yaml
+├─ research/                    연구 트랙 코드 (rqN-*/). 패키지는 여기를 import하지 않는다
+├─ examples/                    정책 예시 (검증된 안전 기준 아님), cl 예제 앱
+├─ scripts/                     license_check.py, gen_proto.py
+├─ docs/                        architecture.md, ops/operations.md, adr/, protocol/, templates/
+└─ .github/workflows/           core-ci, agents-ci (cl-sdk 시뮬레이터, 주 1회), license-check
 ```
+
+## 실행 경로
+
+```
+콘솔 / mosa CLI / mosa.Client
+   │  /api/v1  (jobs:validate → POST jobs + Idempotency-Key → events SSE → results)
+   ▼
+mosa-server ── 사전 판정(장비 ∩ 연구실 ∩ 프로젝트 ∩ 템플릿, 건강 보정) → 대기열 → 배정(리스) → 감사 체인
+   │
+   ├─ 내장 시뮬레이터 sim-01: 서버 안 스레드에서 LocalRunner
+   └─ 장비 에이전트: WebSocket assign ─▶ 에이전트 자체 판정(최종) ─▶ 펄스별 Guard ─▶ 번들 PUT + complete
+                                       결과는 outbox에 두고 received를 받아야 지운다
+```
+
+- 안전 검사는 세 번: 서버 사전 판정, 에이전트의 실행 전 판정(장비 한도와 교집합), 실행 중 펄스마다.
+- 서버는 결과를 받으면 manifest의 sha256과 펄스 감사 체인을 다시 검증하고, 틀리면 RESULT_CORRUPT / AUDIT_BROKEN으로 실패 처리한다.
+- 시작한 실행이 실패하면 같은 배양체에서 자동으로 다시 돌리지 않는다.
 
 ## 의존 방향
 
 ```
-console ──HTTP /api/v1──▶ server ──▶ mosa-core ──▶ mosa-envelope
-                                       ▲
-                          mosa-backend-cl (entry point로 꽂힘)
+web/console ─HTTP─▶ services/server ─▶ mosa-protocol ─▶ mosa-core ─▶ mosa-envelope
+                                          ▲
+                        agents/mosa-agent-cl (entry point로 꽂힘)
 ```
 
-- 아래 계층은 위 계층을 모른다. mosa-core는 서버를, mosa-envelope은 mosa-core를 import하지 않는다.
-- 장비 벤더 코드는 어댑터 패키지에만 둔다 (mosa-core 테스트가 `import cl`을 막는다).
-- 콘솔은 서버의 공개 API(`/api/v1`, `/openapi.json`)만 쓴다. 제품 트랙의 호스팅 콘솔도 같은 API 모양을 따르면 화면을 공유할 수 있다.
+- 아래 계층은 위 계층을 모른다. `research/`는 아무도 import하지 않는다.
+- `import cl`은 agents/mosa-agent-cl에서만 (license-check가 막는다).
 
 ## 실행 형태
 
@@ -49,22 +85,19 @@ console ──HTTP /api/v1──▶ server ──▶ mosa-core ──▶ mosa-en
 | 개발 (백엔드) | `make server` | 8700 |
 | 개발 (프론트, /api 프록시) | `make console` | 5173 |
 | 설치형처럼 한 프로세스 | `make start` | 8700 |
+| 장비 에이전트 (시뮬레이터) | `make agent TOKEN=…` | 나가는 연결만 |
 
-## 운영 설계 요약
+## 설계 문서와 다른 점
 
-자세한 내용은 [operations.md](operations.md).
-
-- 상태는 전부 `MOSA_DATA_DIR` 한 곳: 작업 DB(SQLite), 배양체 예산 원장, 결과 패키지. 프로세스와 컨테이너는 언제든 버릴 수 있다.
-- 재시작 복구: 대기 작업은 다시 대기열로, 실행 중이던 작업은 INTERRUPTED로 표시하고 자동 재실행하지 않는다.
-- 설정은 `MOSA_*` 환경변수 하나로, 잘못되면 시작 단계에서 멈춘다.
-- 관측: JSON 로그 + 요청 ID, liveness(`/health`)와 readiness(`/ready`) 분리.
-- 배포 단위: 라이브러리 wheel 3개 + 콘솔을 품은 `mosa-server` wheel, 또는 그걸 담은 컨테이너 이미지.
-- 호환 약속: `/api/v1`, `mosa-result/1`, `mosa-envelope/1`. DB 스키마는 앞으로만 가는 마이그레이션.
+- 저장소를 둘로 나눴다 (`mosa-sdk` 연구·오픈소스, `mosa-cloud` 제품). 설계 문서는 한 저장소였다.
+- 설계 문서의 `services/{gateway,scheduler,edge-node,results,analysis-worker}`는 설치형에서는 `services/server` 한 프로세스 안의 서비스 모듈이다. 호스팅에서 나눌 경계는 그대로 두었다 (jobs, agents, policies, inventory, audit).
+- `deploy/k8s`, `deploy/edge`는 만들지 않았다. 호스팅은 mosa-cloud에서 Cloudflare로 간다.
+- 예약(reservations)과 사용량(usage)은 제품 기능이라 mosa-cloud에 둔다.
+- CL 어댑터의 배포 이름은 아직 `mosa-backend-cl` (entry point 호환), 폴더는 `agents/mosa-agent-cl`.
 
 ## 다음에 정할 것
 
-- 동시 실행: 지금은 작업 스레드 하나, 장비 하나. 장비 여러 대면 장비별 큐로 나눈다.
-- 콘솔 타입 생성: `types.ts`를 `/openapi.json`에서 자동 생성 (openapi-typescript).
-- 메트릭: Prometheus `/metrics` (작업 수, 거부 사유별 건수, 실행 시간).
-- 사용자 구분: 설치형은 토큰 하나로 시작. 사용자별 권한은 제품 트랙 요구를 보고 결정.
+- 콘솔 타입 자동 생성 (`/openapi.json` → openapi-typescript).
+- 메트릭: Prometheus `/metrics`.
+- 장비 여러 대에서 배양체를 옮겨 다니는 경우의 예산 공유.
 - 기존 프로토타입 코드의 ruff 린트 정리.

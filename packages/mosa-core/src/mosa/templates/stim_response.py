@@ -38,7 +38,7 @@ class StimResponse(Template[StimResponseConfig]):
             ctx.stim(cfg.channels, pulse)
             w = ctx.observe(win_s)
             evoked.append(w.counts)
-            ctx.emit("trial", i=i, spikes=int(w.counts.sum()))
+            ctx.emit("trial", i=i, spikes=int(w.counts.sum()), counts=[int(x) for x in w.counts])
             ctx.progress(i + 1, cfg.trials)
             if cfg.iti_s > win_s:
                 ctx.observe(cfg.iti_s - win_s)
