@@ -3,7 +3,8 @@ message: "If you use the Mosa SDK in your research, please cite it as below."
 title: "Mosa SDK: vendor-neutral experiment templates, safety envelope and audit for cultured-neuron hardware"
 type: software
 authors:
-  - name: "The Mosa Authors"
+  - name: "myeongjin.ji"
+    email: mjinttt@gmail.com
 version: 0.1.0
 license: Apache-2.0
 repository-code: "https://github.com/SVAbel/mosa-sdk"

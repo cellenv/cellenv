@@ -44,8 +44,9 @@ make image     # 컨테이너 이미지 mosa-server:local, make up 으로 실행
 - [x] PyPI 메타데이터와 Trusted Publishing 릴리스 워크플로, `twine check --strict` 통과
 - [x] git 기록 비밀값 스캔
 - [x] PyPI 이름 5개 비어 있음 확인 (2026-12-18)
-- [ ] Cortical Labs 서면 확인 (어댑터 공개), "Mosa" 상표 검색
-- [ ] 저작권자 표기, GitHub·Hugging Face 조직 이름 결정
+- [x] 저작자 `myeongjin.ji`, Hugging Face 조직 `mosa-sdk`, 상표 검색 (KIPRIS·USPTO)
+- [ ] **이름: 한국 9·42류 등록상표 "mosa"와 충돌 가능성** ([법적 검토](docs/release/legal-review.md))
+- [ ] 소속 기관 권리 귀속, 특허 출원 여부, Cortical Labs 서면 확인
 
 **의료기기가 아니다.** 기관 윤리 승인, 장비 회사의 한도, 연구자의 판단을 대체하지 않는다. `examples/policies`의 수치는
 형식 예시이며 검증된 안전 기준이 아니다.

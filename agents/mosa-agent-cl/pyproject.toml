@@ -5,7 +5,8 @@ description = "Cortical Labs CL1 adapter and device agent for the Mosa SDK. Need
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
-authors = [{ name = "The Mosa Authors" }]
+authors = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
+maintainers = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
 keywords = ["cortical labs", "cl1", "biocomputing"]
 classifiers = [
     "Development Status :: 3 - Alpha",

@@ -1,6 +1,6 @@
 # 오픈소스 공개 준비 (연구 트랙, mosa-sdk)
 
-점검일 2026-12-18. 참고: slopdam (MIT, PyPI Trusted Publishing, Hugging Face 4개 저장소), ma-pmo (AGPL-3.0 + 상용 이중
+점검일 2026-12-18. 법무 검토 수준의 세부 판단은 [legal-review.md](legal-review.md). 참고: slopdam (MIT, PyPI Trusted Publishing, Hugging Face 4개 저장소), ma-pmo (AGPL-3.0 + 상용 이중
 라이선스, 상표 정책, Hugging Face 공개물 법적 검토 보고서). 이 문서는 사실 확인과 위험 분류이며 법률 자문이 아니다.
 "법률 확인"으로 표시한 항목은 변호사나 상대 회사 확인이 필요하다.
 
@@ -45,9 +45,9 @@ ma-pmo처럼 AGPL로 바꾸려면 첫 외부 기여를 받기 전에 정해야 �
 | 콘솔 번들 (React 등) | MIT. 고지 파일 동봉 | 낮음 | 반영함 |
 | **CL1 EULA** | 연구·교육 목적 한정, 역공학 금지 ([EULA 초안 페이지](https://odoo.corticallabs.com/end-user-licence-agreement), 최신 여부 미확인). 어댑터는 기기의 공개 `cl` API만 호출하고 Cortical Labs 코드를 담지 않는다 | 중간 | **법률 확인 1**: 공개 API 어댑터를 오픈소스로 배포해도 되는지 Cortical Labs에 서면 확인. 회신 전에는 `mosa-backend-cl`만 PyPI 공개를 미룰 수 있다 |
 | **cl-sdk (CC-BY-NC-4.0 포함)** | 선택 설치(`[cl-sim]`)로만, 재배포하지 않음. CI에서 쓰는 것은 비상업 연구 목적 | 낮음 (연구) / 높음 (상업) | 제품(mosa-cloud) 서버·에이전트에 절대 넣지 않는다. 문서에 표시함 |
-| 이름 "Mosa" | PyPI `mosa`(무관한 최적화 패키지), GitHub `mosa` 조직, Hugging Face `Mosa` 계정이 이미 있다. 미국에 "MOSA MEAT" 등록상표(29·42·43류, 배양육). 우리가 쓸 PyPI 이름 5개는 비어 있음 | 중간 | **법률 확인 2**: KIPRIS·USPTO에서 9·42류 "MOSA" 검색. 출원 전까지 "Mosa SDK"로 표기 |
+| 이름 "Mosa" | **한국에 9·42류(소프트웨어·개발업) 등록상표 "mosa"가 있다** (2023-08-11 등록, 개인). 미국은 CLOUDMOSA(42류), MOSA-DX(9·10·42류). 자세히는 [legal-review.md](legal-review.md) 1절 | **높음** | 공개(PyPI 첫 업로드) 전에 이름 변경 또는 불사용 취소·출원 결정 |
 | 안전·의료 | Apache-2.0 7·8조로 보증·책임 없음. "의료기기 아님, 기관 윤리 승인·장비사 한도를 대체하지 않음"을 README에 명시 | 중간 | 반영함 |
-| 저작권자 표기 | 지금 "The Mosa Authors". 법인을 세우면 법인으로 | 낮음 | **결정 필요**: 개인 이름(ma-pmo 방식)과 법인 중 선택 |
+| 저작권자 표기 | `myeongjin.ji` (ma-pmo와 같은 방식)로 정함. 소속 기관 규정상 권리 귀속 확인 필요 | 중간 | [legal-review.md](legal-review.md) 2절 |
 | git 기록 | 비밀값·토큰·로컬 경로 0건 (스캔). 커밋 작성자 이메일 1개가 공개된다 | 낮음 | 공개해도 되는 이메일인지 확인 |
 | 수출 통제 | 소프트웨어는 공개 소스라 일반적으로 대상 아님 (확인 안 함) | 낮음 | 필요 시 확인 |
 
@@ -91,7 +91,7 @@ publisher부터 등록한다 (등록 자체로 이름이 예약되지는 않으�
 
 ## 5. 공개 순서
 
-1. (사람) 결정: 저작권자 표기, GitHub 조직 이름, 공개 이메일. (Hugging Face 조직은 `mosa-sdk`로 정함)
+1. (사람) 결정: 이름(상표 충돌, legal-review.md 1절), 소속 기관 권리 귀속, 특허 출원 여부, GitHub 조직 이름. (저작자 `myeongjin.ji`, Hugging Face 조직 `mosa-sdk`는 정함)
 2. (사람) 법률 확인 1·2 요청. Cortical Labs 회신 대기 중에도 3~5는 진행 가능.
 3. PyPI pending publisher 5개, GitHub `pypi` environment.
 4. 저장소 public 전환 → `v0.1.0` 태그 → PyPI 공개 (mosa-backend-cl은 확인 후).

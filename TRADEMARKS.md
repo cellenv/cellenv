@@ -8,9 +8,9 @@
   version under the original package names (`mosa-core`, `mosa-envelope`, `mosa-protocol`, `mosa-server`,
   `mosa-backend-cl`).
 
-Status (2026-12-18): no trademark has been filed for "Mosa" by this project. Unrelated parties use similar names
-(for example "MOSA MEAT", registered in the US in classes 29, 42 and 43, and the generic defence term "MOSA").
-A clearance search is planned before any filing; this policy may change after it.
+Status (2026-12-18): no trademark has been filed for "Mosa" by this project, and others hold registrations that may
+conflict, including "mosa" in Korea for software (classes 9 and 42). The project name may change before the first
+public release; see docs/release/legal-review.md.
 
 Hardware and vendor names (Cortical Labs, CL1, FinalSpark) belong to their owners and are used only to say what the
 adapters connect to. This project is not affiliated with or endorsed by them.

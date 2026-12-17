@@ -5,7 +5,8 @@ description = "Lab server for the Mosa SDK: job queue, policy preflight, audit a
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
-authors = [{ name = "The Mosa Authors" }]
+authors = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
+maintainers = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
 keywords = ["lab server", "biocomputing", "fastapi"]
 classifiers = [
     "Development Status :: 3 - Alpha",

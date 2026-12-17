@@ -5,7 +5,8 @@ description = "Outbound-only device agent protocol for mosa-server: hello, heart
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
-authors = [{ name = "The Mosa Authors" }]
+authors = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
+maintainers = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
 keywords = ["device agent", "protocol", "biocomputing"]
 classifiers = [
     "Development Status :: 3 - Alpha",
