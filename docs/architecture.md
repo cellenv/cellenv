@@ -1,4 +1,4 @@
-# mosa-sdk 구조
+# cellenv 구조
 
 연구 트랙. 설치형으로 연구실 PC나 장비 옆 머신에서 돌아가고, 나중에 오픈소스로 공개한다.
 제품 트랙(`mosa-cloud`, 호스팅 서비스)은 이 저장소의 패키지와 `proto/v1`을 가져다 쓰기만 하고, 이 저장소는 제품 쪽을 모른다.
@@ -7,20 +7,20 @@
 ## 폴더 트리
 
 ```
-mosa-sdk/
+cellenv/
 ├─ proto/v1/                    계약. job / envelope / result / templates/*.schema.json, messages.md (에이전트 프로토콜)
 │                               scripts/gen_proto.py가 코드에서 생성하고, CI가 어긋나면 실패시킨다
 ├─ packages/                    Python 라이브러리. PyPI 배포 단위
-│  ├─ mosa-envelope/            안전 범위: 정책, Guard, 정책 계층(report: 항목별 출처), 누적 예산, 감사 체인 (stdlib만)
-│  ├─ mosa-core/                템플릿(baseline, stim_response, reservoir_features), Device/Backend, 시뮬레이터, 러너
-│  │                            (진행 이벤트, 다음 자극 경계에서 취소), 결과 형식, `mosa.Client`, `mosa` CLI
-│  └─ mosa-protocol/            에이전트 프로토콜 v1 메시지, 장비 기본 한도, 장비 에이전트 런타임(`mosa-agent`)
+│  ├─ cellenv-envelope/            안전 범위: 정책, Guard, 정책 계층(report: 항목별 출처), 누적 예산, 감사 체인 (stdlib만)
+│  ├─ cellenv/                템플릿(baseline, stim_response, reservoir_features), Device/Backend, 시뮬레이터, 러너
+│  │                            (진행 이벤트, 다음 자극 경계에서 취소), 결과 형식, `cellenv.Client`, `cellenv` CLI
+│  └─ cellenv-protocol/            에이전트 프로토콜 v1 메시지, 장비 기본 한도, 장비 에이전트 런타임(`cellenv-agent`)
 ├─ agents/                      장비 쪽. 벤더 코드는 여기만 (scripts/license_check.py)
-│  ├─ mosa-agent-cl/            CL1 Device(`mosa.backends: cl`) + `mosa-agent-cl`
-│  ├─ mosa-agent-sim/           시뮬레이터 에이전트 사용법 (코드는 mosa-protocol)
+│  ├─ cellenv-agent-cl/            CL1 Device(`cellenv.backends: cl`) + `cellenv-agent-cl`
+│  ├─ cellenv-agent-sim/           시뮬레이터 에이전트 사용법 (코드는 cellenv-protocol)
 │  └─ _template/                새 장비 어댑터 시작점
-├─ services/server/             backend: 연구실 서버 `mosa-server` (FastAPI + SQLite)
-│  └─ src/mosa_server/
+├─ services/server/             backend: 연구실 서버 `cellenv-server` (FastAPI + SQLite)
+│  └─ src/cellenv_server/
 │     ├─ main.py                create_app(): 수명주기(스케줄러), 요청 ID 로그, API + 콘솔
 │     ├─ db.py                  SQLite WAL, 앞으로만 가는 마이그레이션
 │     ├─ api/routes/            HTTP만: health, templates, jobs, audit, policies, inventory, agent
@@ -53,10 +53,10 @@ mosa-sdk/
 ## 실행 경로
 
 ```
-콘솔 / mosa CLI / mosa.Client
+콘솔 / cellenv CLI / cellenv.Client
    │  /api/v1  (jobs:validate → POST jobs + Idempotency-Key → events SSE → results)
    ▼
-mosa-server ── 사전 판정(장비 ∩ 연구실 ∩ 프로젝트 ∩ 템플릿, 건강 보정) → 대기열 → 배정(리스) → 감사 체인
+cellenv-server ── 사전 판정(장비 ∩ 연구실 ∩ 프로젝트 ∩ 템플릿, 건강 보정) → 대기열 → 배정(리스) → 감사 체인
    │
    ├─ 내장 시뮬레이터 sim-01: 서버 안 스레드에서 LocalRunner
    └─ 장비 에이전트: WebSocket assign ─▶ 에이전트 자체 판정(최종) ─▶ 펄스별 Guard ─▶ 번들 PUT + complete
@@ -70,13 +70,13 @@ mosa-server ── 사전 판정(장비 ∩ 연구실 ∩ 프로젝트 ∩ 템�
 ## 의존 방향
 
 ```
-web/console ─HTTP─▶ services/server ─▶ mosa-protocol ─▶ mosa-core ─▶ mosa-envelope
+web/console ─HTTP─▶ services/server ─▶ cellenv-protocol ─▶ cellenv ─▶ cellenv-envelope
                                           ▲
-                        agents/mosa-agent-cl (entry point로 꽂힘)
+                        agents/cellenv-agent-cl (entry point로 꽂힘)
 ```
 
 - 아래 계층은 위 계층을 모른다. `research/`는 아무도 import하지 않는다.
-- `import cl`은 agents/mosa-agent-cl에서만 (license-check가 막는다).
+- `import cl`은 agents/cellenv-agent-cl에서만 (license-check가 막는다).
 
 ## 실행 형태
 
@@ -89,11 +89,11 @@ web/console ─HTTP─▶ services/server ─▶ mosa-protocol ─▶ mosa-core 
 
 ## 설계 문서와 다른 점
 
-- 저장소를 둘로 나눴다 (`mosa-sdk` 연구·오픈소스, `mosa-cloud` 제품). 설계 문서는 한 저장소였다.
+- 저장소를 둘로 나눴다 (`cellenv` 연구·오픈소스, `mosa-cloud` 제품). 설계 문서는 한 저장소였다.
 - 설계 문서의 `services/{gateway,scheduler,edge-node,results,analysis-worker}`는 설치형에서는 `services/server` 한 프로세스 안의 서비스 모듈이다. 호스팅에서 나눌 경계는 그대로 두었다 (jobs, agents, policies, inventory, audit).
 - `deploy/k8s`, `deploy/edge`는 만들지 않았다. 호스팅은 mosa-cloud에서 Cloudflare로 간다.
 - 예약(reservations)과 사용량(usage)은 제품 기능이라 mosa-cloud에 둔다.
-- CL 어댑터의 배포 이름은 아직 `mosa-backend-cl` (entry point 호환), 폴더는 `agents/mosa-agent-cl`.
+- CL 어댑터의 배포 이름은 아직 `cellenv-cl` (entry point 호환), 폴더는 `agents/cellenv-agent-cl`.
 
 ## 다음에 정할 것
 

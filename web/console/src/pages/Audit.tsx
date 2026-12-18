@@ -23,7 +23,7 @@ export function Audit() {
   return (
     <>
       <div className="head"><div><h1>감사 로그</h1><p className="muted">제출, 판정, 배정, 장비 승인, 결과, 정책 변경이 한 줄씩 이어진 해시 체인으로 남습니다.</p></div>
-        <button className="btn ghost" onClick={() => download('/api/v1/audit/export.csv', 'mosa-audit.csv')}>CSV 내보내기</button></div>
+        <button className="btn ghost" onClick={() => download('/api/v1/audit/export.csv', 'cellenv-audit.csv')}>CSV 내보내기</button></div>
       <section className="card row between">
         <ChainStatus c={c} />
         <button className="btn ghost" onClick={() => api.verifyAudit().then(setChain)}>다시 검증</button>

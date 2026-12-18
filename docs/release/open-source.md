@@ -1,4 +1,4 @@
-# 오픈소스 공개 준비 (연구 트랙, mosa-sdk)
+# 오픈소스 공개 준비 (연구 트랙, cellenv)
 
 점검일 2026-12-18. 법무 검토 수준의 세부 판단은 [legal-review.md](legal-review.md). 참고: slopdam (MIT, PyPI Trusted Publishing, Hugging Face 4개 저장소), ma-pmo (AGPL-3.0 + 상용 이중
 라이선스, 상표 정책, Hugging Face 공개물 법적 검토 보고서). 이 문서는 사실 확인과 위험 분류이며 법률 자문이 아니다.
@@ -43,9 +43,9 @@ ma-pmo처럼 AGPL로 바꾸려면 첫 외부 기여를 받기 전에 정해야 �
 | 자체 코드 | 전부 직접 작성. 외부 코드 복사 없음 | 낮음 | 없음 |
 | 런타임 의존성 | MIT·BSD·Apache·PSF뿐. 카피레프트 없음 | 낮음 | 릴리스마다 `make license-report` |
 | 콘솔 번들 (React 등) | MIT. 고지 파일 동봉 | 낮음 | 반영함 |
-| **CL1 EULA** | 연구·교육 목적 한정, 역공학 금지 ([EULA 초안 페이지](https://odoo.corticallabs.com/end-user-licence-agreement), 최신 여부 미확인). 어댑터는 기기의 공개 `cl` API만 호출하고 Cortical Labs 코드를 담지 않는다 | 중간 | **법률 확인 1**: 공개 API 어댑터를 오픈소스로 배포해도 되는지 Cortical Labs에 서면 확인. 회신 전에는 `mosa-backend-cl`만 PyPI 공개를 미룰 수 있다 |
+| **CL1 EULA** | 연구·교육 목적 한정, 역공학 금지 ([EULA 초안 페이지](https://odoo.corticallabs.com/end-user-licence-agreement), 최신 여부 미확인). 어댑터는 기기의 공개 `cl` API만 호출하고 Cortical Labs 코드를 담지 않는다 | 중간 | **법률 확인 1**: 공개 API 어댑터를 오픈소스로 배포해도 되는지 Cortical Labs에 서면 확인. 회신 전에는 `cellenv-cl`만 PyPI 공개를 미룰 수 있다 |
 | **cl-sdk (CC-BY-NC-4.0 포함)** | 선택 설치(`[cl-sim]`)로만, 재배포하지 않음. CI에서 쓰는 것은 비상업 연구 목적 | 낮음 (연구) / 높음 (상업) | 제품(mosa-cloud) 서버·에이전트에 절대 넣지 않는다. 문서에 표시함 |
-| 이름 "Mosa" | **한국에 9·42류(소프트웨어·개발업) 등록상표 "mosa"가 있다** (2023-08-11 등록, 개인). 미국은 CLOUDMOSA(42류), MOSA-DX(9·10·42류). 자세히는 [legal-review.md](legal-review.md) 1절 | **높음** | 공개(PyPI 첫 업로드) 전에 이름 변경 또는 불사용 취소·출원 결정 |
+| 이름 "Cellenv" | 2026-12-18에 "Mosa"에서 바꿈 (한국 9·42류 등록상표 "mosa"와 충돌 가능성). 중간 후보 "Neurogate"는 같은 이름의 오픈소스·회사가 있어 버림. "cellenv"는 KIPRIS·USPTO 0건, PyPI·npm·GitHub·Hugging Face·주요 도메인 모두 비어 있음. 자세히는 [legal-review.md](legal-review.md) 1절 | 낮음 | 변리사 확인 후 9·42류 출원, 계정·도메인 선점 |
 | 안전·의료 | Apache-2.0 7·8조로 보증·책임 없음. "의료기기 아님, 기관 윤리 승인·장비사 한도를 대체하지 않음"을 README에 명시 | 중간 | 반영함 |
 | 저작권자 표기 | `myeongjin.ji` (ma-pmo와 같은 방식)로 정함. 소속 기관 규정상 권리 귀속 확인 필요 | 중간 | [legal-review.md](legal-review.md) 2절 |
 | git 기록 | 비밀값·토큰·로컬 경로 0건 (스캔). 커밋 작성자 이메일 1개가 공개된다 | 낮음 | 공개해도 되는 이메일인지 확인 |
@@ -57,26 +57,26 @@ ma-pmo처럼 AGPL로 바꾸려면 첫 외부 기여를 받기 전에 정해야 �
 
 | 패키지 | 이름 상태 (2026-12-18) | 공개 순서 |
 | --- | --- | --- |
-| mosa-envelope | 비어 있음 | 1 |
-| mosa-core | 비어 있음 | 2 |
-| mosa-protocol | 비어 있음 | 3 |
-| mosa-server | 비어 있음 | 4 |
-| mosa-backend-cl | 비어 있음 | 5 (Cortical Labs 확인 후) |
+| cellenv-envelope | 비어 있음 | 1 |
+| cellenv | 비어 있음 | 2 |
+| cellenv-protocol | 비어 있음 | 3 |
+| cellenv-server | 비어 있음 | 4 |
+| cellenv-cl | 비어 있음 | 5 (Cortical Labs 확인 후) |
 
-절차: pypi.org에서 5개 이름에 pending publisher 등록 (owner SVAbel, repo mosa-sdk, workflow release.yml, environment pypi)
+절차: pypi.org에서 5개 이름에 pending publisher 등록 (owner SVAbel, repo cellenv, workflow release.yml, environment pypi)
 → GitHub에 `pypi` environment 만들고 승인자 지정 → `v0.1.0` 태그. 이름 선점이 걱정되면 저장소 공개 전에 pending
 publisher부터 등록한다 (등록 자체로 이름이 예약되지는 않으므로 첫 업로드까지가 실제 확보).
 
 ### Hugging Face
 
-지금 올릴 모델·데이터는 없다. 조직은 `mosa-sdk`로 만들었다 (2026-12-18). `Mosa` 계정은 다른 사람이 쓰고 있다.
+지금 올릴 모델·데이터는 없다. 조직은 `cellenv`(비어 있음)를 쓰는 안. 이전 이름으로 만든 `mosa-sdk` 조직은 정리 대상.
 
 | 저장소 (안) | 종류 | 내용 | 라이선스 | 시점 |
 | --- | --- | --- | --- | --- |
-| `mosa-sdk/README` | Space (static) | 조직 카드 | Apache-2.0 | 공개와 함께 |
-| `mosa-sdk/mosa-sim-runs` | Dataset | 내장 시뮬레이터로 만든 템플릿 실행 결과(결정적 생성, 실물 데이터 아님) | CC-BY-4.0 | v0.2 |
-| `mosa-sdk/envelope-playground` | Space (static) | 정책 JSON을 넣으면 허용/거부와 사유를 보여 주는 페이지 | Apache-2.0 | v0.2 |
-| `mosa-sdk/cl1-recordings` | Dataset | 실제 CL1 기록 | 아래 조건 | 조건 충족 후 |
+| `cellenv/README` | Space (static) | 조직 카드 | Apache-2.0 | 공개와 함께 |
+| `cellenv/sim-runs` | Dataset | 내장 시뮬레이터로 만든 템플릿 실행 결과(결정적 생성, 실물 데이터 아님) | CC-BY-4.0 | v0.2 |
+| `cellenv/envelope-playground` | Space (static) | 정책 JSON을 넣으면 허용/거부와 사유를 보여 주는 페이지 | Apache-2.0 | v0.2 |
+| `cellenv/cl1-recordings` | Dataset | 실제 CL1 기록 | 아래 조건 | 조건 충족 후 |
 
 실제 배양체 기록 공개 조건 (법률 확인 3):
 - Cortical Labs EULA·클라우드 약관이 측정 데이터 공개를 허용하는지.
@@ -87,12 +87,12 @@ publisher부터 등록한다 (등록 자체로 이름이 예약되지는 않으�
 ### GitHub
 
 - 저장소 공개 전: Settings에서 Private vulnerability reporting 켜기, `main` 보호(리뷰 1명, `make verify` 필수), DCO 앱 설치.
-- 공개 위치: 지금 개인 계정 `SVAbel`. 조직(`mosa-bio` 등)으로 옮길지 결정 필요. 옮기면 PyPI publisher의 owner도 바꾼다.
+- 공개 위치: 지금 개인 계정 `SVAbel`. GitHub 조직 `cellenv`(비어 있음)로 옮길지 결정 필요. 옮기면 PyPI publisher의 owner도 바꾼다.
 
 ## 5. 공개 순서
 
-1. (사람) 결정: 이름(상표 충돌, legal-review.md 1절), 소속 기관 권리 귀속, 특허 출원 여부, GitHub 조직 이름. (저작자 `myeongjin.ji`, Hugging Face 조직 `mosa-sdk`는 정함)
+1. (사람) GitHub 저장소 이름을 `cellenv`로 변경, GitHub·Hugging Face 조직 `cellenv` 생성 여부, 소속 기관 권리 귀속, 특허 출원 여부. (이름 cellenv, 저작자 `myeongjin.ji`는 정함)
 2. (사람) 법률 확인 1·2 요청. Cortical Labs 회신 대기 중에도 3~5는 진행 가능.
 3. PyPI pending publisher 5개, GitHub `pypi` environment.
-4. 저장소 public 전환 → `v0.1.0` 태그 → PyPI 공개 (mosa-backend-cl은 확인 후).
+4. 저장소 public 전환 → `v0.1.0` 태그 → PyPI 공개 (cellenv-cl은 확인 후).
 5. Hugging Face 조직 카드. 시뮬레이터 데이터셋·Space는 v0.2.

@@ -7,7 +7,7 @@ Compare the output with THIRD_PARTY_NOTICES.md before a release.
 """
 import importlib.metadata as md, re, sys
 CHECK = "--check" in sys.argv
-roots = ["mosa-server", "mosa-backend-cl"]
+roots = ["cellenv-server", "cellenv-cl"]
 skip = set()
 seen, order, bad = set(), [], []
 ALLOWED = re.compile(r"MIT|BSD|Apache|PSF|ISC|0BSD|Zlib|CC0")
@@ -35,7 +35,7 @@ for d in sorted(order, key=lambda d: d.metadata["Name"].lower()):
         cls = [c.split("::")[-1].strip() for c in d.metadata.get_all("Classifier") or [] if c.startswith("License ::")]
         lic = "; ".join(cls) or (d.metadata.get("License") or "?").splitlines()[0][:60]
     print(f"{n}\t{d.version}\t{lic}")
-    if CHECK and not n.startswith("mosa-") and (DENIED.search(lic) or not ALLOWED.search(lic)):
+    if CHECK and not n.startswith("cellenv-") and (DENIED.search(lic) or not ALLOWED.search(lic)):
         bad.append(n)
 if CHECK:
     if bad:

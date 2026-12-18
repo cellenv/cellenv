@@ -22,7 +22,7 @@ export function Layout() {
     <MeCtx.Provider value={me.data}>
       <div className="shell">
         <nav className="side" aria-label="주 메뉴">
-          <div className="brand"><div className="logo">M</div><div><b>Mosa Console</b><div className="small muted">{me.data?.lab ?? '연구실'} · 설치형</div></div></div>
+          <div className="brand"><div className="logo">M</div><div><b>Cellenv Console</b><div className="small muted">{me.data?.lab ?? '연구실'} · 설치형</div></div></div>
           {NAV.map(([to, label, group]) => (
             <span key={to} style={{ display: 'contents' }}>
               {group && <div className="group">{group}</div>}
@@ -30,7 +30,7 @@ export function Layout() {
             </span>
           ))}
           <div className="foot">
-            {pol.data?.active_lab && <span>정책 {pol.data.active_lab.version} · mosa-envelope/1</span>}
+            {pol.data?.active_lab && <span>정책 {pol.data.active_lab.version} · cellenv-envelope/1</span>}
             <ChainStatus c={chain.data} compact />
             {me.data && <span>{me.data.name} · {ROLE[me.data.role]}</span>}
           </div>

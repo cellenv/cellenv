@@ -81,10 +81,10 @@ export function Lab() {
               <input placeholder="장비 이름 (예: CL1-A)" value={newDev.name} onChange={(e) => setNewDev({ ...newDev, name: e.target.value })} />
               <select value={newDev.kind} onChange={(e) => setNewDev({ ...newDev, kind: e.target.value })}><option value="cl1">CL1</option><option value="sim">시뮬레이터</option></select>
               <button className="btn" disabled={!newDev.name} onClick={() => api.addDevice(newDev.name, newDev.kind).then((d) => {
-                setSecret({ label: `${d.name} 에이전트 토큰 (MOSA_AGENT_TOKEN)`, value: d.token }); setNewDev({ ...newDev, name: '' }); devices.reload()
+                setSecret({ label: `${d.name} 에이전트 토큰 (CELLENV_AGENT_TOKEN)`, value: d.token }); setNewDev({ ...newDev, name: '' }); devices.reload()
               }, (e: Error) => setErr(e.message))}>등록</button>
             </div>)}
-          <div className="small muted">장비 쪽에서: <span className="mono">MOSA_AGENT_TOKEN=… mosa-agent-cl --gateway {location.origin}</span></div>
+          <div className="small muted">장비 쪽에서: <span className="mono">CELLENV_AGENT_TOKEN=… cellenv-agent-cl --gateway {location.origin}</span></div>
         </section>
         {can('user.manage') && (
           <section className="card stack">

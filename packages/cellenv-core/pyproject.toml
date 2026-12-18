@@ -1,0 +1,40 @@
+[project]
+name = "cellenv"
+version = "0.1.0"
+description = "Vendor-neutral experiment templates, runner and CLI for cultured-neuron hardware (simulator included)."
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+readme = "README.md"
+authors = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
+maintainers = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
+keywords = ["organoid intelligence", "biocomputing", "experiment templates", "multi-electrode array"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+requires-python = ">=3.11"
+dependencies = ["cellenv-envelope>=0.1,<0.2", "pydantic>=2", "numpy>=1.26"]
+
+[project.scripts]
+cellenv = "cellenv.cli:main"
+
+[project.entry-points."cellenv.backends"]
+sim = "cellenv.backends.sim:SimBackend"
+
+[project.urls]
+Homepage = "https://github.com/SVAbel/cellenv"
+Source = "https://github.com/SVAbel/cellenv"
+Issues = "https://github.com/SVAbel/cellenv/issues"
+Changelog = "https://github.com/SVAbel/cellenv/blob/main/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cellenv"]

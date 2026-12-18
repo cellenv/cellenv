@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "mosa/v1/envelope.schema.json",
-  "title": "mosa-envelope/1",
-  "description": "A Mosa safety policy. Layers combine by intersection: the strictest value wins.",
+  "$id": "cellenv/v1/envelope.schema.json",
+  "title": "cellenv-envelope/1",
+  "description": "A Cellenv safety policy. Layers combine by intersection: the strictest value wins.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "spec": {
-      "const": "mosa-envelope/1"
+      "const": "cellenv-envelope/1"
     },
     "id": {
       "type": "string"

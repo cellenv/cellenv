@@ -58,6 +58,6 @@
   "title": "JobRequest",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "mosa/v1/job.schema.json",
+  "$id": "cellenv/v1/job.schema.json",
   "description": "POST /api/v1/jobs (and :validate). `params` follows templates/<id>.schema.json."
 }

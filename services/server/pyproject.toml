@@ -1,7 +1,7 @@
 [project]
-name = "mosa-server"
+name = "cellenv-server"
 version = "0.1.0"
-description = "Lab server for the Mosa SDK: job queue, policy preflight, audit and the built-in console."
+description = "Lab server for the Cellenv: job queue, policy preflight, audit and the built-in console."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
@@ -19,28 +19,28 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "mosa-core>=0.1,<0.2",
-    "mosa-envelope>=0.1,<0.2",
-    "mosa-protocol>=0.1,<0.2",
+    "cellenv>=0.1,<0.2",
+    "cellenv-envelope>=0.1,<0.2",
+    "cellenv-protocol>=0.1,<0.2",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "pydantic-settings>=2",
 ]
 
 [project.scripts]
-mosa-server = "mosa_server.cli:main"
+cellenv-server = "cellenv_server.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/SVAbel/mosa-sdk"
-Source = "https://github.com/SVAbel/mosa-sdk"
-Issues = "https://github.com/SVAbel/mosa-sdk/issues"
-Changelog = "https://github.com/SVAbel/mosa-sdk/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/SVAbel/cellenv"
+Source = "https://github.com/SVAbel/cellenv"
+Issues = "https://github.com/SVAbel/cellenv/issues"
+Changelog = "https://github.com/SVAbel/cellenv/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mosa_server"]
+packages = ["src/cellenv_server"]
 # The built console is copied here by `make package`; it is git-ignored, so list it explicitly.
-artifacts = ["src/mosa_server/static/**"]
+artifacts = ["src/cellenv_server/static/**"]

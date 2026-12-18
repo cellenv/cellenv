@@ -1,5 +1,5 @@
 {
-  "name": "@mosa/console",
+  "name": "@cellenv/console",
   "private": true,
   "version": "0.1.0",
   "type": "module",

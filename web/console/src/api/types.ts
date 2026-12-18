@@ -1,4 +1,4 @@
-// Shapes returned by mosa-server /api/v1 (services/server). Kept by hand; proto/v1 has the JSON schemas.
+// Shapes returned by cellenv-server /api/v1 (services/server). Kept by hand; proto/v1 has the JSON schemas.
 export type JobState = 'QUEUED' | 'ASSIGNED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'REJECTED' | 'CANCELLED'
 
 export interface Me { id: string; name: string; role: 'researcher' | 'approver' | 'operator' | 'admin'; can: string[]; lab: string }

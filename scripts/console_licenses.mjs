@@ -1,7 +1,7 @@
 // Write the license texts of the console's runtime npm packages next to the built bundle.
 // The minifier drops license comments, so MIT's notice requirement is met by shipping
 // web/console/dist/THIRD_PARTY_LICENSES.txt with the bundle (served at /THIRD_PARTY_LICENSES.txt,
-// included in the mosa-server wheel and the image). Node only, so it runs in the console build stage.
+// included in the cellenv-server wheel and the image). Node only, so it runs in the console build stage.
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -15,7 +15,7 @@ try {
 const seen = new Set(), parts = []
 for (const dir of out.split('\n').filter(Boolean)) {
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
-  if (!pkg.version || pkg.name.startsWith('@mosa/') || pkg.name.startsWith('@types/') || seen.has(pkg.name)) continue
+  if (!pkg.version || pkg.name.startsWith('@cellenv/') || pkg.name.startsWith('@types/') || seen.has(pkg.name)) continue
   seen.add(pkg.name)
   const file = readdirSync(dir).filter(f => /^licen[cs]e/i.test(f)).sort()[0]
   if (!file) { console.error(`${pkg.name}: no license file to ship`); process.exit(1) }

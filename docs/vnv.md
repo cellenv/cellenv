@@ -1,6 +1,6 @@
-# 검증과 확인 (V&V): mosa-sdk 연구 트랙
+# 검증과 확인 (V&V): cellenv 연구 트랙
 
-기준 문서는 설계 문서(Claude Doc "Mosa Gateway 구현 체계 설계")의 SDK 설계, Mosa Envelope, Part A(연구실 서버 범위), Part B 탭이다.
+기준 문서는 설계 문서(Claude Doc "Cellenv Gateway 구현 체계 설계")의 SDK 설계, Cellenv Envelope, Part A(연구실 서버 범위), Part B 탭이다.
 제품 쪽 요구사항(조직, 키, 예약, 사용량)은 `mosa-cloud/docs/vnv.md`에 있다.
 
 - **검증(Verification)**: 설계대로 만들었는가. 자동 테스트로 확인하고 `make verify` 한 번으로 모두 돈다.
@@ -25,28 +25,28 @@
 | 요구사항 | 구현 | 검증 | 상태 |
 | --- | --- | --- | --- |
 | 코어에 벤더 코드 없음 (`import cl`은 어댑터에만) | `scripts/license_check.py` | `test_core_has_no_vendor_imports`, `make license` | ✅ |
-| Device/Backend 인터페이스, 엔트리포인트로 백엔드 발견 | `mosa.backends` | `test_backend_discovered_by_entry_point`, `agents/_template` | ✅ |
-| 템플릿 3종 (baseline, stim_response, reservoir_features) | `mosa.templates` | `test_stim_response_end_to_end`, `test_reservoir_features_matrix_and_plan`, `test_catalog_info` | ✅ |
+| Device/Backend 인터페이스, 엔트리포인트로 백엔드 발견 | `cellenv.backends` | `test_backend_discovered_by_entry_point`, `agents/_template` | ✅ |
+| 템플릿 3종 (baseline, stim_response, reservoir_features) | `cellenv.templates` | `test_stim_response_end_to_end`, `test_reservoir_features_matrix_and_plan`, `test_catalog_info` | ✅ |
 | 스키마 오류는 큐에 넣지 않고 SPEC_INVALID | `Template.validate` | `test_schema_error_is_rejected_before_queue`, `test_validate_reports_spec_errors` | ✅ |
 | 같은 시드는 같은 결과 | sim 백엔드 | `test_same_seed_same_result` | ✅ |
-| 결과 폴더 `mosa-result/1` (manifest, 파일별 sha256) | `LocalRunner` | `test_job_runs_to_completion_with_results_and_audit_trail` | ✅ |
-| 같은 템플릿이 cl-sdk 시뮬레이터에서도 실행 | `mosa-agent-cl` | `test_same_template_runs_on_cl_sdk`, `make e2e-cl` | ✅ (실기기 미검증) |
+| 결과 폴더 `cellenv-result/1` (manifest, 파일별 sha256) | `LocalRunner` | `test_job_runs_to_completion_with_results_and_audit_trail` | ✅ |
+| 같은 템플릿이 cl-sdk 시뮬레이터에서도 실행 | `cellenv-agent-cl` | `test_same_template_runs_on_cl_sdk`, `make e2e-cl` | ✅ (실기기 미검증) |
 | 취소는 다음 반복 경계에서 멈추고 기록 유지 | `RunControl` | `test_cancel_stops_at_next_boundary_and_keeps_records`, `test_cancel_running_job_keeps_partial_records` | ✅ |
-| `mosa.Client`, `mosa login/check/submit/jobs/download` | `mosa/client.py`, `cli.py` | `test_submit_sends_token_and_idempotency_key`, `test_errors_carry_status_and_message` | ✅ |
-| `mosa template new/test/publish` | | | ⬜ |
+| `cellenv.Client`, `cellenv login/check/submit/jobs/download` | `cellenv/client.py`, `cli.py` | `test_submit_sends_token_and_idempotency_key`, `test_errors_carry_status_and_message` | ✅ |
+| `cellenv template new/test/publish` | | | ⬜ |
 
-### Mosa Envelope
+### Cellenv Envelope
 
 | 요구사항 | 구현 | 검증 | 상태 |
 | --- | --- | --- | --- |
-| 정책 명세 `mosa-envelope/1`, 모르는 필드·버전 거부, digest | `Policy` | `test_unknown_field_or_spec_rejected`, `test_intersect_takes_strictest_and_is_reproducible` | ✅ |
+| 정책 명세 `cellenv-envelope/1`, 모르는 필드·버전 거부, digest | `Policy` | `test_unknown_field_or_spec_rejected`, `test_intersect_takes_strictest_and_is_reproducible` | ✅ |
 | 층마다 가장 엄격한 값, 어느 층이 정했는지 표시 | `stack`, `evaluate` | `test_stack_names_the_layer_that_sets_each_limit`, `test_project_layer_and_stack` | ✅ |
 | 사유 코드 CHANNELS, AMPLITUDE, WIDTH, RATE, RUN_BUDGET, CULTURE_BUDGET, HEALTH | `Guard` | `test_stateless_codes`, `test_guard_rate_and_run_budget`, `test_evaluate_*` | ✅ |
 | 배양체 하루 예산은 작업을 넘어 합산되고 재시작 후에도 유지 | `CultureStore` | `test_culture_budget_spans_jobs_and_survives_restart`, `test_culture_budget_across_jobs_and_audit_in_result` | ✅ |
 | 건강 점수 단계별 축소와 중단 | `health_tiers` | `test_health_scaling_and_stop`, `test_health_scaling_is_named_as_source` | ✅ |
 | 제출 시(preflight)와 자극 시(admit) 두 번 검사, preflight는 부작용 없음 | 서버 + 에이전트 Guard | `test_preflight_has_no_side_effects`, `test_agent_own_check_is_final` | ✅ |
-| 감사 해시 체인 + HMAC, 결과 매니페스트의 `audit_head` | `mosa_envelope.audit` | `test_audit_chain_detects_tampering`, `test_signed_audit` | ✅ |
-| 장비 에이전트가 hello로 장비 상한을 보고하면 정책 층이 됨 | `mosa_protocol` | `test_agent_runs_a_job_and_uploads_a_verified_result` | ✅ |
+| 감사 해시 체인 + HMAC, 결과 매니페스트의 `audit_head` | `cellenv_envelope.audit` | `test_audit_chain_detects_tampering`, `test_signed_audit` | ✅ |
+| 장비 에이전트가 hello로 장비 상한을 보고하면 정책 층이 됨 | `cellenv_protocol` | `test_agent_runs_a_job_and_uploads_a_verified_result` | ✅ |
 | JSON 스키마를 `proto/v1/envelope.schema.json`으로 공개 | `scripts/gen_proto.py` | `make proto-check` | ✅ |
 
 ### 연구실 서버 (Part A 중 한 연구실 범위)
@@ -56,7 +56,7 @@
 | `jobs:validate`, Idempotency-Key 필수 제출 202, 상태, SSE, 취소, 결과 | `api/routes/jobs.py` | `test_submit_needs_idempotency_key_and_is_idempotent`, `test_events_stream_history_then_end` | ✅ |
 | 오류 응답 한 가지 형식 `{"detail": {"code", "message"}}` | `api/errors.py` | `test_errors_share_one_shape` | ✅ |
 | 오류 코드 SPEC_INVALID, SAFETY_ENVELOPE, NO_ELIGIBLE_CULTURE, HW_REJECTED, CULTURE_DEGRADED, CULTURE_BUDGET | `services/jobs.py` | `test_rejected_submission_is_recorded_with_reason`, `test_agent_own_check_is_final`, `test_roles_are_enforced` | ✅ |
-| 장비 에이전트 프로토콜 (hello, heartbeat, assign, ack/reject, progress, artifact_ready, complete, cancel) | `mosa_protocol`, `services/agents.py` | `test_round_trip_and_direction`, `test_agent_runs_a_job_and_uploads_a_verified_result` | ✅ |
+| 장비 에이전트 프로토콜 (hello, heartbeat, assign, ack/reject, progress, artifact_ready, complete, cancel) | `cellenv_protocol`, `services/agents.py` | `test_round_trip_and_direction`, `test_agent_runs_a_job_and_uploads_a_verified_result` | ✅ |
 | 하트비트가 끊긴 장비에는 새 배정 없음 | `schedule_once`, `watchdog` | `test_offline_device_gets_no_work` | ✅ |
 | 30분 무응답이면 FAILED (AGENT_LOST), 자동 재실행 없음 | `watchdog` | `test_silent_agent_fails_the_run_as_agent_lost_without_retry` | ✅ |
 | 실행 중 끊겨도 에이전트가 결과를 보관했다가 다시 보냄 | 에이전트 outbox | 코드와 `proto/v1/messages.md`만, 전용 테스트 없음 | 🟡 |
@@ -91,7 +91,7 @@
 | 진폭 2.8 µA로 작성 → 안전 패널이 거부 사유와 "2.5 µA로 맞추기"를 보여줌 → 고쳐서 CL1-A에 제출 → 완료 | 통과 |
 | 차단 채널 7을 고름 → 제출 전 거부, 사유와 출처 층 표시 | 통과 |
 | reservoir_features를 CL1-A에서 실행 → 결과 행렬, 실행 기록(배양체, 직전 자극량) 표시 | 통과 |
-| `mosa login` → `mosa check`(거부 시 종료 코드 2와 수정안) → `mosa submit --wait` | 통과 |
+| `cellenv login` → `cellenv check`(거부 시 종료 코드 2와 수정안) → `cellenv submit --wait` | 통과 |
 | 콘솔 11개 화면 `make ui-smoke` | 11/11 |
 | 모든 GET API를 실제로 호출 | 20개, 서버 오류 0 |
 

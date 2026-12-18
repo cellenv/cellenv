@@ -1,7 +1,7 @@
-# Mosa agent protocol v1 (`mosa-agent/1`)
+# Cellenv agent protocol v1 (`cellenv-agent/1`)
 
-Between a gateway (the lab server `mosa-server`, or the hosted gateway) and a device agent
-(`mosa-agent`, `mosa-agent-cl`, …). Implemented in `packages/mosa-protocol`; required fields per
+Between a gateway (the lab server `cellenv-server`, or the hosted gateway) and a device agent
+(`cellenv-agent`, `cellenv-agent-cl`, …). Implemented in `packages/cellenv-protocol`; required fields per
 message are generated into `messages.schema.json`.
 
 ## Transport
@@ -42,5 +42,5 @@ message are generated into `messages.schema.json`.
 
 ## Versioning
 
-A breaking change is `mosa-agent/2` in `proto/v2/`. Agents announce their version in `hello`; a gateway
+A breaking change is `cellenv-agent/2` in `proto/v2/`. Agents announce their version in `hello`; a gateway
 refuses versions it does not speak with an `error` and closes the socket.

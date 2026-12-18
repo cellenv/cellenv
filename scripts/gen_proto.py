@@ -4,17 +4,17 @@ import json
 import sys
 from pathlib import Path
 
-from mosa.templates import REGISTRY
-from mosa_envelope.decision import CODES
-from mosa_envelope.policy import SPEC
-from mosa_protocol.messages import MESSAGES, PROTOCOL
-from mosa_server.schemas import JobRequest
+from cellenv.templates import REGISTRY
+from cellenv_envelope.decision import CODES
+from cellenv_envelope.policy import SPEC
+from cellenv_protocol.messages import MESSAGES, PROTOCOL
+from cellenv_server.schemas import JobRequest
 
 OUT = Path(__file__).resolve().parents[1] / "proto" / "v1"
 
 ENVELOPE = {
-    "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "mosa/v1/envelope.schema.json",
-    "title": SPEC, "description": "A Mosa safety policy. Layers combine by intersection: the strictest value wins.",
+    "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "cellenv/v1/envelope.schema.json",
+    "title": SPEC, "description": "A Cellenv safety policy. Layers combine by intersection: the strictest value wins.",
     "type": "object", "additionalProperties": False, "required": ["spec"],
     "properties": {
         "spec": {"const": SPEC}, "id": {"type": "string"}, "version": {"type": "string"},
@@ -36,15 +36,15 @@ ENVELOPE = {
 }
 
 RESULT = {
-    "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "mosa/v1/result.schema.json",
-    "title": "mosa-result/1 manifest.json", "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "cellenv/v1/result.schema.json",
+    "title": "cellenv-result/1 manifest.json", "type": "object",
     "required": ["format", "job_id", "state", "template", "params", "device", "simulated", "files", "safety"],
     "properties": {
-        "format": {"const": "mosa-result/1"}, "job_id": {"type": "string"},
+        "format": {"const": "cellenv-result/1"}, "job_id": {"type": "string"},
         "state": {"enum": ["COMPLETED", "FAILED", "CANCELLED"]},
         "template": {"type": "object", "required": ["id", "version"],
                      "properties": {"id": {"type": "string"}, "version": {"type": "string"}}},
-        "params": {"type": "object"}, "mosa_core": {"type": "string"}, "device": {"type": "object"},
+        "params": {"type": "object"}, "cellenv_core": {"type": "string"}, "device": {"type": "object"},
         "simulated": {"type": "boolean"}, "started_at": {"type": "number"}, "ended_at": {"type": "number"},
         "total_charge_nc": {"type": "number", "minimum": 0},
         "safety": {"type": "object", "required": ["policy", "culture", "audit_head"],
@@ -61,7 +61,7 @@ RESULT = {
 
 def render() -> dict[str, str]:
     job = JobRequest.model_json_schema()
-    job.update({"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "mosa/v1/job.schema.json",
+    job.update({"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "cellenv/v1/job.schema.json",
                 "description": "POST /api/v1/jobs (and :validate). `params` follows templates/<id>.schema.json."})
     files = {"job.schema.json": job, "envelope.schema.json": ENVELOPE, "result.schema.json": RESULT,
              "messages.schema.json": {"title": PROTOCOL, "messages": {t: {"from": d, "required": list(r)}

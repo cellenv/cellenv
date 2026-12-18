@@ -16,7 +16,7 @@ the change under the Apache License 2.0. The same applies to code written with A
 ## What a change must include
 
 - Tests for new behavior, and a line in the traceability table in `docs/vnv.md` when it implements a design requirement.
-- Safety changes (anything in `mosa-envelope`, the Guard, policy stacking or the audit chain) need a test that fails
+- Safety changes (anything in `cellenv-envelope`, the Guard, policy stacking or the audit chain) need a test that fails
   without the change, and two approvals.
 - Changes to `proto/v1` go through `scripts/gen_proto.py`; `make proto-check` must pass.
 - New dependencies follow the policy in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and update that file.

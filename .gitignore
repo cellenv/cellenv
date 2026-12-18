@@ -5,13 +5,13 @@ __pycache__/
 dist/
 build/
 *.egg-info/
-mosa-runs/
+cellenv-runs/
 .DS_Store
 node_modules/
 web/console/dist/
 .env
 .ruff_cache/
-services/server/src/mosa_server/static/*
-!services/server/src/mosa_server/static/.gitkeep
-mosa-data/
+services/server/src/cellenv_server/static/*
+!services/server/src/cellenv_server/static/.gitkeep
+cellenv-data/
 agent-data/

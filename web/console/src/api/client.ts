@@ -3,7 +3,7 @@ import type {
 } from './types'
 
 const BASE = '/api/v1'
-const TOKEN_KEY = 'mosa.apiToken'
+const TOKEN_KEY = 'cellenv.apiToken'
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public detail?: unknown) { super(message) }
@@ -27,7 +27,7 @@ function headers(extra?: Record<string, string>): Record<string, string> {
   return h
 }
 
-// The server asks for a token only when it runs with MOSA_API_TOKEN or per-user tokens.
+// The server asks for a token only when it runs with CELLENV_API_TOKEN or per-user tokens.
 export async function request<T>(path: string, init: RequestInit & { extra?: Record<string, string> } = {}, retried = false): Promise<T> {
   const res = await fetch(BASE + path, { ...init, headers: headers(init.extra) })
   if (res.status === 401 && !retried) {

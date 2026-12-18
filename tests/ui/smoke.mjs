@@ -1,12 +1,12 @@
 // UI smoke test: open every console screen in Chrome and fail on render errors, failed API calls,
 // console errors, or request storms. Runs against a live server.
-//   node tests/ui/smoke.mjs [base-url] [routes-file]      (env MOSA_UI_TOKEN for an API key)
+//   node tests/ui/smoke.mjs [base-url] [routes-file]      (env CELLENV_UI_TOKEN for an API key)
 // Needs Google Chrome installed (playwright-core with channel "chrome", no browser download).
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 const BASE = (process.argv[2] ?? 'http://127.0.0.1:8700').replace(/\/$/, '')
-const TOKEN = process.env.MOSA_UI_TOKEN ?? ''
+const TOKEN = process.env.CELLENV_UI_TOKEN ?? ''
 const routesFile = process.argv[3]
 const STORM = 8             // more requests than this to one URL while a page sits idle is a bug
 const SETTLE_MS = 2500
@@ -28,7 +28,7 @@ const routes = (routesFile ? JSON.parse(readFileSync(routesFile, 'utf8'))
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
-if (TOKEN) await ctx.addInitScript((t) => localStorage.setItem('mosa.apiToken', t), TOKEN)
+if (TOKEN) await ctx.addInitScript((t) => localStorage.setItem('cellenv.apiToken', t), TOKEN)
 const page = await ctx.newPage()
 
 let failed = 0

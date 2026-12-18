@@ -28,4 +28,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f deploy/compose/Dockerfile -t mosa-server:ci .
+      - run: docker build -f deploy/compose/Dockerfile -t cellenv-server:ci .

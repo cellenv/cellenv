@@ -9,10 +9,10 @@ import httpx
 import pytest
 import uvicorn
 
-from mosa_protocol.agent import Agent, AgentConfig
-from mosa_protocol.limits import default_limits
-from mosa_server.core.config import Settings
-from mosa_server.main import create_app
+from cellenv_protocol.agent import Agent, AgentConfig
+from cellenv_protocol.limits import default_limits
+from cellenv_server.core.config import Settings
+from cellenv_server.main import create_app
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -91,14 +91,14 @@ def test_agent_own_check_is_final(server, tmp_path):
     c = httpx.Client(base_url=server)
     dev = c.post("/api/v1/devices", json={"name": "CL1-B", "kind": "cl1"}).json()
     c.post("/api/v1/cultures", json={"label": "C-11", "device": "CL1-B"})
-    from mosa_envelope import Policy
+    from cellenv_envelope import Policy
     strict = default_limits("cl1").intersect(Policy(id="strict", max_amplitude_ua=1.0))
     # the agent reports its limits in hello; keep the server's copy looser to prove the agent checks again
     agent = start_agent(server, dev["token"], tmp_path, policy=strict)
     try:
         wait_for(lambda: c.get("/api/v1/devices").json()[1]["status"] == "online")
-        from mosa_server.db import Database
-        db = Database(tmp_path / "data" / "mosa.db")
+        from cellenv_server.db import Database
+        db = Database(tmp_path / "data" / "cellenv.db")
         db.update("devices", "name", "CL1-B", limits=default_limits("cl1").to_dict())
         db.close()
         body = {"template": "stim_response", "device": "CL1-B", "culture": "C-11",

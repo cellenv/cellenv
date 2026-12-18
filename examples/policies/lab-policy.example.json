@@ -1,5 +1,5 @@
 {
- "spec": "mosa-envelope/1",
+ "spec": "cellenv-envelope/1",
  "id": "example-lab",
  "version": "2026-12",
  "max_amplitude_ua": 2.5,

@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from mosa_server.core.config import Settings
-from mosa_server.main import create_app
+from cellenv_server.core.config import Settings
+from cellenv_server.main import create_app
 
 ROOT = Path(__file__).resolve().parents[3]
 LAB_POLICY = ROOT / "examples/policies/lab-policy.example.json"   # 2.5 uA, blocks 0, 7, 56, 63
@@ -92,13 +92,13 @@ def test_job_runs_to_completion_with_results_and_audit_trail(client):
     res = client.get(f"/api/v1/jobs/{job['id']}/results").json()
     assert len(res["heat"]["values"]) == 64 and res["heat"]["stim_channels"] == [27, 28]
     assert len(res["trials"]) == 5 and res["job_chain"]["ok"] and res["job_chain"]["allowed"] == 5
-    assert res["manifest"]["format"] == "mosa-result/1"
+    assert res["manifest"]["format"] == "cellenv-result/1"
     stages = [a["stage"] for a in res["audit"]]
     assert stages == ["preflight", "assign", "admit", "result"]
     assert client.get("/api/v1/audit/verify").json()["ok"]
     names = [f["name"] for f in res["manifest"]["files"]]
     assert client.get(f"/api/v1/jobs/{job['id']}/files/{names[0]}").status_code == 200
-    assert client.get(f"/api/v1/jobs/{job['id']}/files/..%2Fmosa.db").status_code == 404
+    assert client.get(f"/api/v1/jobs/{job['id']}/files/..%2Fcellenv.db").status_code == 404
     b = client.get(f"/api/v1/jobs/{job['id']}/bundle")
     assert b.status_code == 200 and "SIMULATED" in b.headers["content-disposition"]
     # a second run on the same culture finds the first for comparison
@@ -207,7 +207,7 @@ def test_restart_keeps_jobs_and_marks_interrupted_runs(tmp_path):
     s = settings(tmp_path)
     with TestClient(create_app(s)) as c:
         done = wait(c, submit(c, SR).json()["id"])
-    from mosa_server.db import Database
+    from cellenv_server.db import Database
     db = Database(s.db_path)
     db.update("jobs", "id", done["id"], state="RUNNING")          # as if the process died mid-run
     db.close()

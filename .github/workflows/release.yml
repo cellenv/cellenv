@@ -3,8 +3,8 @@ name: release
 # Push a tag like v0.1.0 to build every package and publish to PyPI.
 # Uses PyPI Trusted Publishing (OIDC): no API token in the repository.
 # One-time setup per project on pypi.org: add a pending publisher
-# (owner SVAbel, repo mosa-sdk, workflow release.yml, environment pypi)
-# for mosa-envelope, mosa-core, mosa-protocol, mosa-server and mosa-backend-cl.
+# (owner SVAbel, repo cellenv, workflow release.yml, environment pypi)
+# for cellenv-envelope, cellenv, cellenv-protocol, cellenv-server and cellenv-cl.
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
           node-version: "24"
       - run: make setup
       - run: make verify
-      - run: make package          # wheels + sdists in dist/, console bundled into mosa-server
+      - run: make package          # wheels + sdists in dist/, console bundled into cellenv-server
       - run: uv run --with twine twine check --strict dist/*
       - uses: actions/upload-artifact@v4
         with:

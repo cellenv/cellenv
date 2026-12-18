@@ -1,0 +1,17 @@
+cellenv-cl
+Copyright 2026 myeongjin.ji <mjinttt@gmail.com>
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+cellenv-cl connects cellenv to Cortical Labs CL1 systems.
+
+This package does not include or depend on any Cortical Labs code. It calls the
+`cl` Python API at run time. On a CL1 device that API is pre-installed by Cortical
+Labs and its use is governed by the CL-1 System end user licence agreement, which
+(as read in December 2026) limits use to research and educational purposes and
+forbids reverse engineering the system or its protocols. Commercial use of a CL1
+therefore needs separate permission from Cortical Labs, whatever the license of
+this adapter.
+
+The optional extra `cl-sim` installs cl-sdk, Cortical Labs' simulator, which is
+published under its own license (at version 1.0.1: CC-BY-NC-4.0 AND MIT AND MIT-0
+AND BSD-2-Clause AND BSD-3-Clause). It is only needed to try the adapter off-device.

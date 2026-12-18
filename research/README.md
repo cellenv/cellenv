@@ -7,7 +7,7 @@ design doc (Part B, 졸업 기준), with its tests.
 One folder per research question, named `rqN-<slug>/`, each with:
 
 * `README.md` – question, hypothesis, protocol (template id@version, parameters, policy digest), status
-* `notebooks/` or scripts – analyses read `mosa-result/1` folders, never device APIs directly
+* `notebooks/` or scripts – analyses read `cellenv-result/1` folders, never device APIs directly
 * `results/` is git-ignored; record run ids and manifests' sha256 instead of committing data
 
 `shared/` holds helpers used by more than one question (loading result folders, plotting).

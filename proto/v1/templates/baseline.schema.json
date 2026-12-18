@@ -27,7 +27,7 @@
     "type": "object"
   },
   "envelope": {
-    "spec": "mosa-envelope/1",
+    "spec": "cellenv-envelope/1",
     "id": "default",
     "version": "1",
     "channel_count": 64,

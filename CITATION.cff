@@ -1,13 +1,13 @@
 cff-version: 1.2.0
-message: "If you use the Mosa SDK in your research, please cite it as below."
-title: "Mosa SDK: vendor-neutral experiment templates, safety envelope and audit for cultured-neuron hardware"
+message: "If you use the Cellenv in your research, please cite it as below."
+title: "Cellenv: vendor-neutral experiment templates, safety envelope and audit for cultured-neuron hardware"
 type: software
 authors:
   - name: "myeongjin.ji"
     email: mjinttt@gmail.com
 version: 0.1.0
 license: Apache-2.0
-repository-code: "https://github.com/SVAbel/mosa-sdk"
+repository-code: "https://github.com/SVAbel/cellenv"
 keywords:
   - organoid intelligence
   - biocomputing
