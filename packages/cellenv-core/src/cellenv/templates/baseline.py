@@ -16,7 +16,7 @@ class BaselineConfig(TemplateConfig):
 class Baseline(Template[BaselineConfig]):
     """Record spontaneous activity without stimulation."""
     id = "baseline"
-    title = "자발 활동 기준선"
+    title = "Spontaneous baseline"
     Config = BaselineConfig
     stimulates = False
 

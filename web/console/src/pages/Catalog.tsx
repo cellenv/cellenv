@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { dur } from '../app/format'
-import { PARAM } from '../i18n/ko'
+import { PARAM, TEMPLATE_TITLE } from '../i18n/ko'
 
 export function Catalog() {
   const { data } = useApi(api.templates, [])
@@ -12,7 +12,7 @@ export function Catalog() {
       <div className="cols">
         {data?.map((t) => (
           <section key={t.id} className="card stack">
-            <div className="row between"><h2 style={{ margin: 0 }}>{t.title || t.id}</h2><span className="mono muted">{t.id}@{t.version}</span></div>
+            <div className="row between"><h2 style={{ margin: 0 }}>{TEMPLATE_TITLE[t.id] ?? (t.title || t.id)}</h2><span className="mono muted">{t.id}@{t.version}</span></div>
             <div>{t.description}</div>
             <div className="small muted">
               기본 실행 {dur(t.estimated_duration_s)} · {!t.stimulates ? '자극 없음 (기록만)' : t.channels ? `자극 채널 ${t.channels.min ?? 1}–${t.channels.max ?? '제한 없음'}개` : '자극 있음'}

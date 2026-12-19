@@ -47,6 +47,10 @@ export const ITEM: Record<string, string> = {
   max_channels_per_stim: '한 번에 쓰는 채널', blocked_channels: '금지 채널', max_charge_per_run_nc: '실험당 전하',
   max_charge_per_culture_day_nc: '배양체 하루 전하', width_step_us: '펄스 폭 단위', channel_count: '채널 수',
 }
+export const TEMPLATE_TITLE: Record<string, string> = {
+  baseline: '자발 활동 기준선', stim_response: '자극-반응', reservoir_features: '리저버 특징 추출',
+}
+
 export const PARAM: Record<string, string> = {
   channels: '자극 채널', amplitude_ua: '진폭', width_us: '펄스 폭', trials: '반복 횟수', iti_s: '자극 간격',
   window_ms: '관찰 창', record: '원시 기록 저장', baseline_s: '전후 기준선', duration_s: '기록 시간', inputs: '입력 벡터', input_channels: '입력 채널',

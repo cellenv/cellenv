@@ -9,6 +9,7 @@ import { ParamForm } from '../components/experiment/ParamForm'
 import { SafetyPanel } from '../components/safety/SafetyPanel'
 import { useMe } from '../app/Layout'
 import { useText } from '../app/text'
+import { TEMPLATE_TITLE } from '../i18n/ko'
 
 function defaults(t: TemplateInfo): Record<string, unknown> {
   const out: Record<string, unknown> = {}
@@ -105,7 +106,7 @@ export function Compose() {
             <div className="form">
               <label className="field">템플릿
                 <select value={tplId} onChange={(e) => { loadedFrom.current = null; setTplId(e.target.value) }}>
-                  {templates.data?.map((t) => <option key={t.id} value={t.id}>{t.id} v{t.version} · {t.title}</option>)}
+                  {templates.data?.map((t) => <option key={t.id} value={t.id}>{t.id} v{t.version} · {TEMPLATE_TITLE[t.id] ?? t.title}</option>)}
                 </select></label>
               <label className="field">장비
                 <select value={device} onChange={(e) => { setDevice(e.target.value); setCulture('') }}>

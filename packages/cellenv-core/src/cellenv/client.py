@@ -25,7 +25,7 @@ TERMINAL = {"COMPLETED", "FAILED", "REJECTED", "CANCELLED"}
 
 class CellenvError(Exception):
     def __init__(self, status: int, message: str, detail: Any = None):
-        super().__init__(f"{status}: {message}")
+        super().__init__(f"{status}: {message}" if status else message)   # 0 = never reached the server
         self.status, self.message, self.detail = status, message, detail
 
 

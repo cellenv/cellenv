@@ -42,7 +42,7 @@ class ReservoirFeaturesConfig(TemplateConfig):
 class ReservoirFeatures(Template[ReservoirFeaturesConfig]):
     """Encode input vectors as stimulation patterns and record a channel x time-bin feature matrix per input."""
     id = "reservoir_features"
-    title = "리저버 특징 추출"
+    title = "Reservoir features"
     Config = ReservoirFeaturesConfig
     envelope = Envelope(max_amplitude_ua=3.0, max_width_us=400, max_charge_per_run_nc=20_000.0)
 
