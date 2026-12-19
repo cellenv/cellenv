@@ -31,6 +31,8 @@
      변수가 없으면 `docs` 워크플로는 사이트를 빌드만 하고 배포 단계는 건너뛴다.
    - Secrets: `HF_TOKEN` = Hugging Face의 write 토큰 (4절)
 4. **Settings → Code security**: Private vulnerability reporting, Dependabot alerts, CodeQL(워크플로가 있으니 기본 설정은 끄기) 켜기.
+   CodeQL 작업은 저장소가 public일 때만 실행된다. 비공개 상태에서는 결과 업로드에 GitHub Advanced Security가
+   필요하므로 건너뛴다.
 5. **Settings → Branches → main 보호**: PR 필수, 리뷰 1명(혼자면 생략 가능), 필수 체크 `python`, `console`, `dist-smoke`, `cl-boundary`, `dependencies`, `dco`.
 6. **Settings → Actions → General**: Workflow permissions는 기본(read)으로 두면 된다. 각 워크플로가 필요한 권한만 요청한다.
 7. **저장소 첫 화면 About(톱니바퀴)**: 아래를 붙여 넣는다.

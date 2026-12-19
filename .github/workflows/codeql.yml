@@ -1,4 +1,7 @@
 name: codeql
+# Code scanning. It needs `actions: read` to look up the workflow run it is analysing, and it only works on a
+# public repository: on a private one, uploading results needs GitHub Advanced Security, so the job is held
+# back until the repository is public, which is also when the findings matter most.
 on:
   push: { branches: [main] }
   pull_request:
@@ -7,9 +10,11 @@ on:
 permissions:
   contents: read
   security-events: write
+  actions: read
 
 jobs:
   analyze:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

@@ -10,6 +10,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   `v10` tag, so each job failed at "Set up job" before running a step. Pinned to `v10.4.2`.
 - `scripts/check_actions.py` checks that every `uses:` in `.github/workflows` names a tag or branch that
   exists, and runs in CI, so a version that nobody published cannot reach `main` again.
+- CodeQL failed on every run with "Resource not accessible by integration": the workflow lacked the
+  `actions: read` permission the action needs to look up its own run. It now also waits until the
+  repository is public, because uploading results from a private repository needs GitHub Advanced
+  Security.
 
 ### Added
 
