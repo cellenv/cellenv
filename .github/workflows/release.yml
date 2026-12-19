@@ -1,45 +1,124 @@
 name: release
 
-# Push a tag like v0.1.0 to build every package and publish to PyPI.
-# Uses PyPI Trusted Publishing (OIDC): no API token in the repository.
-# One-time setup per project on pypi.org: add a pending publisher
-# (owner SVAbel, repo cellenv, workflow release.yml, environment pypi)
-# for cellenv-envelope, cellenv, cellenv-protocol, cellenv-server and cellenv-cl.
+# Release = push a tag vX.Y.Z (after `python scripts/check_versions.py --set X.Y.Z` and a CHANGELOG entry).
+#   tag push          -> verify, build, smoke-test, publish to PyPI, GitHub Release, container image on GHCR
+#   manual run        -> the same build, published to TestPyPI only (a dry run of the whole pipeline)
+#
+# PyPI uses Trusted Publishing (OIDC): no token is stored. One-time setup, docs/release/publishing.md:
+#   pypi.org and test.pypi.org: a pending publisher per package (owner SVAbel, repo cellenv,
+#   workflow release.yml, environment pypi / testpypi); GitHub: environments `pypi` and `testpypi`.
+# cellenv-cl is published only when the repository variable PUBLISH_CL is "true"
+# (after Cortical Labs' written confirmation, docs/release/open-source.md).
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - uses: actions/setup-node@v7
+        with: { node-version: "24", cache: npm }
+      - id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then python3 scripts/check_versions.py "${GITHUB_REF_NAME}"; else python3 scripts/check_versions.py; fi
+          echo "version=$(python3 -c 'import tomllib;print(tomllib.load(open("packages/cellenv-core/pyproject.toml","rb"))["project"]["version"])')" >> "$GITHUB_OUTPUT"
       - run: make setup
       - run: make verify
       - run: make package          # wheels + sdists in dist/, console bundled into cellenv-server
+      - name: hold back cellenv-cl unless PUBLISH_CL is true
+        if: vars.PUBLISH_CL != 'true'
+        run: rm -f dist/cellenv_cl-* && ls dist
       - run: uv run --with twine twine check --strict dist/*
       - run: uv run python scripts/dist_smoke.py --dist dist   # the exact files about to be published
-      - uses: actions/upload-artifact@v4
+      - name: release notes from CHANGELOG.md
+        run: python3 scripts/release_notes.py "${{ steps.version.outputs.version }}" > release-notes.md
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
-          path: dist/
+          path: |
+            dist/
+            release-notes.md
 
-  publish:
+  testpypi:
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
-    environment: pypi
+    environment: testpypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
+      - uses: actions/download-artifact@v8
+        with: { name: dist }
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  pypi:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi             # add a required reviewer to this environment to approve each release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: dist }
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: dist }
+      - uses: softprops/action-gh-release@v3
+        with:
+          body_path: release-notes.md
+          files: dist/*
+          prerelease: ${{ contains(github.ref_name, 'rc') || contains(github.ref_name, 'a') || contains(github.ref_name, 'b') }}
+
+  image:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: build and push ghcr.io/${{ github.repository_owner }}/cellenv-server
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          WITH_CL: ${{ vars.PUBLISH_CL == 'true' && '1' || '0' }}
+        run: |
+          owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          image="ghcr.io/${owner}/cellenv-server"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker build -f deploy/compose/Dockerfile --build-arg WITH_CL="$WITH_CL" \
+            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.licenses=Apache-2.0 \
+            --label org.opencontainers.image.version="$VERSION" \
+            -t "$image:$VERSION" -t "$image:latest" .
+          docker push "$image:$VERSION"
+          docker push "$image:latest"
+
+  huggingface:
+    needs: [build, pypi]
+    uses: ./.github/workflows/huggingface.yml
+    secrets: inherit

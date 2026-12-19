@@ -2,12 +2,24 @@ name: license-check
 on:
   push: { branches: [main] }
   pull_request:
+  schedule: [{ cron: "0 4 * * 1" }]   # dependency licenses can change without a commit here
+
+permissions:
+  contents: read
 
 jobs:
   cl-boundary:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - run: python scripts/license_check.py
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: uv sync --all-packages
+      - run: make license-report

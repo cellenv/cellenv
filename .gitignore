@@ -15,3 +15,4 @@ services/server/src/cellenv_server/static/*
 !services/server/src/cellenv_server/static/.gitkeep
 cellenv-data/
 agent-data/
+hf/out/

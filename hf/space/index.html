@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cellenv envelope playground</title>
+<style>
+  :root { --bg:#fbfbfa; --fg:#1d1d1b; --muted:#6b6b66; --line:#e3e2dd; --ok:#1f7a4d; --no:#b42318; --accent:#3b4fd8; --panel:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --fg:#ecebe6; --muted:#9c9b95; --line:#2f2f2c; --ok:#5ccf93; --no:#ff8a7a; --accent:#8b9bff; --panel:#1d1d1b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:28px 32px 8px; max-width:1240px; margin:auto; }
+  h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  header p { margin:4px 0; color:var(--muted); max-width:780px; }
+  main { display:grid; grid-template-columns: minmax(320px, 420px) 1fr; gap:20px; padding:16px 32px 40px; max-width:1240px; margin:auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  textarea, input[type=text], input[type=number] { width:100%; font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  textarea { min-height:112px; resize:vertical; }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  input[type=range] { width:100%; }
+  button { font:inherit; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:wait; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .ok { color:var(--ok); } .no { color:var(--no); }
+  .src { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--line); margin-right:4px; }
+  .verdict { font-size:18px; font-weight:600; margin:0 0 8px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
+  #status { color:var(--muted); font-size:13px; }
+  footer { max-width:1240px; margin:auto; padding:0 32px 40px; color:var(--muted); font-size:13px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cellenv envelope playground</h1>
+  <p>Stack policies, plan a stimulation, and see what the safety envelope allows, which layer set each limit, and the
+     audit log it writes. This runs the real <code>cellenv-envelope</code> package in your browser.</p>
+  <p><strong>Format examples only, not validated safety limits.</strong> <span id="status">Loading Python…</span></p>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Policies</h2>
+      <label for="device">Device (hardware limits)</label>
+      <textarea id="device">{"id": "device", "max_amplitude_ua": 3.0, "max_width_us": 400, "max_pulses_per_channel_per_s": 20}</textarea>
+      <label for="lab">Lab</label>
+      <textarea id="lab">{"id": "lab", "version": "2026-12", "max_amplitude_ua": 2.5, "max_charge_per_run_nc": 40,
+ "max_charge_per_culture_day_nc": 400, "blocked_channels": [0, 7, 56, 63],
+ "health_tiers": [[0.0, 0.0], [0.5, 0.5], [0.8, 1.0]]}</textarea>
+      <label for="project">Project</label>
+      <textarea id="project">{"id": "project-a", "max_amplitude_ua": 2.0, "max_pulses_per_channel_per_s": 5}</textarea>
+      <label for="health">Culture health: <span id="healthv">0.90</span></label>
+      <input id="health" type="range" min="0" max="1" step="0.05" value="0.9">
+    </section>
+    <section>
+      <h2>Plan</h2>
+      <label for="channels">Channels</label>
+      <input id="channels" type="text" value="27, 28">
+      <div class="row">
+        <div><label for="amp">Amplitude (µA)</label><input id="amp" type="number" step="0.1" value="1.5"></div>
+        <div><label for="width">Width (µs)</label><input id="width" type="number" step="20" value="200"></div>
+        <div><label for="pulses">Pulses</label><input id="pulses" type="number" min="1" max="500" value="20"></div>
+        <div><label for="rate">Rate (Hz per channel)</label><input id="rate" type="number" step="0.5" value="2"></div>
+      </div>
+      <p style="margin:14px 0 0"><button id="go" disabled>Check</button></p>
+    </section>
+  </div>
+  <div>
+    <section>
+      <p class="verdict" id="verdict">–</p>
+      <div id="checks"></div>
+    </section>
+    <section>
+      <h2>Limit stack: who set what</h2>
+      <div id="stack"></div>
+    </section>
+    <section>
+      <h2>Run through the guard</h2>
+      <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Each pulse is admitted or denied in order; a denial would stop the run on a
+        device. Every decision is appended to a hash chain.</p>
+      <div id="audit"></div>
+      <p style="margin:12px 0 0"><button class="ghost" id="tamper" disabled>Tamper with entry 1, then verify</button> <span id="chain" class="mono"></span></p>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://github.com/SVAbel/cellenv">github.com/SVAbel/cellenv</a> · <code>pip install cellenv-envelope</code> ·
+  Apache-2.0 · Not a medical device; does not replace ethics approval or the hardware vendor's limits.
+</footer>
+
+<script type="text/python" id="py">
+import json
+from cellenv_envelope import AuditLog, EnvelopeViolation, Guard, Layer, Policy, Pulse, evaluate, stack, verify_chain
+from cellenv_envelope.report import effective
+
+STATE = {}
+
+def _policy(text, name):
+    d = json.loads(text)
+    d.setdefault("id", name)
+    return Policy.from_dict(d)
+
+def run(args_json):
+    a = json.loads(args_json)
+    layers = [Layer("device", "device", _policy(a["device"], "device")),
+              Layer("lab", "lab", _policy(a["lab"], "lab")),
+              Layer("project", "project", _policy(a["project"], "project"))]
+    channels = [int(c) for c in a["channels"]]
+    gap = 1.0 / a["rate"] if a["rate"] > 0 else 0.0
+    pulse = Pulse(int(a["width"]), float(a["amp"]))
+    schedule = [(i * gap, channels, pulse) for i in range(int(a["pulses"]))]
+    health = float(a["health"])
+    report = evaluate(layers, schedule, culture_id="C-001", health=health)
+    rows = stack(layers, health)
+    audit = AuditLog(key=b"playground")
+    guard = Guard(effective(layers), "C-001", health, audit=audit)
+    for t, ch, p in schedule:
+        try:
+            guard.admit(t, ch, p)
+        except EnvelopeViolation:
+            break                       # a device stops at the first denial
+    STATE["audit"] = audit
+    return json.dumps({"report": report, "stack": rows, "audit": audit.entries,
+                       "intact": verify_chain(audit.entries, b"playground") is None})
+
+def tamper():
+    entries = STATE["audit"].entries
+    if len(entries) > 1:
+        entries[1] = {**entries[1], "amplitude_ua": 0.1}
+    bad = verify_chain(entries, b"playground")
+    return json.dumps({"bad": bad, "audit": entries})
+</script>
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+<script>
+const WHEEL = "cellenv_envelope-0.1.0-py3-none-any.whl";   // copied next to this page by hf/build_space.py
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const LABEL = { max_amplitude_ua: "Amplitude", max_width_us: "Width", max_pulses_per_channel_per_s: "Rate per channel",
+  max_channels_per_stim: "Channels per pulse", blocked_channels: "Blocked channels", max_charge_per_run_nc: "Charge per run",
+  max_charge_per_culture_day_nc: "Charge per culture per day" };
+let py;
+
+function fmt(v) { return Array.isArray(v) ? (v.length ? v.join(", ") : "–") : (v === null || v === undefined ? "–" : (typeof v === "number" ? +v.toFixed(4) : v)); }
+
+function render(out) {
+  const r = out.report;
+  $("verdict").innerHTML = r.allowed ? '<span class="ok">Allowed</span>: the server would queue this job'
+    : `<span class="no">Rejected</span>: ${esc(r.denied.join(", "))}`;
+  $("checks").innerHTML = "<table><tr><th></th><th>Check</th><th>Result</th><th>Set by</th></tr>" + r.checks.map((c) =>
+    `<tr><td class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"}</td><td class="mono">${esc(c.code)}</td><td>${esc(c.message)}</td>` +
+    `<td>${(c.source || []).map((s) => `<span class="src">${esc(s)}</span>`).join("")}</td></tr>`).join("") + "</table>";
+  $("stack").innerHTML = "<table><tr><th>Limit</th><th>Device</th><th>Lab</th><th>Project</th><th>In force</th><th>Set by</th></tr>" +
+    out.stack.map((row) => `<tr><td>${esc(LABEL[row.item] || row.item)}${row.unit ? ` (${esc(row.unit)})` : ""}</td>` +
+      row.layers.map((v) => `<td class="num">${esc(fmt(v))}</td>`).join("") +
+      `<td class="num"><strong>${esc(fmt(row.effective))}</strong></td><td>${row.source.map((s) => `<span class="src">${esc(s)}</span>`).join("")}</td></tr>`).join("") + "</table>";
+  renderAudit(out.audit, out.intact ? null : 0);
+}
+
+function renderAudit(entries, bad) {
+  const rows = entries.slice(0, 40).map((e) => {
+    const what = e.kind === "open" ? `open, policy ${esc(e.policy.id)}` : e.kind === "stim"
+      ? `stim ch ${esc(e.channels.join(","))} ${esc(e.amplitude_ua)} µA, ${esc(e.charge_nc)} nC` : `<span class="no">deny ${esc(e.code)}</span>: ${esc(e.reason)}`;
+    return `<tr${bad !== null && e.seq >= bad ? ' class="no"' : ""}><td class="num">${e.seq}</td><td class="num">${e.t_s ?? ""}</td><td>${what}</td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`;
+  }).join("");
+  const more = entries.length > 40 ? `<tr><td colspan="4">… ${entries.length - 40} more</td></tr>` : "";
+  $("audit").innerHTML = `<table><tr><th>#</th><th>t (s)</th><th>Entry</th><th>Hash</th></tr>${rows}${more}</table>`;
+  $("chain").innerHTML = bad === null ? '<span class="ok">chain intact</span>' : `<span class="no">chain broken at entry ${bad}</span>`;
+}
+
+function args() {
+  return JSON.stringify({ device: $("device").value, lab: $("lab").value, project: $("project").value,
+    channels: $("channels").value.split(/[\s,]+/).filter(Boolean).map(Number), amp: +$("amp").value,
+    width: +$("width").value, pulses: +$("pulses").value, rate: +$("rate").value, health: +$("health").value });
+}
+
+function check() {
+  try {
+    render(JSON.parse(py.globals.get("run")(args())));
+    $("tamper").disabled = false;
+    $("status").textContent = "";
+  } catch (e) {
+    $("verdict").innerHTML = `<span class="no">Input error</span>`;
+    $("checks").innerHTML = `<pre class="mono">${esc(String(e.message || e).split("\n").slice(-3).join("\n"))}</pre>`;
+  }
+}
+
+async function main() {
+  py = await loadPyodide();
+  await py.loadPackage("micropip");
+  await py.pyimport("micropip").install(new URL(WHEEL, location.href).href);
+  py.runPython($("py").textContent);
+  $("go").disabled = false;
+  $("status").textContent = "Ready.";
+  check();
+}
+
+$("go").onclick = check;
+$("health").oninput = () => { $("healthv").textContent = (+$("health").value).toFixed(2); };
+$("health").onchange = check;
+$("tamper").onclick = () => { const o = JSON.parse(py.globals.get("tamper")()); renderAudit(o.audit, o.bad); };
+main().catch((e) => { $("status").textContent = "Could not load Python: " + e; });
+</script>
+</body>
+</html>

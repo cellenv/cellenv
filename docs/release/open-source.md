@@ -91,8 +91,14 @@ publisher부터 등록한다 (등록 자체로 이름이 예약되지는 않으�
 
 ## 5. 공개 순서
 
-1. (사람) GitHub 저장소 이름을 `cellenv`로 변경, GitHub·Hugging Face 조직 `cellenv` 생성 여부, 소속 기관 권리 귀속, 특허 출원 여부. (이름 cellenv, 저작자 `myeongjin.ji`는 정함)
-2. (사람) 법률 확인 1·2 요청. Cortical Labs 회신 대기 중에도 3~5는 진행 가능.
-3. PyPI pending publisher 5개, GitHub `pypi` environment.
-4. 저장소 public 전환 → `v0.1.0` 태그 → PyPI 공개 (cellenv-cl은 확인 후).
-5. Hugging Face 조직 카드. 시뮬레이터 데이터셋·Space는 v0.2.
+계정이 필요한 단계별 클릭 순서는 [publishing.md](publishing.md). 상태 (2026-12-19):
+
+| 단계 | 상태 |
+| --- | --- |
+| 이름 cellenv, 저작자 `myeongjin.ji`, GitHub 저장소 이름 `SVAbel/cellenv` | 끝 |
+| 라이선스 파일, 제3자 고지(Hugging Face·Pyodide 포함), `make license-report` | 끝, CI 매주 재확인 |
+| CI/CD: 테스트·설치 검증·CodeQL·DCO·dependabot, 릴리스(PyPI Trusted Publishing, GitHub Release, GHCR 이미지, Hugging Face) | 끝 (actionlint 통과, 로컬에서 verify·dist-smoke·컨테이너 확인) |
+| Hugging Face 조직 카드, envelope-playground Space, sim-runs 데이터셋 | 만들어 둠 (`hf/`), 조직 `cellenv` 생성 후 업로드 |
+| `cellenv-cl` 공개 | 보류: 저장소 변수 `PUBLISH_CL=true`로 켬 (Cortical Labs 서면 확인 후) |
+| (사람) 소속 기관 권리 귀속, 특허 출원 여부, 커밋 이메일 공개 여부 | 남음 |
+| (사람) GitHub environments·secret, PyPI pending publisher, HF 조직·토큰, public 전환, `v0.1.0` 태그 | 남음, publishing.md 1~5절 |

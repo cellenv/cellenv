@@ -13,6 +13,8 @@ RUN npm run build && node scripts/console_licenses.mjs
 
 # ---- 2. python wheels ----
 FROM python:3.12-slim AS build
+# The CL1 adapter is left out of published images until Cortical Labs confirms (docs/release/open-source.md).
+ARG WITH_CL=0
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /src
 COPY packages packages
@@ -22,7 +24,7 @@ COPY --from=console /src/web/console/dist services/server/src/cellenv_server/sta
 RUN uv build --wheel --out-dir /wheels packages/cellenv-envelope \
  && uv build --wheel --out-dir /wheels packages/cellenv-core \
  && uv build --wheel --out-dir /wheels packages/cellenv-protocol \
- && uv build --wheel --out-dir /wheels agents/cellenv-agent-cl \
+ && if [ "$WITH_CL" = 1 ]; then uv build --wheel --out-dir /wheels agents/cellenv-agent-cl; fi \
  && uv build --wheel --out-dir /wheels services/server
 
 # ---- 3. runtime ----

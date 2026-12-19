@@ -49,7 +49,9 @@ make image     # 컨테이너 이미지 cellenv-server:local, make up 으로 실
 - [x] git 기록 비밀값 스캔
 - [x] PyPI 이름 5개 비어 있음 확인 (2026-12-18)
 - [x] 저작자 `myeongjin.ji`, 상표 검색 (KIPRIS·USPTO), 이름을 Mosa에서 Cellenv로 변경 (2026-12-19)
-- [ ] GitHub 저장소 이름 변경 (`mosa-sdk` → `cellenv`), GitHub·Hugging Face 조직 (`cellenv`)
+- [x] GitHub 저장소 이름 `SVAbel/cellenv`
+- [x] CI/CD (PyPI·GitHub Release·GHCR·Hugging Face 자동 배포), Hugging Face 카드·Space·데이터셋 (`hf/`)
+- [ ] Hugging Face 조직 `cellenv`, PyPI pending publisher, public 전환, `v0.1.0` 태그 ([docs/release/publishing.md](docs/release/publishing.md))
 - [ ] 소속 기관 권리 귀속, 특허 출원 여부, Cortical Labs 서면 확인
 
 **의료기기가 아니다.** 기관 윤리 승인, 장비 회사의 한도, 연구자의 판단을 대체하지 않는다. `examples/policies`의 수치는

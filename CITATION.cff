@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use the Cellenv in your research, please cite it as below."
+message: "If you use Cellenv in your research, please cite it as below."
 title: "Cellenv: vendor-neutral experiment templates, safety envelope and audit for cultured-neuron hardware"
 type: software
 authors:

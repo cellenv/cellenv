@@ -1,0 +1,36 @@
+name: huggingface
+# Org card, envelope playground Space and sim-runs dataset (hf/README.md).
+# Called by release.yml after PyPI, or run by hand. Needs the secret HF_TOKEN (write access to the org);
+# without it the job explains and skips. HF_ORG (repository variable) defaults to cellenv.
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "card, space or dataset (empty = all)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_ORG: ${{ vars.HF_ORG || 'cellenv' }}
+    steps:
+      - name: need HF_TOKEN
+        if: env.HF_TOKEN == ''
+        run: echo "::warning::HF_TOKEN secret is not set; skipping the Hugging Face upload"
+      - uses: actions/checkout@v7
+        if: env.HF_TOKEN != ''
+      - uses: astral-sh/setup-uv@v10
+        if: env.HF_TOKEN != ''
+      - if: env.HF_TOKEN != ''
+        run: |
+          uv sync --all-packages
+          uv run python hf/build_space.py
+          uv run python hf/dataset/generate.py --check
+          only="${{ inputs.only }}"
+          uv run --with huggingface_hub python hf/publish.py --org "$HF_ORG" ${only:+--only "$only"}

@@ -61,6 +61,10 @@ def main() -> int:
     sh("uv", "venv", "--python", a.python, venv)
     py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     bin_ = py.parent
+
+    def exe(name: str) -> Path:
+        return bin_ / (f"{name}.exe" if os.name == "nt" else name)
+
     # Only our packages come from dist/; their dependencies come from the index, as for a user.
     sh("uv", "pip", "install", "--python", py, "--find-links", dist, *DISTS)
 
@@ -69,7 +73,7 @@ def main() -> int:
     env.pop("VIRTUAL_ENV", None)
     run_dir = work / "cwd"
     run_dir.mkdir()
-    cellenv = bin_ / "cellenv"
+    cellenv = exe("cellenv")
 
     # README quickstart, verbatim in spirit
     sh(cellenv, "--version", cwd=run_dir, env=env)
@@ -81,7 +85,7 @@ def main() -> int:
     r = sh(cellenv, "run", "stim_response", "-P", "channels=[27]", "-P", "amplitude_ua=9", cwd=run_dir, env=env, check=False)
     if r.returncode != 2 or "Traceback" in r.stderr:
         sys.exit("dist-smoke: invalid parameters should exit 2 with a readable message")
-    sh(bin_ / "cellenv-envelope", "show", ROOT / "examples/policies/lab-policy.example.json", "--health", "0.6",
+    sh(exe("cellenv-envelope"), "show", ROOT / "examples/policies/lab-policy.example.json", "--health", "0.6",
        cwd=run_dir, env=env)
 
     # examples, run as files outside the repo with an isolated interpreter
@@ -95,7 +99,7 @@ def main() -> int:
     # server + client
     port = free_port()
     senv = {**env, "CELLENV_PORT": str(port), "CELLENV_DATA_DIR": str(work / "data"), "CELLENV_LOG_LEVEL": "WARNING"}
-    server = subprocess.Popen([str(bin_ / "cellenv-server")], cwd=run_dir, env=senv,
+    server = subprocess.Popen([str(exe("cellenv-server"))], cwd=run_dir, env=senv,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         url = f"http://127.0.0.1:{port}"
