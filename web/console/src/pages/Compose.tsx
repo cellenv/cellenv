@@ -9,7 +9,7 @@ import { ParamForm } from '../components/experiment/ParamForm'
 import { SafetyPanel } from '../components/safety/SafetyPanel'
 import { useMe } from '../app/Layout'
 import { useText } from '../app/text'
-import { TEMPLATE_TITLE } from '../i18n/ko'
+import { TEMPLATE_TITLE, t } from '../i18n'
 
 function defaults(t: TemplateInfo): Record<string, unknown> {
   const out: Record<string, unknown> = {}
@@ -39,7 +39,7 @@ export function Compose() {
   const loadedFrom = useRef<string | null>(null)
   const tpl = templates.data?.find((t) => t.id === tplId)
 
-  // "같은 설정으로 다시" / "수정해서 다시 제출": start from an earlier job
+  // "Run again" / "Fix and resubmit": start from an earlier job
   useEffect(() => {
     const from = q.get('from')
     if (!from || loadedFrom.current === from) return
@@ -96,28 +96,28 @@ export function Compose() {
   return (
     <>
       <div className="head">
-        <div><h1>실험 작성</h1><p className="muted">템플릿을 고르고 값을 바꾸면, 오른쪽 안전 패널이 제출 전에 바로 판정합니다.</p></div>
-        <Link className="btn ghost" to="/">취소</Link>
+        <div><h1>{t('실험 작성', 'New experiment')}</h1><p className="muted">{t('템플릿을 고르고 값을 바꾸면, 오른쪽 안전 패널이 제출 전에 바로 판정합니다.', 'Pick a template and change the values; the safety panel on the right checks them before you submit.')}</p></div>
+        <Link className="btn ghost" to="/">{t('취소', 'Cancel')}</Link>
       </div>
       <div className="grid2">
         <div className="stack">
           <section className="card">
-            <h2>1. 템플릿과 대상</h2>
+            <h2>{t('1. 템플릿과 대상', '1. Template and target')}</h2>
             <div className="form">
-              <label className="field">템플릿
+              <label className="field">{t('템플릿', 'Template')}
                 <select value={tplId} onChange={(e) => { loadedFrom.current = null; setTplId(e.target.value) }}>
                   {templates.data?.map((t) => <option key={t.id} value={t.id}>{t.id} v{t.version} · {TEMPLATE_TITLE[t.id] ?? t.title}</option>)}
                 </select></label>
-              <label className="field">장비
+              <label className="field">{t('장비', 'Device')}
                 <select value={device} onChange={(e) => { setDevice(e.target.value); setCulture('') }}>
                   {devices.data?.map((d) => <option key={d.id} value={d.name} disabled={!d.enabled}>
-                    {d.name} ({d.driver === 'inproc' ? '시뮬레이터' : d.status === 'online' ? '연결됨' : '연결 안 됨'})</option>)}
+                    {d.name} ({d.driver === 'inproc' ? t('시뮬레이터', 'simulator') : d.status === 'online' ? t('연결됨', 'online') : t('연결 안 됨', 'offline')})</option>)}
                 </select></label>
-              <label className="field">배양체
+              <label className="field">{t('배양체', 'Culture')}
                 <select value={culture} onChange={(e) => setCulture(e.target.value)}>
-                  <option value="">자동 선택</option>
+                  <option value="">{t('자동 선택', 'Pick automatically')}</option>
                   {devCultures.map((c) => <option key={c.id} value={c.label} disabled={c.status !== 'active'}>
-                    {c.label} · {c.status !== 'active' ? c.status : `오늘 예산 ${c.budget?.pct ?? 0}% 사용`}</option>)}
+                    {c.label} · {c.status !== 'active' ? c.status : t(`오늘 예산 ${c.budget?.pct ?? 0}% 사용`, `${c.budget?.pct ?? 0}% of today's budget used`)}</option>)}
                 </select></label>
               <label className="field">{text.projectLabel}
                 <select value={project} onChange={(e) => setProject(e.target.value)}>
@@ -129,10 +129,10 @@ export function Compose() {
           </section>
           {tpl && (
             <section className="card stack">
-              <h2 style={{ margin: 0 }}>2. 값</h2>
+              <h2 style={{ margin: 0 }}>{t('2. 값', '2. Values')}</h2>
               <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []} skip={['channels', 'input_channels', 'inputs']} />
               {tpl.params.properties.inputs && (
-                <label className="field">입력 벡터 (JSON, 0–1 값, 벡터마다 입력 채널 수만큼)
+                <label className="field">{t('입력 벡터 (JSON, 0–1 값, 벡터마다 입력 채널 수만큼)', 'Input vectors (JSON, values 0–1, one per input channel)')}
                   <textarea rows={3} className="mono" value={inputsText} onChange={(e) => {
                     setInputsText(e.target.value)
                     try { setParams({ ...params, inputs: JSON.parse(e.target.value) }) } catch { /* keep typing */ }
@@ -140,8 +140,8 @@ export function Compose() {
               )}
               {chanKey && (
                 <div className="stack" style={{ gap: 6 }}>
-                  <div className="row between"><b>{chanKey === 'channels' ? '자극 채널' : '입력 채널'} ({((params[chanKey] as number[]) ?? []).length}개 선택)</b>
-                    <span className="small muted">회색: 정책상 금지 채널 · 클릭하거나 방향키와 스페이스로 선택</span></div>
+                  <div className="row between"><b>{chanKey === 'channels' ? t('자극 채널', 'Stimulation channels') : t('입력 채널', 'Input channels')} ({((params[chanKey] as number[]) ?? []).length} {t('개 선택', 'selected')})</b>
+                    <span className="small muted">{t('회색: 정책상 금지 채널 · 클릭하거나 방향키와 스페이스로 선택', 'grey: blocked by policy · click, or use the arrow keys and space')}</span></div>
                   <ChannelGrid selected={(params[chanKey] as number[]) ?? []} blocked={blocked}
                                max={tpl.channels?.max ?? undefined} onChange={(c) => setParams({ ...params, [chanKey]: c })} />
                 </div>
@@ -150,13 +150,13 @@ export function Compose() {
           )}
           <section className="card row between">
             <div className="small">
-              {v?.queue && dev ? <>제출하면 {dev.name} 대기열 {v.queue.position}번째 · 예상 시작 {v.queue.wait_s ? `약 ${dur(v.queue.wait_s)} 뒤` : '곧'} · 실행 {dur(v.estimate?.duration_s)}</>
-                : '판정을 기다리는 중'}
+              {v?.queue && dev ? <>{t(`제출하면 ${dev.name} 대기열 ${v.queue.position}번째`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)} · {t('예상 시작', 'expected start')} {v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 뒤`, `in about ${dur(v.queue.wait_s)}`) : t('곧', 'soon')} · {t('실행', 'run')} {dur(v.estimate?.duration_s)}</>
+                : t('판정을 기다리는 중', 'Waiting for the check')}
             </div>
             <div className="row">
-              {sim && dev?.id !== sim.id && <button className="btn ghost" disabled={busy || submitting} onClick={() => submit(sim.name)}>시뮬레이터로 먼저 실행</button>}
+              {sim && dev?.id !== sim.id && <button className="btn ghost" disabled={busy || submitting} onClick={() => submit(sim.name)}>{t('시뮬레이터로 먼저 실행', 'Run on the simulator first')}</button>}
               <button className="btn" disabled={!canSubmit} onClick={() => submit(device)}>
-                {v && !v.allowed ? '제출 불가: 안전 패널 확인' : `${device}에 제출`}</button>
+                {v && !v.allowed ? t('제출 불가: 안전 패널 확인', 'Cannot submit: see the safety panel') : t(`${device}에 제출`, `Submit to ${device}`)}</button>
             </div>
           </section>
         </div>

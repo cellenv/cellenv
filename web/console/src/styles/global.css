@@ -1,4 +1,4 @@
-/* Tokens follow design/mockups (연구용 · 설치형). */
+/* Tokens follow design/mockups (research, self-hosted). */
 :root { --bg:#F7F6F2; --ink:#16213A; --body:#3B4456; --muted:#5B6473; --line:#E3E1DA; --line2:#C9C6BC; --soft:#EEECE6;
   --accent:#1F4FA8; --primary:#2F6FDB; --accent-bg:#E8EEFB; --card:#fff;
   --ok-bg:#E6F4EA; --ok:#166534; --bad-bg:#FDEDE3; --bad:#9A3412; --warn:#C2410C; --run-bg:#EEF3FD;

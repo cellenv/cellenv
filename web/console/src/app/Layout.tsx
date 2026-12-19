@@ -4,14 +4,14 @@ import { api } from '../api/client'
 import type { Me } from '../api/types'
 import { useApi } from '../api/useApi'
 import { ChainStatus } from '../components/safety/ChainStatus'
-import { ROLE } from '../i18n/ko'
+import { LANG, ROLE, setLang, t } from '../i18n'
 
 export const MeCtx = createContext<Me | null>(null)
 export const useMe = () => useContext(MeCtx)
 
 const NAV: [string, string, string?][] = [
-  ['/', '대시보드'], ['/catalog', '템플릿'], ['/compose', '실험 작성'], ['/jobs', '작업'],
-  ['/policy', '안전 정책', '안전'], ['/audit', '감사 로그'], ['/lab', '배양체·장비', '운영'],
+  ['/', t('대시보드', 'Dashboard')], ['/catalog', t('템플릿', 'Templates')], ['/compose', t('실험 작성', 'New experiment')], ['/jobs', t('작업', 'Jobs')],
+  ['/policy', t('안전 정책', 'Safety policy'), t('안전', 'Safety')], ['/audit', t('감사 로그', 'Audit log')], ['/lab', t('배양체·장비', 'Cultures and devices'), t('운영', 'Operations')],
 ]
 
 export function Layout() {
@@ -21,8 +21,8 @@ export function Layout() {
   return (
     <MeCtx.Provider value={me.data}>
       <div className="shell">
-        <nav className="side" aria-label="주 메뉴">
-          <div className="brand"><div className="logo">M</div><div><b>Cellenv Console</b><div className="small muted">{me.data?.lab ?? '연구실'} · 설치형</div></div></div>
+        <nav className="side" aria-label={t('주 메뉴', 'Main menu')}>
+          <div className="brand"><div className="logo">C</div><div><b>Cellenv Console</b><div className="small muted">{me.data?.lab ?? t('연구실', 'Lab')} · {t('설치형', 'self-hosted')}</div></div></div>
           {NAV.map(([to, label, group]) => (
             <span key={to} style={{ display: 'contents' }}>
               {group && <div className="group">{group}</div>}
@@ -30,12 +30,15 @@ export function Layout() {
             </span>
           ))}
           <div className="foot">
-            {pol.data?.active_lab && <span>정책 {pol.data.active_lab.version} · cellenv-envelope/1</span>}
+            {pol.data?.active_lab && <span>{t('정책', 'Policy')} {pol.data.active_lab.version} · cellenv-envelope/1</span>}
             <ChainStatus c={chain.data} compact />
             {me.data && <span>{me.data.name} · {ROLE[me.data.role]}</span>}
+            <button className="btn sm ghost" onClick={() => setLang(LANG === 'ko' ? 'en' : 'ko')}
+                    aria-label={t('언어: 한국어. English로 바꾸기', 'Language: English. Switch to Korean')}>
+              {LANG === 'ko' ? 'English' : '한국어'}</button>
           </div>
         </nav>
-        <main>{me.error ? <div className="alert">서버에 연결할 수 없습니다: {me.error}</div> : <Outlet />}</main>
+        <main>{me.error ? <div className="alert">{t('서버에 연결할 수 없습니다', 'Cannot reach the server')}: {me.error}</div> : <Outlet />}</main>
       </div>
     </MeCtx.Provider>
   )

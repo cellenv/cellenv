@@ -1,0 +1,118 @@
+{
+  "id": "activity_clamp",
+  "version": "1.0.0",
+  "params": {
+    "additionalProperties": false,
+    "description": "Every window, count the spikes on the sense channels. If the count was below target_spikes, stimulate the\nstimulation channels at the start of the next window (at most max_pulses in the run).",
+    "properties": {
+      "baseline_s": {
+        "default": 10.0,
+        "description": "Spontaneous activity recorded before and after the run",
+        "maximum": 600,
+        "minimum": 0,
+        "title": "Baseline S",
+        "type": "number"
+      },
+      "record": {
+        "default": false,
+        "description": "Save a spike/stim recording file",
+        "title": "Record",
+        "type": "boolean"
+      },
+      "channels": {
+        "description": "Stimulation channels",
+        "items": {
+          "type": "integer"
+        },
+        "maxItems": 8,
+        "minItems": 1,
+        "title": "Channels",
+        "type": "array"
+      },
+      "sense_channels": {
+        "description": "Channels whose spikes are counted",
+        "items": {
+          "type": "integer"
+        },
+        "maxItems": 16,
+        "minItems": 1,
+        "title": "Sense Channels",
+        "type": "array"
+      },
+      "target_spikes": {
+        "default": 3,
+        "description": "Spikes per window on the sense channels to hold",
+        "maximum": 500,
+        "minimum": 1,
+        "title": "Target Spikes",
+        "type": "integer"
+      },
+      "window_ms": {
+        "default": 100,
+        "description": "Control period; also the shortest gap between pulses",
+        "maximum": 1000,
+        "minimum": 50,
+        "title": "Window Ms",
+        "type": "integer"
+      },
+      "duration_s": {
+        "default": 30.0,
+        "description": "Length of the closed-loop phase",
+        "maximum": 600,
+        "minimum": 1,
+        "title": "Duration S",
+        "type": "number"
+      },
+      "max_pulses": {
+        "default": 200,
+        "description": "Upper bound on pulses in the run",
+        "maximum": 2000,
+        "minimum": 1,
+        "title": "Max Pulses",
+        "type": "integer"
+      },
+      "width_us": {
+        "default": 200,
+        "maximum": 400,
+        "minimum": 20,
+        "multipleOf": 20,
+        "title": "Width Us",
+        "type": "integer"
+      },
+      "amplitude_ua": {
+        "default": 1.0,
+        "exclusiveMinimum": 0,
+        "maximum": 3.0,
+        "title": "Amplitude Ua",
+        "type": "number"
+      }
+    },
+    "required": [
+      "channels",
+      "sense_channels"
+    ],
+    "title": "ActivityClampConfig",
+    "type": "object"
+  },
+  "envelope": {
+    "spec": "cellenv-envelope/1",
+    "id": "default",
+    "version": "1",
+    "channel_count": 64,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 8,
+    "max_pulses_per_channel_per_s": 20.0,
+    "max_charge_per_run_nc": 5000.0,
+    "max_charge_per_culture_day_nc": null,
+    "blocked_channels": [],
+    "health_tiers": [
+      [
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "title": "Activity clamp"
+}

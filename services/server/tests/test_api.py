@@ -49,7 +49,7 @@ def test_probes_me_and_catalog(client):
     me = client.get("/api/v1/me").json()
     assert me["role"] == "admin" and "submit" in me["can"]
     cat = {t["id"]: t for t in client.get("/api/v1/templates").json()}
-    assert set(cat) == {"baseline", "stim_response", "reservoir_features"}
+    assert set(cat) == {"baseline", "stim_response", "reservoir_features", "activity_clamp"}
     assert cat["stim_response"]["title"] and "params" in cat["stim_response"]
     devs = client.get("/api/v1/devices").json()
     assert devs[0]["name"] == "sim-01" and devs[0]["status"] == "online"

@@ -24,7 +24,7 @@ optional `plan`, and `run(ctx)`. Inside `run` a template only talks to the `RunC
 | `ctx.emit(kind, **data)`, `ctx.progress(done, total)` | Events, streamed to the console and saved to `events.jsonl` |
 | `ctx.config` | The validated parameters |
 
-The template's return value is its summary. Built in: `baseline`, `stim_response`, `reservoir_features`.
+The template's return value is its summary. Built in: `baseline`, `stim_response`, `reservoir_features`, and the closed-loop `activity_clamp`.
 
 ## Backend and device
 

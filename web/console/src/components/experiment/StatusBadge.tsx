@@ -1,4 +1,4 @@
-import { STATE } from '../../i18n/ko'
+import { STATE, t } from '../../i18n'
 
 const CLS: Record<string, string> = {
   COMPLETED: 'b-ok', RUNNING: 'b-run', ASSIGNED: 'b-run', QUEUED: 'b-idle', FAILED: 'b-bad', REJECTED: 'b-bad', CANCELLED: 'b-idle',
@@ -8,9 +8,9 @@ const CLS: Record<string, string> = {
   pass: 'b-ok', deny: 'b-bad', record: 'b-idle',
 }
 const KO: Record<string, string> = {
-  ...STATE, online: '연결됨', unreachable: '연결 끊김', never_connected: '연결 전', disabled: '사용 중지',
-  active: '활성', resting: '휴식', degraded: '상태 저하', retired: '폐기',
-  pending: '승인 대기', approved: '적용 중', rejected: '반려', superseded: '이전 버전', pass: '통과', deny: '거부', record: '기록',
+  ...STATE, online: t('연결됨', 'Online'), unreachable: t('연결 끊김', 'Unreachable'), never_connected: t('연결 전', 'Never connected'), disabled: t('사용 중지', 'Disabled'),
+  active: t('활성', 'Active'), resting: t('휴식', 'Resting'), degraded: t('상태 저하', 'Degraded'), retired: t('폐기', 'Retired'),
+  pending: t('승인 대기', 'Pending approval'), approved: t('적용 중', 'In force'), rejected: t('반려', 'Rejected'), superseded: t('이전 버전', 'Superseded'), pass: t('통과', 'Pass'), deny: t('거부', 'Deny'), record: t('기록', 'Record'),
 }
 
 export function StatusBadge({ s }: { s: string }) {
@@ -19,5 +19,5 @@ export function StatusBadge({ s }: { s: string }) {
 
 /** Every screen that shows simulator data says so, so it is never mistaken for a real culture. */
 export function SimulatedTag({ on = true }: { on?: boolean }) {
-  return on ? <span className="badge b-sim" title="시뮬레이터 데이터입니다. 실제 배양체가 아닙니다.">시뮬레이션</span> : null
+  return on ? <span className="badge b-sim" title={t('시뮬레이터 데이터입니다. 실제 배양체가 아닙니다.', 'Simulator data, not a real culture.')}>{t('시뮬레이션', 'Simulated')}</span> : null
 }

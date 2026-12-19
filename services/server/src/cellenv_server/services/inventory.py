@@ -42,11 +42,11 @@ class Inventory:
         dev = {"id": "dev_sim01", "name": SIM_DEVICE, "kind": "sim", "driver": "inproc", "token_hash": None,
                "enabled": 1, "created_at": time.time(), "last_seen": None, "agent_version": None,
                "limits": default_limits("sim", SIM_DEVICE).to_dict(), "templates": None,
-               "info": {"note": "Cellenv 내장 시뮬레이터"}}
+               "info": {"note": "Cellenv built-in simulator"}}
         self.db.insert("devices", dev)
         self.db.insert("cultures", {"id": "cul_sim01", "label": "SIM-01", "device_id": dev["id"], "plated_at": None,
                                     "health": 1.0, "status": "active", "simulated": 1, "rest_until": 0,
-                                    "notes": "시뮬레이터 가상 배양체", "created_at": time.time()})
+                                    "notes": "virtual culture on the simulator", "created_at": time.time()})
 
     def register_device(self, name: str, kind: str) -> tuple[dict, str]:
         if self.db.one("SELECT id FROM devices WHERE name=?", (name,)):

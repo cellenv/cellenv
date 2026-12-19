@@ -11,7 +11,7 @@ cellenv/
 │                               scripts/gen_proto.py가 코드에서 생성하고, CI가 어긋나면 실패시킨다
 ├─ packages/                    Python 라이브러리. PyPI 배포 단위
 │  ├─ cellenv-envelope/            안전 범위: 정책, Guard, 정책 계층(report: 항목별 출처), 누적 예산, 감사 체인 (stdlib만)
-│  ├─ cellenv/                템플릿(baseline, stim_response, reservoir_features), Device/Backend, 시뮬레이터, 러너
+│  ├─ cellenv/                템플릿(baseline, stim_response, reservoir_features, activity_clamp), Device/Backend, 시뮬레이터, 러너
 │  │                            (진행 이벤트, 다음 자극 경계에서 취소), 결과 형식, `cellenv.Client`, `cellenv` CLI
 │  └─ cellenv-protocol/            에이전트 프로토콜 v1 메시지, 장비 기본 한도, 장비 에이전트 런타임(`cellenv-agent`)
 ├─ agents/                      장비 쪽. 벤더 코드는 여기만 (scripts/license_check.py)

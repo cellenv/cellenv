@@ -1,8 +1,21 @@
 # Changelog
 
-형식: [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/). 패키지별 SemVer.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages share one version ([GOVERNANCE.md](GOVERNANCE.md)).
 
 ## [Unreleased]
+
+### Added
+
+- `activity_clamp`, the first closed-loop template: stimulates whenever spikes on the sense channels fall
+  below a target. Its `plan()` is the worst case, so preflight checks every pulse it could deliver.
+- Console: list parameters (such as `sense_channels`) are edited as comma-separated numbers.
+- Console in English and Korean. The language follows the browser, `?lang=en|ko`, or the switch in the sidebar.
+  `make ui-smoke` with `CELLENV_UI_LANG=en` fails on any Korean text left on a screen.
+
+### Changed
+
+- Server defaults are in English: the lab name (`CELLENV_LAB_NAME`, now `Lab`), device policy layer names and
+  the built-in simulator's notes. Existing databases keep their stored names.
 
 ## [0.1.0]
 
