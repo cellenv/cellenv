@@ -26,11 +26,11 @@ dependencies = []          # stdlib only, so it can run inside any gateway, edge
 cellenv-envelope = "cellenv_envelope.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/SVAbel/cellenv"
-Source = "https://github.com/SVAbel/cellenv"
-Documentation = "https://github.com/SVAbel/cellenv/tree/main/docs"
-Issues = "https://github.com/SVAbel/cellenv/issues"
-Changelog = "https://github.com/SVAbel/cellenv/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/cellenv/cellenv"
+Source = "https://github.com/cellenv/cellenv"
+Documentation = "https://github.com/cellenv/cellenv/tree/main/docs"
+Issues = "https://github.com/cellenv/cellenv/issues"
+Changelog = "https://github.com/cellenv/cellenv/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -38,3 +38,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cellenv_envelope"]
+
+# The conformance cases live inside the package (src/cellenv_envelope/conformance), so they ship with
+# every wheel and the package builds from its own directory with nothing else present. They are the
+# executable half of spec/cellenv-envelope-1/SPEC.md.

@@ -1,8 +1,8 @@
 site_name: Cellenv
 site_description: A safety envelope and an SDK for experiments on cultured neurons
-site_url: https://svabel.github.io/cellenv/
-repo_url: https://github.com/SVAbel/cellenv
-repo_name: SVAbel/cellenv
+site_url: https://cellenv.github.io/cellenv/
+repo_url: https://github.com/cellenv/cellenv
+repo_name: cellenv/cellenv
 edit_uri: edit/main/docs/
 copyright: Apache-2.0
 
@@ -71,6 +71,7 @@ nav:
       - Getting started: getting-started.md
       - Concepts: concepts.md
       - Safety envelope: safety-envelope.md
+      - The specification: spec.md
   - Build:
       - Writing templates: writing-templates.md
       - Writing backends: writing-backends.md
@@ -88,7 +89,7 @@ nav:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/SVAbel/cellenv
+      link: https://github.com/cellenv/cellenv
     - icon: material/robot-happy
       link: https://huggingface.co/cellenv
       name: Cellenv on Hugging Face

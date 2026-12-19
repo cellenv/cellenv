@@ -64,7 +64,7 @@ Read [Safety envelope](safety-envelope.md) for the policy format and the reason 
 
 ## 4. Write your own template
 
-Copy [examples/02_custom_template.py](https://github.com/SVAbel/cellenv/blob/main/examples/02_custom_template.py) and run it:
+Copy [examples/02_custom_template.py](https://github.com/cellenv/cellenv/blob/main/examples/02_custom_template.py) and run it:
 
 ```bash
 cellenv run paired_pulse -t examples/02_custom_template.py -P 'channels=[10]'

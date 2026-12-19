@@ -29,7 +29,7 @@ Commands that take a template accept both, merged in this order:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--backend NAME` | `sim` | Device backend; adapters add more (`cl` with `cellenv-cl`) |
+| `--backend NAME` | `sim` | Device backend; each adapter you install adds its own name |
 | `--seed N` | random | Simulator seed |
 | `--policy FILE` | none | Lab policy (`cellenv-envelope/1`), intersected with the template's envelope |
 | `--health X` | `1.0` | Culture health score, 0 to 1; health tiers in the policy narrow limits |
@@ -59,4 +59,3 @@ Commands that take a template accept both, merged in this order:
 | `cellenv-envelope verify AUDIT.jsonl [--key K]` | cellenv-envelope | Check an audit hash chain (and HMAC signatures) |
 | `cellenv-server` | cellenv-server | Lab server; `cellenv-server device add NAME` prints an agent token |
 | `cellenv-agent --backend sim ...` | cellenv-protocol | A device agent for any installed backend |
-| `cellenv-agent-cl` | cellenv-cl | The agent on a CL1 |

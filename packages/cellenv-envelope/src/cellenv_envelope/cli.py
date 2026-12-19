@@ -15,6 +15,9 @@ def main(argv=None) -> int:
     s = sub.add_parser("show", help="print a policy, as in force at a health score"); s.add_argument("policy"); s.add_argument("--health", type=float)
     c = sub.add_parser("combine", help="intersect policies (strictest wins)"); c.add_argument("policies", nargs="+")
     v = sub.add_parser("verify", help="verify an audit log hash chain"); v.add_argument("log"); v.add_argument("--key")
+    k = sub.add_parser("conformance", help="run the cellenv-envelope/1 conformance suite against this implementation")
+    k.add_argument("--suite", help="directory of case files (default: the suite that ships with this package)")
+    k.add_argument("--list", action="store_true", help="print what the suite covers and run nothing")
     a = ap.parse_args(argv)
     if a.cmd == "show":
         p = Policy.load(a.policy)
@@ -26,6 +29,23 @@ def main(argv=None) -> int:
         for path in a.policies[1:]:
             p = p.intersect(Policy.load(path))
         print(json.dumps({**p.to_dict(), "digest": p.digest}, indent=1))
+    elif a.cmd == "conformance":
+        from pathlib import Path as _Path
+
+        from .conformance import load, run
+        suite = _Path(a.suite) if a.suite else None
+        if a.list:
+            for case in load(suite):
+                print(f"{case['kind']:15} {case['name']}" + (f"\n{'':16}{case['about']}" if case.get("about") else ""))
+            return 0
+        results = run(suite)
+        for r in results:
+            if not r.ok:
+                print(f"FAIL {r.kind:15} {r.name}: {r.detail}")
+        bad = [r for r in results if not r.ok]
+        kinds = sorted({r.kind for r in results})
+        print(f"conformance: {len(results) - len(bad)}/{len(results)} cases pass ({', '.join(kinds)})")
+        return 1 if bad else 0
     elif a.cmd == "verify":
         with open(a.log) as f:
             entries = [json.loads(l) for l in f if l.strip()]

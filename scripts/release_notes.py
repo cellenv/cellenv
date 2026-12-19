@@ -16,4 +16,4 @@ for s in sections[1:]:
         break
 else:
     sys.exit(f"release_notes: no '## [{version}]' section in CHANGELOG.md")
-print("\nInstall: `pip install cellenv` · Docs: https://github.com/SVAbel/cellenv#readme")
+print("\nInstall: `pip install cellenv` · Docs: https://github.com/cellenv/cellenv#readme")

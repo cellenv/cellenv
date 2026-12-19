@@ -36,8 +36,7 @@ cellenv-server wheel and the container image and is served at `/THIRD_PARTY_LICE
 
 | Component | How it gets installed | License | Note |
 |---|---|---|---|
-| cl-sdk (Cortical Labs simulator) | `pip install "cellenv-cl[cl-sim]"` | `CC-BY-NC-4.0 AND MIT AND MIT-0 AND BSD-2-Clause AND BSD-3-Clause` (1.0.1) | **Non-commercial.** Only for trying the adapter off-device. Never bundled or redistributed by this project. |
-| `cl` API on a CL1 | Pre-installed on the device by Cortical Labs | Cortical Labs CL-1 System EULA | Research and educational use; no reverse engineering. See `agents/cellenv-agent-cl/NOTICE`. |
+| A device vendor's SDK | Only by the adapter package you install, never by anything in this repository | The vendor's own terms | Some are non-commercial or otherwise restricted. Nothing here depends on one, imports one, or redistributes one. |
 
 ## Hugging Face (hf/)
 
@@ -58,5 +57,6 @@ pytest, hatchling, ruff, TypeScript, Vite, @vitejs/plugin-react, playwright-core
 | Runtime dependency of a published package | `MIT`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `ISC`, `PSF-2.0`, `0BSD`, `Zlib`, `CC0-1.0` |
 | Not accepted as a runtime dependency | `GPL-*`, `AGPL-*`, `LGPL-*`, `SSPL-*`, `CC-BY-NC-*`, `BUSL-*`, or no stated license |
 
-Vendor SDKs with other terms stay optional extras of an adapter package, never of cellenv, cellenv-envelope or
-cellenv-protocol. `make license` enforces that `cl` is imported only in `agents/cellenv-agent-cl`.
+A vendor SDK with other terms belongs to an adapter package, which lives in its own repository and is never a
+dependency of anything here. `make license` fails if any file in this repository imports one, so the rule is
+checked rather than promised.

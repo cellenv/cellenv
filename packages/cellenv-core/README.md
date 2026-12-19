@@ -13,6 +13,6 @@ cellenv show <job id>
 ```
 
 Your own templates: `cellenv run my_protocol -t my_protocol.py`, or ship them in a package under the
-`cellenv.templates` entry point. Docs and examples: https://github.com/SVAbel/cellenv
+`cellenv.templates` entry point. Docs and examples: https://github.com/cellenv/cellenv
 
-Part of [Cellenv](https://github.com/SVAbel/cellenv). Apache-2.0. Not a medical device.
+Part of [Cellenv](https://github.com/cellenv/cellenv). Apache-2.0. Not a medical device.

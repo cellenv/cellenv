@@ -4,7 +4,44 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Added
+
+- **`cellenv-envelope/1` is a specification with a conformance suite**, not only a package
+  ([spec/cellenv-envelope-1/SPEC.md](spec/cellenv-envelope-1/SPEC.md)). It defines the policy format and its
+  digest, intersection, health tiers, the eight reason codes and the order they are reported in, what a
+  guard must refuse, and the audit chain. 48 JSON cases in
+  [`packages/cellenv-envelope/src/cellenv_envelope/conformance`](packages/cellenv-envelope/src/cellenv_envelope/conformance) decide whether an
+  implementation conforms; `cellenv-envelope conformance` runs them, `--list` says what each covers, and the
+  suite ships inside the wheel so it runs from an install. The reference implementation is checked against
+  it in its own test run, so the document and the code cannot drift apart silently.
+- The envelope can now be implemented a second time, on a device, in the language its SDK speaks, and
+  checked rather than trusted. A run's audit log can be verified from the document alone, with none of this
+  project's code.
+
+### Changed
+
+- **Vendor-neutral by design.** The Cortical Labs adapter and the `agents/` tree are no longer in this
+  repository. A vendor adapter here pulls that vendor's SDK terms onto a tree that is otherwise Apache-2.0
+  and readable by anyone, and no amount of gating in the release workflow answers that. The backend
+  interface and `cellenv init backend` are public, so an adapter is a few dozen lines in its own package,
+  discovered through the `cellenv.backends` entry point. Nothing a user does changes: `cellenv run
+  --backend NAME` still finds any adapter they install.
+- `make license` now fails if **any** file in this repository imports a vendor SDK, rather than allowing
+  one directory to. `make e2e-cl`, the `agents-ci` workflow, the `PUBLISH_CL` variable and the image's
+  `WITH_CL` build argument are gone with the adapter.
+- `cellenv_protocol.limits` no longer ships a vendor's published figures as a device's limits. A device
+  kind with no declared limits gets one plain placeholder profile, and a lab declares the real limits on
+  the device record or in a policy file. A number copied from a datasheet goes stale, and a stale number
+  in that position reads as a safety claim.
+
 ### Fixed
+
+- Two server tests asserted a job's state in the response to its own submission. Submitting wakes the
+  scheduler before the handler reads the row back, so with an agent online the job can be assigned, run and
+  finished before the caller sees the response: on a loaded CI runner a submit came back `COMPLETED`. They
+  now assert that the submission was accepted and check the end state, which is what proves preflight
+  passed. Confirmed by making the scheduler win the race on purpose: the old assertions failed three tests,
+  the new ones pass.
 
 - CI could not start: every workflow used `astral-sh/setup-uv@v10`, and that action publishes no moving
   `v10` tag, so each job failed at "Set up job" before running a step. Pinned to `v10.4.2`.
@@ -48,7 +85,7 @@ First public release. Packages: cellenv-envelope, cellenv, cellenv-protocol, cel
 - `make dist-smoke`: builds the wheels, installs them in a fresh venv and runs the quickstart, examples and a server. CI runs it on Python 3.11 and 3.14 (Linux) and 3.12 (macOS); the release workflow runs it on the files it publishes.
 - Issue templates (bug, feature, new device adapter) and a pull request checklist.
 - `make lint` (ruff, configured in `pyproject.toml`) in `make verify` and CI.
-- Release pipeline: tag `vX.Y.Z` → version check → verify → build → smoke test of the exact files → PyPI (Trusted Publishing) → GitHub Release with CHANGELOG notes → `ghcr.io/svabel/cellenv-server` image → Hugging Face. A manual run publishes to TestPyPI only. `cellenv-cl` is held back until `PUBLISH_CL` is set.
+- Release pipeline: tag `vX.Y.Z` → version check → verify → build → smoke test of the exact files → PyPI (Trusted Publishing) → GitHub Release with CHANGELOG notes → `ghcr.io/cellenv/cellenv-server` image → Hugging Face. A manual run publishes to TestPyPI only.
 - CI: CodeQL, DCO sign-off check, dependabot, weekly license re-check, Windows in the install smoke test, container readiness check.
 - Hugging Face (`hf/`): organization card, envelope playground Space (the real `cellenv-envelope` in the browser via Pyodide), `sim-runs` dataset (104 simulator runs, CC-BY-4.0, deterministic).
 - `scripts/check_versions.py` (`make versions`), `docs/release/publishing.md`.

@@ -21,10 +21,11 @@ the limit in force for each item and which layer set it, every check the lab ser
 queueing, and then each pulse going through the guard into a hash-chained audit log, which you can tamper
 with to watch verification fail.
 
-It runs the real [`cellenv-envelope`](https://github.com/SVAbel/cellenv/tree/main/packages/cellenv-envelope)
+It runs the real [`cellenv-envelope`](https://github.com/cellenv/cellenv/tree/main/packages/cellenv-envelope)
+
 Python package in your browser with [Pyodide](https://pyodide.org). What you type stays in the page: the
 policies, the plan and the audit log are never sent anywhere. The page itself loads Pyodide from a public CDN
 (jsDelivr), which sees the request as any web page's would.
 
 The numbers are format examples, not validated safety limits. Cellenv is not a medical device.
-Source: [github.com/SVAbel/cellenv](https://github.com/SVAbel/cellenv) (`hf/space`). Apache-2.0.
+Source: [github.com/cellenv/cellenv](https://github.com/cellenv/cellenv) (`hf/space`). Apache-2.0.
