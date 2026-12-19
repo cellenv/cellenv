@@ -23,7 +23,7 @@ dependencies = [
     "cellenv-envelope>=0.1,<0.2",
     "cellenv-protocol>=0.1,<0.2",
     "fastapi>=0.115",
-    "uvicorn[standard]>=0.30",
+    "uvicorn[standard]>=0.57.0",
     "pydantic-settings>=2",
 ]
 
