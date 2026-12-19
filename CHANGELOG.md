@@ -6,9 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
-- Documentation site at <https://svabel.github.io/cellenv/> (MkDocs Material), with an API reference
-  generated from the code. `make docs` builds it, `make docs-serve` previews it, and CI builds it in strict
-  mode so a broken link or a renamed symbol fails the build.
+- Documentation site (MkDocs Material) with an API reference generated from the code. `make docs` builds it,
+  `make docs-serve` previews it, and CI builds it in strict mode, so a broken link or a renamed symbol fails
+  the build. It is published to GitHub Pages only when the repository variable `PUBLISH_DOCS` is `true`: on a
+  free plan a Pages site is public even for a private repository.
 - Example notebooks (`examples/notebooks/`): reading and plotting a result package, and a closed loop with the
   limits around it. `make notebooks` runs them in CI.
 - `cellenv init template|backend NAME`: writes a package that installs, imports and passes its own tests
