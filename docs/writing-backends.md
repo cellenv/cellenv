@@ -1,7 +1,17 @@
 # Writing backends
 
 A backend connects Cellenv to a device: a vendor's hardware, a different simulator, or a replay of recorded
-data. Start from [agents/_template](../agents/_template) and its README.
+data.
+
+```bash
+cellenv init backend my-device
+cd my-device && pip install -e .
+cellenv doctor                      # my_device is listed under backends
+```
+
+It writes the package, the `cellenv.backends` entry point, an agent script, a `Device` with one `TODO` per
+call, and a test that runs the built-in templates on your device once those calls work.
+[agents/_template](../agents/_template) is the same thing inside this repository.
 
 ## The interface
 

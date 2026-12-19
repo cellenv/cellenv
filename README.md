@@ -86,7 +86,8 @@ job = runner.run_all()[0]
 print(job.state, job.summary["response_probability"], job.output_dir)
 ```
 
-Your own experiment is a small class. See [Writing templates](docs/writing-templates.md) and
+Your own experiment is a small class. `cellenv init template burst-protocol` writes a package that installs
+and passes its tests before you change anything; see [Writing templates](docs/writing-templates.md) and
 [examples/02_custom_template.py](examples/02_custom_template.py):
 
 ```python

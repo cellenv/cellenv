@@ -1,6 +1,8 @@
 # New hardware: start here
 
-Copy this folder to `agents/cellenv-agent-<vendor>/`, rename the package, and implement `Device` and
+Outside this repository, `cellenv init backend <vendor>` writes the same thing as its own package.
+
+Inside it, copy this folder to `agents/cellenv-agent-<vendor>/`, rename the package, and implement `Device` and
 `Backend` (see `packages/cellenv-core/src/cellenv/device.py`). Nothing outside your folder changes:
 
 1. `src/…/__init__.py` — your `Backend.open()` returns a `Device` that maps Cellenv's seven calls

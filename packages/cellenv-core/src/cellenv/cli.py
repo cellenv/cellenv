@@ -6,6 +6,8 @@ Local (no server needed):
   cellenv run stim_response -P channels=[27,28] -P trials=20 --seed 1
   cellenv run stim_response -p @params.json --policy lab-policy.json
   cellenv run my_protocol --template-file my_protocol.py
+  cellenv init template burst-protocol                  a new template package, ready to run
+  cellenv init backend my-device                        a new device backend package
   cellenv runs                                          past local runs
   cellenv show <run>                                    a run's result, files and audit chain
   cellenv doctor                                        check the installation
@@ -115,6 +117,22 @@ def cmd_templates(a) -> int:
 
 def cmd_schema(a) -> int:
     print(json.dumps(_template(a.template, a.template_file).schema(), indent=1, ensure_ascii=False))
+    return EXIT_OK
+
+
+# ---------- scaffolding ----------
+
+def cmd_init(a) -> int:
+    from .scaffold import init
+
+    try:
+        root, files = init(a.kind, a.name, Path(a.dir), force=a.force)
+    except (ValueError, FileExistsError) as e:
+        raise UsageError(str(e)) from None
+    print(f"{a.kind} package in {root}/")
+    for f in files:
+        print(f"  {f}")
+    print(f"next: cd {root} && pip install -e . && pytest")
     return EXIT_OK
 
 
@@ -385,6 +403,12 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("show", parents=[js, out], help="show a local run: result, safety, audit chain")
     s.add_argument("run", help="job id (or its first characters) or a run folder")
     s.set_defaults(fn=cmd_show)
+    s = sub.add_parser("init", help="write a new template or backend package, ready to run")
+    s.add_argument("kind", choices=["template", "backend"])
+    s.add_argument("name", help="package name, e.g. burst-protocol")
+    s.add_argument("--dir", default=".", help="where to create it (default: here)")
+    s.add_argument("--force", action="store_true", help="write into a folder that already exists")
+    s.set_defaults(fn=cmd_init)
     s = sub.add_parser("doctor", help="check the installation, backends, templates and server login")
     s.set_defaults(fn=cmd_doctor)
 
