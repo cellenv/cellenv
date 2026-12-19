@@ -36,6 +36,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Fixed
 
+- Two server tests asserted a job's state in the response to its own submission. Submitting wakes the
+  scheduler before the handler reads the row back, so with an agent online the job can be assigned, run and
+  finished before the caller sees the response: on a loaded CI runner a submit came back `COMPLETED`. They
+  now assert that the submission was accepted and check the end state, which is what proves preflight
+  passed. Confirmed by making the scheduler win the race on purpose: the old assertions failed three tests,
+  the new ones pass.
+
 - CI could not start: every workflow used `astral-sh/setup-uv@v10`, and that action publishes no moving
   `v10` tag, so each job failed at "Set up job" before running a step. Pinned to `v10.4.2`.
 - `scripts/check_actions.py` checks that every `uses:` in `.github/workflows` names a tag or branch that

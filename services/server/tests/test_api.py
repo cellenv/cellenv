@@ -84,7 +84,11 @@ def test_submit_needs_idempotency_key_and_is_idempotent(client):
 
 def test_job_runs_to_completion_with_results_and_audit_trail(client):
     r = submit(client, SR)
-    assert r.status_code == 202 and r.json()["state"] == "QUEUED"
+    # Accepted. Submitting wakes the scheduler before the handler reads the row back for its response, so
+    # the job may already be running, or finished, by the time the caller sees it. The state in the submit
+    # response is not a promise; reaching COMPLETED below is.
+    assert r.status_code == 202, r.text
+    assert r.json()["id"]
     job = wait(client, r.json()["id"])
     assert job["state"] == "COMPLETED", job["error"]
     assert job["simulated"] and job["progress"]["done"] == 5

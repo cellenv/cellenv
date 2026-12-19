@@ -51,6 +51,14 @@ def start_agent(url, token, tmp_path, policy=None):
     return agent
 
 
+# Submitting a job wakes the scheduler (JobService.kick) before the handler reads the row back for its
+# response, so with an agent already online the job can be assigned, run and finished before the caller
+# sees it: on a loaded runner a submit response has come back COMPLETED. The state in that response is
+# therefore not something to assert on. 202 says the submission was accepted, and the end state asserted
+# below says the rest -- a job cannot reach COMPLETED, or a denial at the admit stage, without having
+# passed preflight. Where no agent is online there is no race, and QUEUED is asserted directly.
+
+
 def wait_for(fn, timeout=30):
     end = time.time() + timeout
     while time.time() < end:
@@ -70,8 +78,9 @@ def test_agent_runs_a_job_and_uploads_a_verified_result(server, tmp_path):
         wait_for(lambda: c.get("/api/v1/devices").json()[1]["status"] == "online")
         body = {"template": "stim_response", "device": "CL1-A", "culture": "C-07",
                 "params": {"channels": [27, 28], "trials": 4, "baseline_s": 1}}
-        job = c.post("/api/v1/jobs", json=body, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
-        assert job["state"] == "QUEUED", job
+        r = c.post("/api/v1/jobs", json=body, headers={"Idempotency-Key": uuid.uuid4().hex})
+        assert r.status_code == 202, r.text
+        job = r.json()
         done = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{job['id']}").json())["state"] in ("COMPLETED", "FAILED") and j)
         assert done["state"] == "COMPLETED", done["error"]
         assert done["simulated"] and done["device_name"] == "CL1-A"   # sim backend behind a cl1 agent
@@ -103,9 +112,11 @@ def test_agent_own_check_is_final(server, tmp_path):
         db.close()
         body = {"template": "stim_response", "device": "CL1-B", "culture": "C-11",
                 "params": {"channels": [27], "trials": 3, "amplitude_ua": 2.0, "baseline_s": 0}}
-        job = c.post("/api/v1/jobs", json=body, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
-        assert job["state"] == "QUEUED"
-        done = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{job['id']}").json())["state"] not in ("QUEUED", "ASSIGNED") and j)
+        r = c.post("/api/v1/jobs", json=body, headers={"Idempotency-Key": uuid.uuid4().hex})
+        assert r.status_code == 202, r.text
+        job = r.json()
+        done = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{job['id']}").json())["state"]
+                        not in ("QUEUED", "ASSIGNED") and j)
         assert done["state"] == "REJECTED" and done["code"] == "HW_REJECTED" and "SAFETY_ENVELOPE" in done["error"]
         stages = [(a["stage"], a["decision"]) for a in c.get("/api/v1/audit", params={"job": job["id"]}).json()["items"]]
         assert ("admit", "deny") in stages
