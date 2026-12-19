@@ -31,7 +31,8 @@ Cellenv는 다전극 어레이(MEA) 위에서 자라는 살아 있는 신경 배
 오픈소스 SDK이자 연구실 서버입니다.
 
 - **템플릿.** 실험은 타입이 있는 파라미터 모델을 가진, 버전이 붙은 Python 클래스입니다. 같은 템플릿이 내장 시뮬레이터,
-  어댑터를 통한 Cortical Labs CL1, 백엔드만 있으면 어떤 장비에서도 돌아갑니다.
+  백엔드만 있으면 어떤 장비에서도 돌아갑니다. 백엔드는 수십 줄이면 됩니다(`cellenv init backend`).
+  이 저장소에는 어떤 벤더의 코드도 없고, 의존성에도 없습니다.
 - **안전 범위(safety envelope).** 연구실, 프로젝트, 템플릿 정책이 겹쳐 쌓이고(가장 엄격한 한도가 이깁니다), 배양체 건강 점수가
   떨어지면 범위가 좁아집니다. 모든 펄스는 작업을 제출할 때와 장비를 건드리기 직전에 두 번 검사되고, 거절에는 사유 코드가 붙습니다.
 - **출처 기록.** 실행마다 manifest, 파라미터, 정책 digest, 허용·거절된 모든 펄스의 해시 체인 감사 기록이 담긴 결과 패키지를 남깁니다.
@@ -137,7 +138,6 @@ cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 | [`cellenv`](packages/cellenv-core) | 템플릿, 시뮬레이터, 러너, 결과 형식, `Client`, `cellenv` CLI | cellenv-envelope, pydantic, numpy |
 | [`cellenv-protocol`](packages/cellenv-protocol) | 에이전트 프로토콜 v1과 장비 에이전트 런타임(`cellenv-agent`) | cellenv, websockets |
 | [`cellenv-server`](services/server) | 연구실 서버: 대기열, 장비, 배양체, 사용자, 정책, 콘솔 | cellenv, cellenv-protocol, FastAPI |
-| [`cellenv-cl`](agents/cellenv-agent-cl) | Cortical Labs `cl` API 어댑터 (CL1 또는 그 시뮬레이터) | cellenv, cellenv-protocol |
 
 계약(작업, 정책, 결과 JSON Schema와 에이전트 메시지)은 코드에서 생성되어 [proto/v1](proto/v1)에 있습니다.
 구조와 설계는 [docs/architecture.md](docs/architecture.md)를 보세요.
@@ -171,5 +171,6 @@ make start        # 콘솔을 빌드하고 http://127.0.0.1:8700 에서 API와 �
 
 Apache-2.0입니다. [LICENSE](LICENSE), [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 보세요.
 "Cellenv"라는 이름은 코드와 함께 라이선스되지 않습니다. [TRADEMARKS.md](TRADEMARKS.md)를 보세요.
-Cortical Labs의 `cl-sdk`는 자체 라이선스를 따르는 선택 설치이며 이 저장소에서 재배포하지 않습니다.
+장비 어댑터는 벤더의 약관을 따르는 별도 패키지이며, 이 저장소에서는 어느 것도 재배포하지 않습니다
+([docs/writing-backends.md](docs/writing-backends.md)).
 연구에 Cellenv를 쓰셨다면 인용해 주세요 ([CITATION.cff](CITATION.cff)).

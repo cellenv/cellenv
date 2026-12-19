@@ -4,6 +4,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Changed
+
+- **Vendor-neutral by design.** The Cortical Labs adapter and the `agents/` tree are no longer in this
+  repository. A vendor adapter here pulls that vendor's SDK terms onto a tree that is otherwise Apache-2.0
+  and readable by anyone, and no amount of gating in the release workflow answers that. The backend
+  interface and `cellenv init backend` are public, so an adapter is a few dozen lines in its own package,
+  discovered through the `cellenv.backends` entry point. Nothing a user does changes: `cellenv run
+  --backend NAME` still finds any adapter they install.
+- `make license` now fails if **any** file in this repository imports a vendor SDK, rather than allowing
+  one directory to. `make e2e-cl`, the `agents-ci` workflow, the `PUBLISH_CL` variable and the image's
+  `WITH_CL` build argument are gone with the adapter.
+- `cellenv_protocol.limits` no longer ships a vendor's published figures as a device's limits. A device
+  kind with no declared limits gets one plain placeholder profile, and a lab declares the real limits on
+  the device record or in a policy file. A number copied from a datasheet goes stale, and a stale number
+  in that position reads as a safety claim.
+
 ### Fixed
 
 - CI could not start: every workflow used `astral-sh/setup-uv@v10`, and that action publishes no moving

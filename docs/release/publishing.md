@@ -17,14 +17,14 @@
 | `huggingface` | release 뒤, 수동 | 조직 카드, envelope-playground Space, sim-runs 데이터셋 |
 | dependabot | 매달 | Actions, uv, npm 업데이트 PR (묶음) |
 
-`cellenv-cl`은 저장소 변수 `PUBLISH_CL`이 `true`일 때만 PyPI와 이미지에 들어간다 (Cortical Labs 서면 확인 전까지 `false`).
+장비 어댑터는 여기서 배포하지 않는다. 각 어댑터는 자기 저장소에서 자기 이름으로 릴리스한다.
 
 ## 1. GitHub (저장소 Settings)
 
 1. GitHub Desktop으로 `main` push.
 2. **Settings → Environments**: `pypi`(Required reviewers에 본인 추가, 릴리스마다 승인 버튼이 뜬다), `testpypi` 만들기.
 3. **Settings → Secrets and variables → Actions**
-   - Variables: `PUBLISH_CL` = `false`, (선택) `HF_ORG` = `cellenv`
+   - Variables: (선택) `HF_ORG` = `cellenv`
    - Variables: `PUBLISH_DOCS` = `true`로 두면 `main` push마다 문서 사이트가 GitHub Pages에 올라간다.
      먼저 **Settings → Pages**에서 Source를 "GitHub Actions"로 지정할 것. 무료 플랜에서는 저장소가
      비공개여도 Pages 사이트는 공개되므로, 저장소를 public으로 바꿀 준비가 되기 전에는 설정하지 않는다.
@@ -81,7 +81,7 @@ uv run --with huggingface_hub python hf/publish.py --org cellenv
 
 ## 5. 저장소 공개 → 첫 릴리스
 
-1. 남은 사람 확인: 소속 기관 권리 귀속, 커밋 작성자 이메일 공개 여부, Cortical Labs 서면 확인.
+1. 남은 사람 확인: 소속 기관 권리 귀속, 커밋 작성자 이메일 공개 여부.
 2. Settings → General → Danger Zone → **Change visibility → Public**.
 3. 태그: GitHub 웹 Releases → Draft a new release → Choose a tag에 `v0.1.0` 입력 → **Create new tag on publish** → Publish.
    (또는 GitHub Desktop: History에서 커밋 우클릭 → Create Tag `v0.1.0` → Push.)

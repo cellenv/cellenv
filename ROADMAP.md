@@ -8,7 +8,7 @@ Discuss changes in an issue before large pull requests.
 Goal: a researcher who has never seen Cellenv reads only the README and, within five minutes, runs a
 template on the simulator, watches the envelope reject an unsafe job, and verifies an audit log.
 
-- [x] Packages: `cellenv-envelope`, `cellenv`, `cellenv-protocol`, `cellenv-server`, `cellenv-cl`, with PyPI
+- [x] Packages: `cellenv-envelope`, `cellenv`, `cellenv-protocol`, `cellenv-server`, with PyPI
       metadata, Apache-2.0 notices and Trusted Publishing
 - [x] Lab server and console; device agents over an outbound connection
 - [x] CLI for first use: `--version`, `-P key=value`, readable errors, `runs`, `show`, `doctor`, `--policy`
@@ -17,7 +17,7 @@ template on the simulator, watches the envelope reject an unsafe job, and verifi
 - [x] English README and guides: getting started, concepts, CLI, safety envelope, templates, backends
 - [x] `make dist-smoke`: wheels in a fresh venv run the quickstart and examples (Python 3.11 to 3.14)
 - [x] Lint in CI and in `make verify`
-- [ ] Public repository, `v0.1.0` tag, packages on PyPI (`cellenv-cl` after Cortical Labs confirms)
+- [ ] Public repository, `v0.1.0` tag, packages on PyPI
 
 ## v0.2: community
 
@@ -35,7 +35,7 @@ Goal: someone outside the project can build an adapter for their own device and 
 Goal: the contracts are frozen and the system has run on real hardware.
 
 - [ ] Freeze `proto/v1`, the result format and the public Python API; publish a deprecation policy
-- [ ] Validation runs on a CL1, published with their result packages
+- [ ] Validation runs on real hardware, published with their result packages (the adapter is held back until its vendor confirms redistribution in writing, so this is reported, not shipped, from here)
 - [ ] A second hardware adapter
 - [ ] Fuzzing of policy evaluation, signed releases and an SBOM
 

@@ -21,7 +21,6 @@ make verify        # 모든 풀 리퀘스트가 통과해야 하는 검사 (docs
 | `make lint` | ruff |
 | `make examples` | `examples/` 전체 실행 |
 | `make e2e` | 내장 시뮬레이터에서 `stim_response`를 돌리고 감사 체인 검증 |
-| `make e2e-cl` | 같은 템플릿을 CL 어댑터로 Cortical Labs cl-sdk 시뮬레이터에서 실행 (선택 설치) |
 | `make dist-smoke` | wheel을 빌드해 새 venv에 설치하고 빠른 시작, 예제, 서버까지 실행 |
 | `make server` / `make console` | :8700의 API와 :5173의 콘솔 개발 서버 (터미널 두 개) |
 | `make agent TOKEN=...` | 시뮬레이터 장비 에이전트 (`cellenv-server device add <이름>`이 출력한 토큰) |

@@ -10,7 +10,7 @@ import re
 import sys
 
 CHECK = "--check" in sys.argv
-roots = ["cellenv-server", "cellenv-cl"]
+roots = ["cellenv-server"]
 skip = set()
 seen, order, bad = set(), [], []
 ALLOWED = re.compile(r"MIT|BSD|Apache|PSF|ISC|0BSD|Zlib|CC0")

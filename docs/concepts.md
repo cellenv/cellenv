@@ -7,7 +7,7 @@
      cellenv-server ── preflight (envelope) ── queue ── audit chain
             │  WebSocket, opened by the agent
             ▼
-     device agent ── envelope again, per pulse ── Backend → Device (simulator, CL1, ...)
+     device agent ── envelope again, per pulse ── Backend → Device (simulator, your hardware, ...)
 ```
 
 Locally, `LocalRunner` stands in for the server and agent: `cellenv run` uses it.
@@ -30,7 +30,8 @@ The template's return value is its summary. Built in: `baseline`, `stim_response
 
 A `Backend` opens a `Device` with seven calls: `now`, `stim`, `observe`, `start_recording`, `stop_recording`,
 `info`, `close`. Backends are found by name through the `cellenv.backends` entry point. `sim` ships with
-`cellenv`; `cl` comes with `cellenv-cl`.
+`cellenv`; every other name comes from an adapter package you install, none of which lives in this
+repository ([writing-backends.md](writing-backends.md)).
 
 ## Policy, guard and envelope
 

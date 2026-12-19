@@ -31,7 +31,8 @@ Cellenv is an open-source SDK and lab server for experiments on living neural cu
 multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophysiology):
 
 - **Templates.** An experiment is a versioned Python class with a typed parameter model. The same template
-  runs on the built-in simulator, on Cortical Labs' CL1 through an adapter, or on any device with a backend.
+  runs on the built-in simulator and on any device with a backend, which is a few dozen lines
+  (`cellenv init backend`). No vendor's code is in this repository and none is a dependency of it.
 - **Safety envelope.** Lab, project and template policies stack (the strictest limit wins) and narrow as a
   culture's health score drops. Every pulse is checked twice: when the job is submitted and again just before
   the device is touched. Denials carry a reason code.
@@ -141,7 +142,6 @@ Containers, configuration, backups, upgrades and security: [docs/ops/operations.
 | [`cellenv`](packages/cellenv-core) | Templates, simulator, runner, result format, `Client`, `cellenv` CLI | cellenv-envelope, pydantic, numpy |
 | [`cellenv-protocol`](packages/cellenv-protocol) | Agent protocol v1 and the device-agent runtime (`cellenv-agent`) | cellenv, websockets |
 | [`cellenv-server`](services/server) | Lab server: queue, devices, cultures, users, policies, console | cellenv, cellenv-protocol, FastAPI |
-| [`cellenv-cl`](agents/cellenv-agent-cl) | Adapter for Cortical Labs' `cl` API (CL1 or its simulator) | cellenv, cellenv-protocol |
 
 The contracts (job, policy and result JSON Schemas, agent messages) live in [proto/v1](proto/v1) and are
 generated from the code. Layout and design: [docs/architecture.md](docs/architecture.md).
@@ -174,5 +174,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (DCO sign-off; safety changes need a fail
 
 Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The name "Cellenv" is not licensed with the code: see [TRADEMARKS.md](TRADEMARKS.md).
-Cortical Labs' `cl-sdk` is an optional install under its own license and is not redistributed here.
+Device adapters are separate packages under their vendor's own terms; none is redistributed here
+([docs/writing-backends.md](docs/writing-backends.md)).
 If you use Cellenv in research, please cite it ([CITATION.cff](CITATION.cff)).
