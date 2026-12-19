@@ -18,17 +18,15 @@ from .decision import Decision, EnvelopeViolation
 from .guard import Guard
 from .policy import Policy, Pulse
 
-# Installed packages have the suite beside the code; a checkout has it at the repository root.
-_HERE = Path(__file__).resolve()
-SUITE_DIRS = (_HERE.parent / "conformance",
-              _HERE.parents[4] / "spec" / "cellenv-envelope-1" / "conformance")
+# The cases sit beside this file, inside the package, so they are there in a checkout and in an install
+# alike and the package builds without reaching outside its own directory.
+SUITE_DIR = Path(__file__).resolve().parent / "conformance"
 
 
 def suite_dir() -> Path:
-    for d in SUITE_DIRS:
-        if d.is_dir():
-            return d
-    raise FileNotFoundError("conformance suite not found: " + ", ".join(str(d) for d in SUITE_DIRS))
+    if not SUITE_DIR.is_dir():
+        raise FileNotFoundError(f"conformance suite not found at {SUITE_DIR}")
+    return SUITE_DIR
 
 
 @dataclass

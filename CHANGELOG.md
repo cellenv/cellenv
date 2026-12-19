@@ -10,7 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   ([spec/cellenv-envelope-1/SPEC.md](spec/cellenv-envelope-1/SPEC.md)). It defines the policy format and its
   digest, intersection, health tiers, the eight reason codes and the order they are reported in, what a
   guard must refuse, and the audit chain. 48 JSON cases in
-  [`spec/cellenv-envelope-1/conformance`](spec/cellenv-envelope-1/conformance) decide whether an
+  [`packages/cellenv-envelope/src/cellenv_envelope/conformance`](packages/cellenv-envelope/src/cellenv_envelope/conformance) decide whether an
   implementation conforms; `cellenv-envelope conformance` runs them, `--list` says what each covers, and the
   suite ships inside the wheel so it runs from an install. The reference implementation is checked against
   it in its own test run, so the document and the code cannot drift apart silently.

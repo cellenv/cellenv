@@ -49,13 +49,15 @@ pypi.org → Account settings → Publishing → **Add a new pending publisher**
 
 | 항목 | 값 |
 | --- | --- |
-| PyPI Project Name | `cellenv-envelope`, `cellenv`, `cellenv-protocol`, `cellenv-server` (확인 후 `cellenv-cl`) |
+| PyPI Project Name | `cellenv-envelope`, `cellenv`, `cellenv-protocol`, `cellenv-server` |
 | Owner | `cellenv` |
 | Repository name | `cellenv` |
 | Workflow name | `release.yml` |
 | Environment name | `pypi` |
 
 test.pypi.org에서도 같은 값으로, Environment만 `testpypi`. PyPI 계정에 2FA가 켜져 있어야 한다.
+
+저장소 소유자가 바뀌면 pending publisher는 따라오지 않는다. Owner가 예전 소유자로 등록된 항목은 지우고 같은 값으로 다시 만든다. 이미 릴리스된 프로젝트라면 pending publisher가 아니라 프로젝트의 Settings → Publishing에서 기존 publisher를 바꾼다.
 
 ## 3. 리허설 (선택, 권장)
 

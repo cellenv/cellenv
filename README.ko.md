@@ -36,7 +36,7 @@ Cellenv는 다전극 어레이(MEA) 위에서 자라는 살아 있는 신경 배
 - **안전 범위(safety envelope), 공개 규격.** 연구실, 프로젝트, 템플릿 정책이 겹쳐 쌓이고(가장 엄격한 한도가 이깁니다),
   배양체 건강 점수가 떨어지면 범위가 좁아집니다. 모든 펄스는 작업을 제출할 때와 장비를 건드리기 직전에 두 번 검사되고,
   거절에는 사유 코드가 붙습니다. [`cellenv-envelope/1`](spec/cellenv-envelope-1/SPEC.md)은 패키지로만 두지 않고
-  규격으로 적었고, [적합성 테스트](spec/cellenv-envelope-1/conformance) 48건이 따라옵니다. 다른 언어로 구현해도
+  규격으로 적었고, [적합성 테스트](packages/cellenv-envelope/src/cellenv_envelope/conformance) 48건이 따라옵니다. 다른 언어로 구현해도
   같은 테스트로 검증할 수 있습니다: `cellenv-envelope conformance`.
 - **출처 기록.** 실행마다 manifest, 파라미터, 정책 digest, 허용·거절된 모든 펄스의 해시 체인 감사 기록이 담긴 결과 패키지를 남깁니다.
 - **연구실 서버와 콘솔.** `cellenv-server`가 여러 장비와 사람의 작업을 대기열로 관리하고, 역할, 정책 승인, 웹 콘솔을 제공합니다.

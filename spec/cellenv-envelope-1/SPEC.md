@@ -7,7 +7,8 @@ A safety envelope for electrical stimulation of living neural cultures: what a p
 admit or deny one stimulation, and how a run leaves a record that cannot be edited quietly.
 
 This document is normative. "Must" and "must not" are requirements; "should" is a recommendation. The suite
-in [`conformance/`](conformance) is the executable half: an implementation conforms when it passes every
+in [`packages/cellenv-envelope/src/cellenv_envelope/conformance/`](../../packages/cellenv-envelope/src/cellenv_envelope/conformance) is the executable
+half: an implementation conforms when it passes every
 case. The Python package `cellenv-envelope` is the reference implementation and is checked against the same
 suite in its own test run, so the two cannot drift apart.
 
@@ -178,7 +179,9 @@ cannot answer the question a reviewer actually asks.
 
 ## 8. Conformance
 
-An implementation conforms to `cellenv-envelope/1` when it passes every case in [`conformance/`](conformance).
+An implementation conforms to `cellenv-envelope/1` when it passes every case in the suite
+([`packages/cellenv-envelope/src/cellenv_envelope/conformance/`](../../packages/cellenv-envelope/src/cellenv_envelope/conformance), which ships inside
+the `cellenv-envelope` package).
 Each case is JSON, so a suite runner can be written in any language; the reference runner is
 `cellenv-envelope conformance`, and `cellenv-envelope conformance --list` prints what the suite covers.
 
