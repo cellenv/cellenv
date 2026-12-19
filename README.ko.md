@@ -83,8 +83,9 @@ job = runner.run_all()[0]
 print(job.state, job.summary["response_probability"], job.output_dir)
 ```
 
-직접 만드는 실험은 작은 클래스 하나입니다. [템플릿 작성](docs/writing-templates.md)과
-[examples/02_custom_template.py](examples/02_custom_template.py)를 참고하세요.
+직접 만드는 실험은 작은 클래스 하나입니다. `cellenv init template burst-protocol`을 실행하면 바로 설치되고 테스트까지
+통과하는 패키지가 만들어집니다. [템플릿 작성](docs/writing-templates.md)과
+[examples/02_custom_template.py](examples/02_custom_template.py)도 참고하세요.
 
 ```python
 from cellenv import Pulse, Template, TemplateConfig

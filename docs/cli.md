@@ -17,6 +17,7 @@ Commands that take a template accept both, merged in this order:
 
 | Command | Does |
 | --- | --- |
+| `cellenv init template\|backend NAME [--dir D] [--force]` | Write a package for a new template or device backend, ready to install and test |
 | `cellenv templates [--json] [-t FILE]` | Installed templates: id@version, stimulates or records, default duration, title |
 | `cellenv schema TEMPLATE [-t FILE]` | JSON Schema of the parameters and the template's envelope |
 | `cellenv run TEMPLATE [params] [options]` | Run once and write a result package |

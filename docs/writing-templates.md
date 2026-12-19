@@ -1,7 +1,16 @@
 # Writing templates
 
-A template is a Python class. Start from [examples/02_custom_template.py](../examples/02_custom_template.py);
-this page explains each part.
+A template is a Python class. The quickest start is a scaffold that already runs:
+
+```bash
+cellenv init template burst-protocol
+cd burst-protocol && pip install -e . && pytest     # two tests pass before you change anything
+cellenv run burst_protocol -P 'channels=[27]'
+```
+
+It writes the package, the entry point, a template with every `TODO` marked, and tests for a completed run and
+for a job the lab policy rejects. A single file works too:
+[examples/02_custom_template.py](../examples/02_custom_template.py). This page explains each part.
 
 ```python
 from typing import Annotated
