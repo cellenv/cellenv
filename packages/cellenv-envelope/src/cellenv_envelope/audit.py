@@ -1,6 +1,7 @@
 """Append-only audit log. Each entry carries the hash of the previous one, so any edit, deletion or
 reordering breaks the chain. With a key, each entry is also HMAC-signed by the device agent."""
 from __future__ import annotations
+
 import hashlib
 import hmac
 import json

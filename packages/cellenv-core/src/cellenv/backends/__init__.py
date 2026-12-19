@@ -1,5 +1,6 @@
 """Backend discovery via the `cellenv.backends` entry-point group, so adapters ship as separate packages."""
 from __future__ import annotations
+
 from importlib.metadata import entry_points
 
 from ..device import Backend

@@ -19,7 +19,7 @@ def _params(s: str) -> dict:
 
 
 def _remote(a) -> int:
-    from .client import Client, CellenvError, save_login
+    from .client import CellenvError, Client, save_login
     if a.cmd == "login":
         c = Client(a.url, a.token)
         try:

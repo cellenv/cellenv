@@ -6,9 +6,10 @@ template, health) set it, and for a whole planned schedule, which items pass and
 They are pure: no audit entries, no budget changes.
 """
 from __future__ import annotations
+
 import time
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Callable, Iterable
 
 from .guard import Guard
 from .policy import Policy, Pulse, scale_for

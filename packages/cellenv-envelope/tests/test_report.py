@@ -1,4 +1,4 @@
-from cellenv_envelope import Layer, Policy, Pulse, CultureStore, evaluate, stack
+from cellenv_envelope import CultureStore, Layer, Policy, Pulse, evaluate, stack
 
 DEVICE = Layer("device", "CL1 default", Policy(id="cl1", max_amplitude_ua=9.0, max_width_us=1000))
 LAB = Layer("lab", "Lab A v3", Policy(id="lab", max_amplitude_ua=2.5, blocked_channels=frozenset({0, 7}),

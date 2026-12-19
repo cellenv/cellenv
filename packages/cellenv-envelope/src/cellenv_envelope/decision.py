@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 
 # Reason codes are part of the public contract: gateways, agents and UIs switch on them.
@@ -12,11 +13,11 @@ class Decision:
     reason: str = ""
 
     @classmethod
-    def ok(cls) -> "Decision":
+    def ok(cls) -> Decision:
         return cls(True, "OK")
 
     @classmethod
-    def deny(cls, code: str, reason: str) -> "Decision":
+    def deny(cls, code: str, reason: str) -> Decision:
         assert code in CODES
         return cls(False, code, reason)
 

@@ -2,8 +2,9 @@
 device agent (admit). Stateless limits come from the Policy; stateful ones (rate, run budget,
 culture budget) from the Guard and the CultureStore."""
 from __future__ import annotations
+
 import time
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
 from .audit import AuditLog
 from .decision import Decision, EnvelopeViolation

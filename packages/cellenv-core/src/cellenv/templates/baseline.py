@@ -1,5 +1,6 @@
 import numpy as np
 from pydantic import Field
+
 from ..device import SpikeWindow
 from ..template import Template, TemplateConfig, firing_stats
 

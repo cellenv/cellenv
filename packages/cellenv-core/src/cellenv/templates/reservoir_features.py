@@ -1,6 +1,8 @@
 from typing import Annotated, Literal
+
 import numpy as np
 from pydantic import Field, model_validator
+
 from ..envelope import Envelope, Pulse
 from ..template import Template, TemplateConfig
 
@@ -48,13 +50,13 @@ class ReservoirFeatures(Template[ReservoirFeaturesConfig]):
     def _pattern(cfg, vec) -> list[tuple[float, list[int]]]:
         """(offset_s within the stimulus window, channels) for one input."""
         if cfg.encoding == "spatial":
-            on = [c for c, x in zip(cfg.input_channels, vec) if x >= cfg.threshold]
+            on = [c for c, x in zip(cfg.input_channels, vec, strict=False) if x >= cfg.threshold]
             return [(0.0, on)] if on else []
         slots = cfg.max_pulses
         step = cfg.stim_window_ms / 1000 / slots
         out = []
         for k in range(slots):
-            on = [c for c, x in zip(cfg.input_channels, vec) if round(x * cfg.max_pulses) > k]
+            on = [c for c, x in zip(cfg.input_channels, vec, strict=False) if round(x * cfg.max_pulses) > k]
             if on:
                 out.append((k * step, on))
         return out

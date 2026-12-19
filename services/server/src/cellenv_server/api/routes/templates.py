@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException
+
 from cellenv.templates import REGISTRY
 
 router = APIRouter(prefix="/templates", tags=["templates"])

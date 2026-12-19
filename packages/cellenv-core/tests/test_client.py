@@ -1,13 +1,15 @@
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import ClassVar
 
 import pytest
-from cellenv import Client, CellenvError
+
+from cellenv import CellenvError, Client
 
 
 class Fake(BaseHTTPRequestHandler):
-    seen: list = []
+    seen: ClassVar[list] = []
 
     def log_message(self, *a):
         pass
@@ -46,7 +48,7 @@ def test_submit_sends_token_and_idempotency_key(server, tmp_path, monkeypatch):
     monkeypatch.setenv("CELLENV_CONFIG", str(tmp_path / "c.json"))
     c = Client(server, token="t0k")
     assert c.submit("baseline", {"duration_s": 2})["id"] == "job_1"
-    path, headers, body = Fake.seen[-1]
+    _path, headers, body = Fake.seen[-1]
     assert headers["Authorization"] == "Bearer t0k" and headers["Idempotency-Key"]
     assert body["template"] == "baseline" and body["params"] == {"duration_s": 2}
 

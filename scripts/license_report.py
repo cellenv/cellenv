@@ -5,7 +5,10 @@
 
 Compare the output with THIRD_PARTY_NOTICES.md before a release.
 """
-import importlib.metadata as md, re, sys
+import importlib.metadata as md
+import re
+import sys
+
 CHECK = "--check" in sys.argv
 roots = ["cellenv-server", "cellenv-cl"]
 skip = set()
@@ -21,9 +24,9 @@ def walk(name, extra=None):
     for req in d.requires or []:
         m = re.match(r"([A-Za-z0-9_.\-]+)(\[[^\]]*\])?", req)
         marker = req.split(";", 1)[1] if ";" in req else ""
-        if "extra ==" in marker and not (extra and f'"{extra}"' in marker.replace("'", '"')):
-            # include uvicorn[standard] extras
-            if not ("standard" in marker and key == "uvicorn"): continue
+        if ("extra ==" in marker and not (extra and f'"{extra}"' in marker.replace("'", '"'))
+                and not ("standard" in marker and key == "uvicorn")):   # include uvicorn[standard] extras
+            continue
         if "sys_platform == \"win32\"" in marker or "platform_system == \"Windows\"" in marker: continue
         walk(m.group(1), "standard" if (m.group(2) and "standard" in m.group(2)) else None)
 for r in roots: walk(r)

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
-from cellenv import LocalRunner, JobState, load_backend
+
+from cellenv import JobState, LocalRunner, load_backend
 from cellenv.templates import REGISTRY
 
 
@@ -49,5 +50,5 @@ def test_reservoir_rejects_wrong_vector_length(tmp_path):
 
 def test_catalog_info():
     info = REGISTRY["stim_response"].info()
-    assert info["title"] and info["estimated_duration_s"] is None or info["estimated_duration_s"] >= 0
+    assert (info["title"] and info["estimated_duration_s"] is None) or info["estimated_duration_s"] >= 0
     assert REGISTRY["baseline"].info()["stimulates"] is False

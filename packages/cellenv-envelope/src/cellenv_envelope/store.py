@@ -1,5 +1,6 @@
 """Per-culture cumulative charge, kept across jobs. In memory, optionally persisted as JSON lines."""
 from __future__ import annotations
+
 import json
 import time
 from collections import defaultdict
@@ -29,7 +30,7 @@ class CultureStore:
             with open(self.path, "a") as f:
                 f.write(json.dumps({"culture": culture, "day": day, "charge_nc": charge_nc}) + "\n")
 
-    def snapshot(self) -> "CultureStore":
+    def snapshot(self) -> CultureStore:
         s = CultureStore()
         s._charge = defaultdict(float, self._charge)
         return s

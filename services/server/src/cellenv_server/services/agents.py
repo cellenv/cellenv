@@ -10,6 +10,7 @@ import asyncio
 import logging
 
 from fastapi import WebSocket, WebSocketDisconnect
+
 from cellenv_protocol import LEGACY_PROTOCOLS, PROTOCOL, ProtocolError, decode, encode, make
 
 from ..core.logging import log

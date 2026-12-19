@@ -20,3 +20,25 @@ cellenv = { workspace = true }
 cellenv-protocol = { workspace = true }
 cellenv-cl = { workspace = true }
 cellenv-server = { workspace = true }
+
+[tool.ruff]
+target-version = "py311"
+line-length = 130
+extend-exclude = ["research", "web", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "RUF", "SIM"]
+ignore = [
+    "B008",    # FastAPI Depends() in defaults is the framework's idiom
+    "E701", "E702",  # compact one-line argparse setup in CLIs
+    "UP046",   # keep Generic[T] for 3.11 support
+    "UP042",   # str+Enum stays explicit
+    "E741", "E731", "RUF005", "SIM105", "SIM108",  # style choices of this codebase
+    "RUF001", "RUF002", "RUF003",  # Korean text and typographic characters in strings/comments are intended
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["B011", "S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["cellenv", "cellenv_envelope", "cellenv_protocol", "cellenv_cl", "cellenv_server"]

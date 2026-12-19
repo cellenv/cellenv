@@ -1,5 +1,6 @@
 """cellenv-agent: run a device agent. Settings come from CELLENV_AGENT_* environment variables or flags."""
 from __future__ import annotations
+
 import argparse
 import logging
 import os

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
 from ...schemas import CancelRequest, JobRequest
-from ...services.jobs import JobError, TERMINAL
+from ...services.jobs import TERMINAL, JobError
 from ..deps import LabDep, User
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -83,7 +83,7 @@ async def events(job_id: str, request: Request, lab: LabDep, user: User, after: 
                     return
                 try:
                     ev = await asyncio.wait_for(q.get(), timeout=15)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     yield ": keep-alive\n\n"
                     continue
                 if ev["seq"] <= last:

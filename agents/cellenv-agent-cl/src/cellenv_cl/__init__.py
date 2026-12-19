@@ -1,6 +1,10 @@
 """cellenv Device implementation on top of the `cl` package (cl-sdk simulator or CL1 hardware)."""
 from __future__ import annotations
+
 import numpy as np
+
+from cellenv.device import SpikeWindow
+from cellenv.envelope import Pulse
 
 try:  # provided by the CL1 at run time (or by the optional cl-sim extra off-device)
     import cl
@@ -14,9 +18,6 @@ def _require_cl():
             "The `cl` API was not found. Run on a CL1, where it is pre-installed, "
             "or install `cellenv-cl[cl-sim]` to use Cortical Labs' simulator."
         )
-
-from cellenv.device import SpikeWindow
-from cellenv.envelope import Pulse
 
 TICKS_PER_SECOND = 1000  # 1 ms observation ticks
 

@@ -90,9 +90,7 @@ class Inventory:
         busy = self.db.one("SELECT id FROM jobs WHERE device_id=? AND state IN ('ASSIGNED','RUNNING') LIMIT 1", (d["id"],))
         if not d["enabled"]:
             status = "disabled"
-        elif d["driver"] == "inproc":
-            status = "online"
-        elif d["id"] in self.connected and d["last_seen"] and time.time() - d["last_seen"] < self.unreachable_after_s:
+        elif d["driver"] == "inproc" or (d["id"] in self.connected and d["last_seen"] and time.time() - d["last_seen"] < self.unreachable_after_s):
             status = "online"
         elif d["last_seen"] is None:
             status = "never_connected"

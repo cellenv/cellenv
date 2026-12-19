@@ -5,7 +5,9 @@ baseline rate. A pulse adds an evoked rate on the stimulated electrode and its g
 neighbours that decays exponentially. Time is virtual unless realtime=True.
 """
 from __future__ import annotations
-import json, time
+
+import time
+
 import numpy as np
 
 from ..device import SpikeWindow
@@ -55,7 +57,7 @@ class SimDevice:
         return t
 
     def observe(self, duration_s: float) -> SpikeWindow:
-        n = max(1, int(round(duration_s / DT)))
+        n = max(1, int(round(duration_s / DT)))  # noqa: RUF046 (numpy floats)
         start = self._t
         times = start + DT * np.arange(n)
         rate = np.tile(self.base, (n, 1))
@@ -66,7 +68,7 @@ class SimDevice:
             rate += decay[:, None] * pk[None, :]
         spikes = self.rng.poisson(rate * DT)
         idx_t, idx_c = np.nonzero(spikes)
-        events = [(float(times[i]), int(c)) for i, c in zip(idx_t, idx_c)]
+        events = [(float(times[i]), int(c)) for i, c in zip(idx_t, idx_c, strict=True)]
         self._t = start + n * DT
         if self.realtime:
             lag = (self._t0_wall + self._t) - time.monotonic()

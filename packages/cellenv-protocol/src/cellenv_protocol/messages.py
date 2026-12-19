@@ -5,6 +5,7 @@ Every frame is a JSON object with a `type`. Gateways (the lab server, the hosted
 both use these helpers, so a message that one side sends is a message the other side accepts.
 """
 from __future__ import annotations
+
 import json
 from typing import Any
 

@@ -1,8 +1,12 @@
-import json, pathlib, re
+import json
+import pathlib
+import re
+
 import pytest
-from cellenv import LocalRunner, load_backend, Pulse, Envelope, EnvelopeViolation, JobState
+
+from cellenv import Envelope, EnvelopeViolation, JobState, LocalRunner, Pulse, load_backend
 from cellenv.envelope import ChargeLedger  # = cellenv_envelope.Guard
-from cellenv.templates import StimResponse, Baseline
+from cellenv.templates import Baseline, StimResponse
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src" / "cellenv"
 
@@ -78,6 +82,7 @@ def test_site_policy_rejects_at_submit(tmp_path):
 
 def test_culture_budget_across_jobs_and_audit_in_result(tmp_path):
     import json as _json
+
     from cellenv.envelope import CultureStore, verify_chain
     from cellenv.templates.stim_response import StimResponse
     store = CultureStore(str(tmp_path / "cultures.jsonl"))
@@ -87,7 +92,7 @@ def test_culture_budget_across_jobs_and_audit_in_result(tmp_path):
     p = dict(channels=[27], width_us=200, amplitude_ua=1.5, trials=20, iti_s=0.2, baseline_s=0)
     first = r.submit(StimResponse, **p); r.run_all()
     assert first.state == JobState.COMPLETED
-    out = tmp_path / [d for d in tmp_path.iterdir() if d.is_dir()][0].name
+    out = tmp_path / next(d for d in tmp_path.iterdir() if d.is_dir()).name
     man = _json.loads((out / "manifest.json").read_text())
     audit = [_json.loads(l) for l in (out / "audit.jsonl").read_text().splitlines()]
     assert verify_chain(audit) is None and man["safety"]["audit_head"] == audit[-1]["hash"]

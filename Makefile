@@ -8,7 +8,7 @@ setup:     ## install everything: Python workspace (uv) + console (npm)
 
 # ---------- quality ----------
 test: test-py test-web
-verify: test license license-report proto-check e2e  ## V&V gate (docs/vnv.md): unit + API + agent tests, types, license boundary, proto, end to end
+verify: lint test license license-report proto-check e2e  ## V&V gate (docs/vnv.md): unit + API + agent tests, types, license boundary, proto, end to end
 	@echo "verify: all checks passed"
 ui-smoke:  ## every console screen in Chrome against a running server: make ui-smoke URL=http://127.0.0.1:8700
 	node tests/ui/smoke.mjs $(or $(URL),http://127.0.0.1:8700)
@@ -19,8 +19,8 @@ test-py:   ## Python tests, one package/app at a time (each must pass on its own
 test-web:  ## console type check
 	npm run typecheck
 
-lint:
-	uv run ruff check packages agents/cellenv-agent-cl services/server
+lint:      ## ruff over all Python packages, apps and scripts
+	uv run ruff check packages agents/cellenv-agent-cl services/server scripts
 
 license:   ## `cl` may only be imported in agents/cellenv-agent-cl
 	python3 scripts/license_check.py

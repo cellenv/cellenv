@@ -13,7 +13,6 @@ from .jobs import Jobs
 from .policies import Policies
 from .users import Users
 
-
 log = logging.getLogger("cellenv.lab")
 
 LEGACY_DB_NAMES = ("mosa.db",)   # names used before the project was renamed to Cellenv

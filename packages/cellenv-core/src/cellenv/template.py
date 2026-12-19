@@ -1,6 +1,9 @@
 """Templates: declarative, versioned experiments that run on any backend."""
 from __future__ import annotations
-from typing import Callable, ClassVar, Generic, TypeVar
+
+from collections.abc import Callable
+from typing import ClassVar, Generic, TypeVar
+
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 

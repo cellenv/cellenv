@@ -1,11 +1,16 @@
 """Local run queue and the Cellenv result package format (manifest + summary + ledger + events)."""
 from __future__ import annotations
-import enum, hashlib, json, os, time, uuid
+
+import enum
+import hashlib
+import json
+import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .device import Backend
-from .envelope import EnvelopeViolation, Envelope, Guard, CultureStore, AuditLog
+from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .template import Cancelled, RunContext, Template, firing_stats
 
 
@@ -90,17 +95,18 @@ class LocalRunner:
         device = self.backend.open(**self.device_options)
         guard = self._guard(tpl)
         ctx = RunContext(device, cfg, guard, on_event, should_stop)   # second safety check, at every stimulation
-        rec_file = None
         try:
             if cfg.record:
                 device.start_recording(str(out / "recording"))
             pre = firing_stats(device.observe(cfg.baseline_s)) if cfg.baseline_s else None
             summary = tpl().run(ctx)
             post = firing_stats(device.observe(cfg.baseline_s)) if cfg.baseline_s else None
-            rec_file = device.stop_recording() if cfg.record else None
+            if cfg.record:
+                device.stop_recording()   # the recording file is listed with the other artifacts
             job.state, job.summary = JobState.COMPLETED, summary
         except Cancelled as c:
-            rec_file = device.stop_recording() if cfg.record else None
+            if cfg.record:
+                device.stop_recording()   # the recording file is listed with the other artifacts
             why = str(c)
             # A user cancel is CANCELLED; anything else that stops the run (a lease ending) is a failure.
             job.state = JobState.CANCELLED if why.startswith("CANCELLED") else JobState.FAILED

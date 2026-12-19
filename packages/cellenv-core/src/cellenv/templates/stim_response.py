@@ -1,6 +1,8 @@
 from typing import Annotated
+
 import numpy as np
 from pydantic import Field
+
 from ..envelope import Envelope, Pulse
 from ..template import Template, TemplateConfig
 

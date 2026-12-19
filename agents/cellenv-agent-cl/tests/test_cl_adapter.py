@@ -1,8 +1,11 @@
-import json, os, pathlib
+import json
+import os
+import pathlib
+
 os.environ.setdefault("CL_SDK_ACCELERATED_TIME", "1")
 os.environ.setdefault("CL_SDK_VISUALISATION", "0")
 os.environ.setdefault("CL_SDK_WEBSOCKET", "0")
-from cellenv import LocalRunner, load_backend, JobState, Device
+from cellenv import JobState, LocalRunner, load_backend
 from cellenv.templates import StimResponse
 
 

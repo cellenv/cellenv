@@ -1,4 +1,5 @@
 import pytest
+
 from cellenv_protocol import ProtocolError, decode, encode, make
 
 

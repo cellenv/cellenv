@@ -1,9 +1,12 @@
-import json, os
+import json
+import os
 from typing import Annotated
-from pydantic import Field
+
 import cl
 from cl import ChannelSet, StimDesign
-from cl.app import BaseApplication, BaseApplicationConfig, RunSummary, OutputType
+from cl.app import BaseApplication, BaseApplicationConfig, OutputType, RunSummary
+from pydantic import Field
+
 
 class StimResponseConfig(BaseApplicationConfig):
     channels: Annotated[list[int], Field(min_length=1, max_length=8)]

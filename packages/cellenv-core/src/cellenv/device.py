@@ -1,7 +1,9 @@
 """Backend interface. Hardware vendors plug in by implementing Backend and Device."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
+
 import numpy as np
 
 from .envelope import Pulse

@@ -1,6 +1,8 @@
 import json
+
 import pytest
-from cellenv_envelope import (Policy, Pulse, Guard, CultureStore, AuditLog, verify_chain, EnvelopeViolation)
+
+from cellenv_envelope import AuditLog, CultureStore, EnvelopeViolation, Guard, Policy, Pulse, verify_chain
 
 P = Pulse(200, 1.0)   # 0.4 nC per channel
 

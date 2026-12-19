@@ -1,9 +1,10 @@
 """Policy: the limit spec. Plain data, JSON round-trip, stable digest, composition by intersection."""
 from __future__ import annotations
+
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field, fields, replace, asdict
+from dataclasses import asdict, dataclass, field, fields, replace
 
 from .decision import Decision, EnvelopeViolation
 
@@ -82,7 +83,7 @@ class Policy:
             raise EnvelopeViolation(d)
 
     # ---- derived policies ----
-    def scaled(self, health: float) -> "Policy":
+    def scaled(self, health: float) -> Policy:
         """The policy in force for a culture at this health score (0..1)."""
         s = scale_for(self.health_tiers, health)
         cday = self.max_charge_per_culture_day_nc
@@ -91,7 +92,7 @@ class Policy:
                        max_charge_per_culture_day_nc=None if cday is None else cday * s,
                        health_tiers=((0.0, 1.0),))
 
-    def intersect(self, other: "Policy") -> "Policy":
+    def intersect(self, other: Policy) -> Policy:
         """Strictest combination. Used to stack lab policy, template envelope and device limits."""
         def mn(a, b):
             return b if a is None else a if b is None else min(a, b)
@@ -119,7 +120,7 @@ class Policy:
         return {"spec": SPEC, **d}
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Policy":
+    def from_dict(cls, d: dict) -> Policy:
         d = dict(d)
         spec = d.pop("spec", SPEC)
         if spec != SPEC and spec not in LEGACY_SPECS:
@@ -135,7 +136,7 @@ class Policy:
         return cls(**d)
 
     @classmethod
-    def load(cls, path: str) -> "Policy":
+    def load(cls, path: str) -> Policy:
         with open(path) as f:
             return cls.from_dict(json.load(f))
 

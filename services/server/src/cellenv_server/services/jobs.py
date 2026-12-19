@@ -17,13 +17,15 @@ import logging
 import tarfile
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
+
+from pydantic import ValidationError
 
 from cellenv import JobState, LocalRunner, load_backend
 from cellenv.templates import REGISTRY
-from cellenv_envelope import CultureStore, Policy, Pulse, evaluate, verify_chain
-from pydantic import ValidationError
+from cellenv_envelope import CultureStore, Policy, evaluate, verify_chain
 
 from .. import __version__
 from ..core.config import Settings
@@ -356,7 +358,7 @@ class Jobs:
                 logger.exception("scheduler pass failed")
             try:
                 await asyncio.wait_for(self._wake.wait(), timeout=1.0)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
             self._wake.clear()
 
