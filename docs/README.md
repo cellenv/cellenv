@@ -2,10 +2,15 @@
 
 Cellenv runs experiments on cultured neurons behind a safety envelope: every stimulus is checked against the
 limits in force before it reaches a culture, and every run leaves a record that can be verified afterwards.
-The same experiment runs on the built-in simulator, on hardware through an adapter, and through a lab server.
+The same experiment runs on the built-in simulator, on hardware through an adapter you write
+([writing-backends.md](writing-backends.md)), and through a lab server.
+
+`v0.1.0` is not released yet, so the packages are not on PyPI. Work from a checkout until they are:
+`git clone https://github.com/cellenv/cellenv && cd cellenv && uv sync --all-packages`, then prefix the
+commands with `uv run`.
 
 ```bash
-pip install cellenv
+pip install cellenv           # once v0.1.0 is out
 cellenv run stim_response -P 'channels=[27,28]' -P trials=20 --seed 1
 cellenv show <run id>      # summary, the policy in force, the charge spent, and the audit chain
 ```
@@ -19,8 +24,9 @@ No hardware is needed for any page here: the simulator ships with the package.
 | [Getting started](getting-started.md) | Install, first run, a rejected run, your own template, a lab server |
 | [Concepts](concepts.md) | Templates, backends, the envelope, result packages, server and agents |
 | [Safety envelope](safety-envelope.md) | Policy format, layers, reason codes, the audit log |
+| [The specification](spec.md) | `cellenv-envelope/1` as a published format, and its conformance suite |
 | [Writing templates](writing-templates.md) | Your own experiments, tested and packaged |
-| [Writing backends](writing-backends.md) | Connecting new hardware |
+| [Writing backends](writing-backends.md) | Connecting new hardware, in its own package |
 | [CLI reference](cli.md) | Every command and option |
 | [API reference](api/cellenv-envelope.md) | Generated from the code: the envelope, the SDK, the protocol |
 | [Example notebooks](https://github.com/cellenv/cellenv/blob/main/examples/notebooks/) | Plotting a result package, and a closed loop with the limits around it |
