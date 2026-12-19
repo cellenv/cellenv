@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
+- Example notebooks (`examples/notebooks/`): reading and plotting a result package, and a closed loop with the
+  limits around it. `make notebooks` runs them in CI.
 - `cellenv init template|backend NAME`: writes a package that installs, imports and passes its own tests
   before a line is changed, with the entry point, safety-aware defaults and `TODO`s where your code goes.
 - `activity_clamp`, the first closed-loop template: stimulates whenever spikes on the sense channels fall

@@ -15,6 +15,9 @@ examples:  ## run examples/01-03 (04 needs a server: python examples/04_server_c
 	@echo "examples: ok"
 dist-smoke:  ## build wheels, install them in a fresh venv, run the quickstart, examples and server+client
 	uv run python scripts/dist_smoke.py $(if $(PY),--python $(PY))
+notebooks:  ## run examples/notebooks (INPLACE=1 saves the figures back into them)
+	uv sync --all-packages --all-extras --group notebooks
+	uv run --group notebooks python scripts/run_notebooks.py $(if $(INPLACE),--inplace)
 ui-smoke:  ## every console screen in Chrome against a running server: make ui-smoke URL=http://127.0.0.1:8700
 	node tests/ui/smoke.mjs $(or $(URL),http://127.0.0.1:8700)
 

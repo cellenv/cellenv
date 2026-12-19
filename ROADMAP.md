@@ -27,7 +27,7 @@ Goal: someone outside the project can build an adapter for their own device and 
 - [x] English console, with a Korean/English switch
 - [x] Hugging Face: an envelope playground Space and a dataset of simulator runs (CC-BY-4.0)
 - [x] A closed-loop template (`activity_clamp`)
-- [ ] Notebook examples with plots of result packages
+- [x] Notebook examples with plots of result packages
 - [x] `cellenv init` to scaffold a template or adapter package
 
 ## v1.0: stable
