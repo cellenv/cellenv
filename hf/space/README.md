@@ -22,7 +22,6 @@ queueing, and then each pulse going through the guard into a hash-chained audit 
 with to watch verification fail.
 
 It runs the real [`cellenv-envelope`](https://github.com/cellenv/cellenv/tree/main/packages/cellenv-envelope)
-
 Python package in your browser with [Pyodide](https://pyodide.org). What you type stays in the page: the
 policies, the plan and the audit log are never sent anywhere. The page itself loads Pyodide from a public CDN
 (jsDelivr), which sees the request as any web page's would.
