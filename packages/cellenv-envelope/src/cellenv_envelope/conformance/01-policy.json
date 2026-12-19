@@ -70,6 +70,83 @@
     "id": "lab",
     "max_temperature_c": 37
    }
+  },
+  {
+   "name": "health-scale-above-one-is-refused",
+   "kind": "policy_reject",
+   "about": "A scale above 1 multiplies max_amplitude_ua upward, so the policy would admit more than the ceiling it states. Scaling may only tighten (SPEC 5).",
+   "policy": {
+    "id": "lab",
+    "max_amplitude_ua": 3.0,
+    "health_tiers": [
+     [
+      0.0,
+      10.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "health-threshold-outside-zero-to-one-is-refused",
+   "kind": "policy_reject",
+   "about": "A health score runs from 0 to 1, so a threshold outside it can never be reached or can never be missed (SPEC 5).",
+   "policy": {
+    "id": "lab",
+    "health_tiers": [
+     [
+      -0.5,
+      1.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "repeated-health-threshold-is-refused",
+   "kind": "policy_reject",
+   "about": "Two scales at one threshold leave the scale in force undefined.",
+   "policy": {
+    "id": "lab",
+    "health_tiers": [
+     [
+      0.5,
+      1.0
+     ],
+     [
+      0.5,
+      0.2
+     ]
+    ]
+   }
+  },
+  {
+   "name": "width-step-of-zero-is-refused",
+   "kind": "policy_reject",
+   "about": "Every width is checked as a multiple of the step. A step of 0 cannot answer that question, and an implementation that divides by it fails in a way the caller decides, not the policy.",
+   "policy": {
+    "id": "lab",
+    "width_step_us": 0
+   }
+  },
+  {
+   "name": "rate-limit-of-zero-is-refused",
+   "kind": "policy_reject",
+   "about": "The minimum gap between pulses is one over the rate. A rate of 0 means no stimulation is ever permitted, which is written as a blocked channel or a zero scale, not as a rate.",
+   "policy": {
+    "id": "lab",
+    "max_pulses_per_channel_per_s": 0.0
+   }
+  },
+  {
+   "name": "blocked-channel-outside-the-array-is-refused",
+   "kind": "policy_reject",
+   "about": "Blocking a channel the array does not have usually means the count or the channel map is wrong, and the channels an operator meant to block may not be the ones blocked.",
+   "policy": {
+    "id": "lab",
+    "channel_count": 64,
+    "blocked_channels": [
+     99
+    ]
+   }
   }
  ]
 }

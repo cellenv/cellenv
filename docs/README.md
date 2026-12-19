@@ -26,6 +26,7 @@ No hardware is needed for any page here: the simulator ships with the package.
 | [Safety envelope](safety-envelope.md) | Policy format, layers, reason codes, the audit log |
 | [The specification](spec.md) | `cellenv-envelope/1` as a published format, and its conformance suite |
 | [Compatibility](compatibility.md) | What is frozen, what counts as breaking, and the notice period |
+| [Verifying a release](release/verifying.md) | Checking a signature and reading the SBOM, before installing |
 | [Writing templates](writing-templates.md) | Your own experiments, tested and packaged |
 | [Writing backends](writing-backends.md) | Connecting new hardware, in its own package |
 | [CLI reference](cli.md) | Every command and option |

@@ -57,7 +57,7 @@ A policy is plain data. Every field is a limit, and a field that is absent takes
 | `max_charge_per_run_nc` | number | 5000.0 | Cumulative charge in one run |
 | `max_charge_per_culture_day_nc` | number or null | null | Cumulative charge on one culture in a day, across runs, jobs and people |
 | `blocked_channels` | array of integers | `[]` | Channels this policy refuses outright |
-| `health_tiers` | array of `[min_health, scale]` | `[[0.0, 1.0]]` | Scaling by culture health, section 5 |
+| `health_tiers` | array of `[min_health, scale]` | `[[0.0, 1.0]]` | Scaling by culture health, section 5; both values in 0..1 |
 
 An implementation must reject a policy whose `spec` it does not know, and must reject a policy carrying a
 field it does not know rather than ignoring it. A limit it silently drops is a limit the lab believes is in
@@ -123,6 +123,15 @@ scale is 0, and a stimulation is denied with `HEALTH`.
 The scale multiplies `max_amplitude_ua`, `max_charge_per_run_nc` and `max_charge_per_culture_day_nc`. It
 does not touch widths, channels or rates: those are properties of the hardware and the experiment, not of
 how well the culture is doing.
+
+Both numbers in a tier are between 0 and 1 inclusive, and a threshold appears at most once. A scale above 1
+must be rejected: it would multiply `max_amplitude_ua` upward, so a policy stating a 3 µA ceiling could
+admit 25 µA while the file an operator reviews still said 3. Scaling may only tighten.
+
+A list whose scales *fall* as health rises is accepted, and means the opposite of what tiers are for. An
+implementation may warn about it; this version does not refuse it, because the ordering that reads as
+backwards for a culture's health is not always backwards for another quantity a lab maps onto the same
+field.
 
 The policy in force at a health score is the scaled policy, and it has a digest of its own. A record must
 carry the health score it was admitted under, because the scaled policy is the one that applied.

@@ -86,6 +86,7 @@ nav:
       - Operations (Korean): ops/operations.md
       - Verification (Korean): vnv.md
       - Release (Korean): release/publishing.md
+      - Verifying a release: release/verifying.md
 
 extra:
   social:

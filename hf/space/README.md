@@ -28,7 +28,7 @@ policies, the plan and the audit log are never sent anywhere. The page itself lo
 
 What the page runs is a format, not just a package: `cellenv-envelope/1` is
 [specified](https://github.com/cellenv/cellenv/blob/main/spec/cellenv-envelope-1/SPEC.md), with a
-conformance suite of 48 cases that decides whether an implementation in any language conforms.
+conformance suite of 54 cases that decides whether an implementation in any language conforms.
 
 The numbers are format examples, not validated safety limits. Cellenv is not a medical device.
 Source: [github.com/cellenv/cellenv](https://github.com/cellenv/cellenv) (`hf/space`). Apache-2.0.

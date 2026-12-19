@@ -35,8 +35,21 @@ class AuditLog:
         return "".join(json.dumps(e) + "\n" for e in self.entries)
 
 
+def chain_is_intact(entries: list[dict], key: bytes | None = None) -> bool:
+    """True when the chain verifies.
+
+    `verify_chain` answers where a log broke, which makes it the one to call when something has gone wrong,
+    and the one to get backwards: it returns None for a good log, so `if verify_chain(entries):` reads as
+    "if verified" and means the opposite. Where the question is only whether the log holds, ask it this way.
+    """
+    return verify_chain(entries, key) is None
+
+
 def verify_chain(entries: list[dict], key: bytes | None = None) -> int | None:
-    """Return None if the chain is intact, else the seq of the first bad entry."""
+    """Return None if the chain is intact, else the seq of the first bad entry.
+
+    None means intact. For a plain yes or no, `chain_is_intact` says it without the inversion.
+    """
     prev = GENESIS
     for i, e in enumerate(entries):
         body = {k: v for k, v in e.items() if k not in ("hash", "sig")}

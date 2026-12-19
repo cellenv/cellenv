@@ -6,6 +6,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
+- **Property-based tests over generated policies**, in
+  `packages/cellenv-envelope/tests/test_properties.py`: twenty invariants taken from the specification --
+  stacking is never more permissive and does not depend on the order or grouping of the layers, health
+  scaling never raises a ceiling, a digest survives a round trip, the guard never admits what the policy
+  forbids, a channel is never stimulated faster than its rate limit, `check` spends nothing, preflight
+  agrees with the run it predicts, and an edit to any recorded stimulation breaks the audit chain.
+  `make properties` runs them at four thousand examples each; the default pass runs two hundred.
+- **Signed releases and an SBOM.** Each release now publishes a CycloneDX SBOM of the installed runtime
+  (`make sbom`, generated from an environment synced without the dev and docs groups, so it describes what
+  an install actually pulls in) and signs the wheels, sdists and SBOM with keyless Sigstore signatures.
+  No key is stored: the bundle records which repository, workflow and tag built the file.
+  [docs/release/verifying.md](docs/release/verifying.md) is the page for whoever has to check that before
+  installing on a machine that can stimulate a culture.
+- `chain_is_intact(entries, key=None)`, a plain yes or no about an audit log. `verify_chain` returns `None`
+  when the log is good, so `if verify_chain(entries):` reads as "if verified" and means the opposite; this
+  is the reading that cannot be got backwards. `verify_chain` stays, and is still the one to call when you
+  need to know *where* a log broke. Found by getting it backwards while writing the properties above.
+- Six conformance cases for the policies that must now be refused, so another implementation is held to the
+  same rules. 54 cases in total.
+
 - **The contracts are frozen, and the freeze is checked.** `docs/compatibility.md` states what this project
   promises not to break inside a major version -- the `proto/v1` schemas, the policy format, the eight
   reason codes, the public Python API and `/api/v1` -- what counts as breaking, and the notice period a
@@ -21,7 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - **`cellenv-envelope/1` is a specification with a conformance suite**, not only a package
   ([spec/cellenv-envelope-1/SPEC.md](spec/cellenv-envelope-1/SPEC.md)). It defines the policy format and its
   digest, intersection, health tiers, the eight reason codes and the order they are reported in, what a
-  guard must refuse, and the audit chain. 48 JSON cases in
+  guard must refuse, and the audit chain. 54 JSON cases in
   [`packages/cellenv-envelope/src/cellenv_envelope/conformance`](packages/cellenv-envelope/src/cellenv_envelope/conformance) decide whether an
   implementation conforms; `cellenv-envelope conformance` runs them, `--list` says what each covers, and the
   suite ships inside the wheel so it runs from an install. The reference implementation is checked against
@@ -45,6 +65,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   `make ui-smoke` with `CELLENV_UI_LANG=en` fails on any Korean text left on a screen.
 
 ### Changed
+
+- **A malformed policy is now refused when it is constructed, not when it reaches a pulse.** Writing the
+  properties above turned up three defects, all in policies a format check would have let through:
+  - A health tier scale above 1 multiplied `max_amplitude_ua` **upward**. A policy stating a 3 µA ceiling
+    admitted 25 µA, while the file an operator reviews still read 3. Scaling may now only tighten, and the
+    specification says so.
+  - `width_step_us: 0` and `max_pulses_per_channel_per_s: 0` reached the guard as a `ZeroDivisionError`
+    rather than a denial. An exception out of the guard is worse than a denial, because whether the device
+    then fails closed is up to whoever happens to catch it.
+  `Policy` now validates its whole field set and raises `ValueError` naming the field. Policies that used to
+  load and misbehave now fail at load. This is a behaviour change, and by the rule in
+  [docs/compatibility.md](docs/compatibility.md) a missing safety check is a bug worth fixing in a minor
+  release, with its reason in the changelog rather than silently.
+- Stacking two policies no longer produces one that the format would refuse: the union of blocked channels
+  is clipped to the channels the stacked policy still has. A channel at or above the new `channel_count` is
+  already denied by the range check, so nothing becomes available.
 
 - **Vendor-neutral by design.** The Cortical Labs adapter and the `agents/` tree are no longer in this
   repository. A vendor adapter here pulls that vendor's SDK terms onto a tree that is otherwise Apache-2.0
