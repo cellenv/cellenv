@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Fixed
+
+- CI could not start: every workflow used `astral-sh/setup-uv@v10`, and that action publishes no moving
+  `v10` tag, so each job failed at "Set up job" before running a step. Pinned to `v10.4.2`.
+- `scripts/check_actions.py` checks that every `uses:` in `.github/workflows` names a tag or branch that
+  exists, and runs in CI, so a version that nobody published cannot reach `main` again.
+
 ### Added
 
 - Documentation site (MkDocs Material) with an API reference generated from the code. `make docs` builds it,

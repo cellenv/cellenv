@@ -25,7 +25,7 @@ jobs:
         run: echo "::warning::HF_TOKEN secret is not set; skipping the Hugging Face upload"
       - uses: actions/checkout@v7
         if: env.HF_TOKEN != ''
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         if: env.HF_TOKEN != ''
       - if: env.HF_TOKEN != ''
         run: |
