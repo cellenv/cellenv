@@ -25,6 +25,10 @@
 2. **Settings → Environments**: `pypi`(Required reviewers에 본인 추가, 릴리스마다 승인 버튼이 뜬다), `testpypi` 만들기.
 3. **Settings → Secrets and variables → Actions**
    - Variables: `PUBLISH_CL` = `false`, (선택) `HF_ORG` = `cellenv`
+   - Variables: `PUBLISH_DOCS` = `true`로 두면 `main` push마다 문서 사이트가 GitHub Pages에 올라간다.
+     먼저 **Settings → Pages**에서 Source를 "GitHub Actions"로 지정할 것. 무료 플랜에서는 저장소가
+     비공개여도 Pages 사이트는 공개되므로, 저장소를 public으로 바꿀 준비가 되기 전에는 설정하지 않는다.
+     변수가 없으면 `docs` 워크플로는 사이트를 빌드만 하고 배포 단계는 건너뛴다.
    - Secrets: `HF_TOKEN` = Hugging Face의 write 토큰 (4절)
 4. **Settings → Code security**: Private vulnerability reporting, Dependabot alerts, CodeQL(워크플로가 있으니 기본 설정은 끄기) 켜기.
 5. **Settings → Branches → main 보호**: PR 필수, 리뷰 1명(혼자면 생략 가능), 필수 체크 `python`, `console`, `dist-smoke`, `cl-boundary`, `dependencies`, `dco`.

@@ -1,6 +1,11 @@
 name: docs
 
-# The site at https://svabel.github.io/cellenv/. Pages must be enabled once, with "GitHub Actions" as source.
+# Builds the documentation site on every push to main, and publishes it to GitHub Pages only once the
+# repository variable PUBLISH_DOCS is "true" (Settings, Secrets and variables, Actions, Variables).
+#
+# Publishing is held back on purpose: a Pages site on a free plan is public even when the repository is
+# private, so turning it on would make the documentation public before the project is. Before setting the
+# variable, enable Pages under Settings, Pages, with "GitHub Actions" as the source.
 on:
   push:
     branches: [main]
@@ -24,17 +29,18 @@ jobs:
       - uses: astral-sh/setup-uv@v10
       - run: uv sync --all-packages --group docs
       - run: uv run --group docs mkdocs build --strict
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
   deploy:
     needs: build
+    if: vars.PUBLISH_DOCS == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4
