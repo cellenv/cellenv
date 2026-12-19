@@ -13,7 +13,7 @@ Open-source SDK and lab server for experiments on living neural cultures on mult
 experiment once, run it on a simulator or on real hardware, and keep every pulse inside the safety limits in force,
 with a hash-chained audit log of what was applied.
 
-- Code: [github.com/SVAbel/cellenv](https://github.com/SVAbel/cellenv) (Apache-2.0)
+- Code: [github.com/cellenv/cellenv](https://github.com/cellenv/cellenv) (Apache-2.0)
 - Install: `pip install cellenv`
 - Try the safety envelope in your browser: [envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground)
 - Simulator runs of the built-in templates: [sim-runs](https://huggingface.co/datasets/cellenv/sim-runs)

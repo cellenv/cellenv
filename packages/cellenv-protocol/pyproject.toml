@@ -30,11 +30,11 @@ dependencies = [
 cellenv-agent = "cellenv_protocol.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/SVAbel/cellenv"
-Source = "https://github.com/SVAbel/cellenv"
-Documentation = "https://github.com/SVAbel/cellenv/tree/main/docs"
-Issues = "https://github.com/SVAbel/cellenv/issues"
-Changelog = "https://github.com/SVAbel/cellenv/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/cellenv/cellenv"
+Source = "https://github.com/cellenv/cellenv"
+Documentation = "https://github.com/cellenv/cellenv/tree/main/docs"
+Issues = "https://github.com/cellenv/cellenv/issues"
+Changelog = "https://github.com/cellenv/cellenv/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling>=1.27"]

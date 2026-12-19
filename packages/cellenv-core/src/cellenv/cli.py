@@ -15,7 +15,7 @@ Local (no server needed):
 Server:
   cellenv login http://127.0.0.1:8700 [--token ...]
   cellenv check stim_response -P amplitude_ua=3        preflight only, with suggested fixes
-  cellenv submit stim_response -p @params.json --device CL1-A --wait
+  cellenv submit stim_response -p @params.json --device MEA-A --wait
   cellenv jobs | cellenv job <id> | cellenv cancel <id> | cellenv download <id>
 """
 from __future__ import annotations
@@ -280,7 +280,7 @@ def cmd_doctor(a) -> int:
         print(f"{mark} {what}" + (f": {detail}" if detail else ""))
 
     line(sys.version_info >= (3, 11), "python", f"{platform.python_version()} ({sys.executable})")
-    for dist in ("cellenv", "cellenv-envelope", "cellenv-protocol", "cellenv-server", "cellenv-cl"):
+    for dist in ("cellenv", "cellenv-envelope", "cellenv-protocol", "cellenv-server"):
         try:
             line(True, dist, version(dist))
         except PackageNotFoundError:

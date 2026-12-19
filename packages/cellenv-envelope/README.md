@@ -19,5 +19,5 @@ cellenv-envelope combine lab.json project.json            # strictest of both
 cellenv-envelope verify cellenv-runs/<run>/audit.jsonl    # audit hash chain intact?
 ```
 
-Part of [Cellenv](https://github.com/SVAbel/cellenv). Apache-2.0. Not a medical device and not a substitute for
+Part of [Cellenv](https://github.com/cellenv/cellenv). Apache-2.0. Not a medical device and not a substitute for
 your institution's ethics approval or the hardware vendor's own limits.

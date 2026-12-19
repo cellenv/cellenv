@@ -11,7 +11,9 @@ cellenv doctor                      # my_device is listed under backends
 
 It writes the package, the `cellenv.backends` entry point, an agent script, a `Device` with one `TODO` per
 call, and a test that runs the built-in templates on your device once those calls work.
-[agents/_template](https://github.com/SVAbel/cellenv/blob/main/agents/_template) is the same thing inside this repository.
+That skeleton is the only adapter form this project ships. No vendor adapter lives here: putting one in
+this repository would pull the vendor's SDK terms onto a tree that is otherwise Apache-2.0 and readable by
+anyone, so each adapter is its own package under whatever terms its vendor requires.
 
 ## The interface
 
@@ -54,6 +56,9 @@ never ask for more than the device allows.
 
 ## Test it
 
-Run the built-in templates through the backend, as `agents/_template/tests/test_backend.py` does, and check
-that `stim` is never called for a pulse the guard denies. Keep vendor SDK imports inside your package folder:
-`make license` fails the build if they appear anywhere else. Do not copy vendor code into the repository.
+Run the built-in templates through the backend, as the generated `tests/test_backend.py` does, and check
+that `stim` is never called for a pulse the guard denies. The vendor SDK stays inside your package: `make
+license` fails if an import of one appears anywhere in this repository. Do not copy vendor code or vendor
+documentation into either tree, and do not hard-code a vendor's published limits as a device's limits: a lab
+declares those on the device record, because a number copied from a datasheet goes stale and then reads as a
+safety claim that is wrong.

@@ -9,7 +9,7 @@
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
 <p align="center">
-  <a href="https://github.com/SVAbel/cellenv/actions/workflows/core-ci.yml"><img src="https://github.com/SVAbel/cellenv/actions/workflows/core-ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/cellenv/cellenv/actions/workflows/core-ci.yml"><img src="https://github.com/cellenv/cellenv/actions/workflows/core-ci.yml/badge.svg" alt="CI"></a>
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/v/cellenv.svg" alt="PyPI"></a>
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/pyversions/cellenv.svg" alt="Python versions"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://svabel.github.io/cellenv/">Documentation</a> ·
+  <a href="https://cellenv.github.io/cellenv/">Documentation</a> ·
   <a href="docs/getting-started.md">Getting started</a> ·
   <a href="docs/concepts.md">Concepts</a> ·
   <a href="docs/cli.md">CLI</a> ·
@@ -31,10 +31,14 @@ Cellenv is an open-source SDK and lab server for experiments on living neural cu
 multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophysiology):
 
 - **Templates.** An experiment is a versioned Python class with a typed parameter model. The same template
-  runs on the built-in simulator, on Cortical Labs' CL1 through an adapter, or on any device with a backend.
-- **Safety envelope.** Lab, project and template policies stack (the strictest limit wins) and narrow as a
-  culture's health score drops. Every pulse is checked twice: when the job is submitted and again just before
-  the device is touched. Denials carry a reason code.
+  runs on the built-in simulator and on any device with a backend, which is a few dozen lines
+  (`cellenv init backend`). No vendor's code is in this repository and none is a dependency of it.
+- **Safety envelope, as a published format.** Lab, project and template policies stack (the strictest limit
+  wins) and narrow as a culture's health score drops. Every pulse is checked twice: when the job is submitted
+  and again just before the device is touched. Denials carry a reason code.
+  [`cellenv-envelope/1`](spec/cellenv-envelope-1/SPEC.md) is specified, not just shipped, with a
+  [conformance suite](packages/cellenv-envelope/src/cellenv_envelope/conformance) of 48 cases, so the same envelope can be written
+  in another language and checked: `cellenv-envelope conformance`.
 - **Provenance.** Each run writes a result package with a manifest, the parameters, the policy digest and a
   hash-chained audit log of every admitted and denied pulse.
 - **Lab server and console.** `cellenv-server` queues jobs across devices and people, with roles, policy
@@ -70,7 +74,7 @@ Quote values with brackets (`'channels=[27,28]'`) so your shell passes them thro
 Now try a lab policy that blocks channel 0, and watch the job get rejected before anything runs:
 
 ```bash
-curl -O https://raw.githubusercontent.com/SVAbel/cellenv/main/examples/policies/lab-policy.example.json
+curl -O https://raw.githubusercontent.com/cellenv/cellenv/main/examples/policies/lab-policy.example.json
 cellenv run stim_response -P 'channels=[0,1]' --policy lab-policy.example.json
 # rejected before running: SAFETY_ENVELOPE: CHANNELS: ... channels blocked by policy ...: [0]
 ```
@@ -141,7 +145,6 @@ Containers, configuration, backups, upgrades and security: [docs/ops/operations.
 | [`cellenv`](packages/cellenv-core) | Templates, simulator, runner, result format, `Client`, `cellenv` CLI | cellenv-envelope, pydantic, numpy |
 | [`cellenv-protocol`](packages/cellenv-protocol) | Agent protocol v1 and the device-agent runtime (`cellenv-agent`) | cellenv, websockets |
 | [`cellenv-server`](services/server) | Lab server: queue, devices, cultures, users, policies, console | cellenv, cellenv-protocol, FastAPI |
-| [`cellenv-cl`](agents/cellenv-agent-cl) | Adapter for Cortical Labs' `cl` API (CL1 or its simulator) | cellenv, cellenv-protocol |
 
 The contracts (job, policy and result JSON Schemas, agent messages) live in [proto/v1](proto/v1) and are
 generated from the code. Layout and design: [docs/architecture.md](docs/architecture.md).
@@ -149,7 +152,7 @@ generated from the code. Layout and design: [docs/architecture.md](docs/architec
 ## Develop
 
 ```bash
-git clone https://github.com/SVAbel/cellenv && cd cellenv
+git clone https://github.com/cellenv/cellenv && cd cellenv
 make setup        # uv + npm
 make verify       # lint, tests, examples, license boundary, proto, end to end
 make dist-smoke   # build wheels, install them in a fresh venv, run the quickstart and examples
@@ -174,5 +177,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (DCO sign-off; safety changes need a fail
 
 Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The name "Cellenv" is not licensed with the code: see [TRADEMARKS.md](TRADEMARKS.md).
-Cortical Labs' `cl-sdk` is an optional install under its own license and is not redistributed here.
+Device adapters are separate packages under their vendor's own terms; none is redistributed here
+([docs/writing-backends.md](docs/writing-backends.md)).
 If you use Cellenv in research, please cite it ([CITATION.cff](CITATION.cff)).

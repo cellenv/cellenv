@@ -5,10 +5,9 @@ name: release
 #   manual run        -> the same build, published to TestPyPI only (a dry run of the whole pipeline)
 #
 # PyPI uses Trusted Publishing (OIDC): no token is stored. One-time setup, docs/release/publishing.md:
-#   pypi.org and test.pypi.org: a pending publisher per package (owner SVAbel, repo cellenv,
+#   pypi.org and test.pypi.org: a pending publisher per package (owner cellenv, repo cellenv,
 #   workflow release.yml, environment pypi / testpypi); GitHub: environments `pypi` and `testpypi`.
-# cellenv-cl is published only when the repository variable PUBLISH_CL is "true"
-# (after Cortical Labs' written confirmation).
+# Device adapters are released from their own repositories, not from here.
 
 on:
   push:
@@ -39,9 +38,6 @@ jobs:
       - run: make setup
       - run: make verify
       - run: make package          # wheels + sdists in dist/, console bundled into cellenv-server
-      - name: hold back cellenv-cl unless PUBLISH_CL is true
-        if: vars.PUBLISH_CL != 'true'
-        run: rm -f dist/cellenv_cl-* && ls dist
       - run: uv run --with twine twine check --strict dist/*
       - run: uv run python scripts/dist_smoke.py --dist dist   # the exact files about to be published
       - name: release notes from CHANGELOG.md
@@ -105,12 +101,11 @@ jobs:
       - name: build and push ghcr.io/${{ github.repository_owner }}/cellenv-server
         env:
           VERSION: ${{ needs.build.outputs.version }}
-          WITH_CL: ${{ vars.PUBLISH_CL == 'true' && '1' || '0' }}
         run: |
           owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
           image="ghcr.io/${owner}/cellenv-server"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-          docker build -f deploy/compose/Dockerfile --build-arg WITH_CL="$WITH_CL" \
+          docker build -f deploy/compose/Dockerfile \
             --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
             --label org.opencontainers.image.licenses=Apache-2.0 \
             --label org.opencontainers.image.version="$VERSION" \

@@ -23,7 +23,7 @@ body:
     id: backend
     attributes:
       label: Backend
-      options: [sim (built-in simulator), cl (CL1 or cl-sdk simulator), another adapter]
+      options: [sim (built-in simulator), an adapter I installed, an adapter I wrote]
     validations: { required: true }
   - type: input
     id: os

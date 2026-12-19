@@ -1,0 +1,370 @@
+{
+ "spec": "cellenv-envelope/1",
+ "about": "One stimulation against one policy: what is allowed, and which limit is named.",
+ "cases": [
+  {
+   "name": "a-pulse-inside-every-limit-is-allowed",
+   "kind": "check",
+   "about": "The baseline.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    1,
+    2
+   ],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 2.0
+   },
+   "expect": {
+    "allowed": true,
+    "code": "OK"
+   }
+  },
+  {
+   "name": "amplitude-at-the-limit-is-allowed",
+   "kind": "check",
+   "about": "The limit is inclusive: a policy of 3 \u00b5A permits 3 \u00b5A.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    1
+   ],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 3.0
+   },
+   "expect": {
+    "allowed": true,
+    "code": "OK"
+   }
+  },
+  {
+   "name": "amplitude-above-the-limit-is-denied",
+   "kind": "check",
+   "about": "",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    1
+   ],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 3.2
+   },
+   "expect": {
+    "allowed": false,
+    "code": "AMPLITUDE"
+   }
+  },
+  {
+   "name": "zero-amplitude-is-denied",
+   "kind": "check",
+   "about": "The range is open at zero: a pulse of no amplitude is not a pulse.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    1
+   ],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 0.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "AMPLITUDE"
+   }
+  },
+  {
+   "name": "width-off-the-step-is-denied",
+   "kind": "check",
+   "about": "210 \u00b5s is inside the maximum but not a multiple of 20.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    1
+   ],
+   "pulse": {
+    "width_us": 210,
+    "amplitude_ua": 2.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "WIDTH"
+   }
+  },
+  {
+   "name": "width-above-the-maximum-is-denied",
+   "kind": "check",
+   "about": "",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    1
+   ],
+   "pulse": {
+    "width_us": 600,
+    "amplitude_ua": 2.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "WIDTH"
+   }
+  },
+  {
+   "name": "too-many-channels-is-denied",
+   "kind": "check",
+   "about": "",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 2.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "CHANNELS"
+   }
+  },
+  {
+   "name": "no-channels-is-denied",
+   "kind": "check",
+   "about": "An empty stimulation is a mistake, not a no-op.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 2.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "CHANNELS"
+   }
+  },
+  {
+   "name": "a-channel-out-of-range-is-denied",
+   "kind": "check",
+   "about": "",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    64
+   ],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 2.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "CHANNELS"
+   }
+  },
+  {
+   "name": "a-blocked-channel-is-denied",
+   "kind": "check",
+   "about": "Channel 7 is blocked by this policy even though it is in range.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    6,
+    7
+   ],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 2.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "CHANNELS"
+   }
+  },
+  {
+   "name": "channels-are-reported-before-amplitude",
+   "kind": "check",
+   "about": "Both are wrong; the order in the specification says which is reported.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    7
+   ],
+   "pulse": {
+    "width_us": 200,
+    "amplitude_ua": 99.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "CHANNELS"
+   }
+  },
+  {
+   "name": "amplitude-is-reported-before-width",
+   "kind": "check",
+   "about": "Both are wrong; amplitude comes first.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "channels": [
+    1
+   ],
+   "pulse": {
+    "width_us": 210,
+    "amplitude_ua": 99.0
+   },
+   "expect": {
+    "allowed": false,
+    "code": "AMPLITUDE"
+   }
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-.PHONY: docs docs-serve notebooks verify examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e e2e-cl server agent console build start package image up mockups
+.PHONY: docs docs-serve notebooks verify examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -8,7 +8,7 @@ setup:     ## install everything: Python workspace (uv) + console (npm)
 
 # ---------- quality ----------
 test: test-py test-web
-verify: lint versions test examples license license-report proto-check e2e  ## V&V gate (docs/vnv.md): unit + API + agent tests, types, license boundary, proto, end to end
+verify: lint versions test examples license license-report proto-check e2e  ## V&V gate (docs/vnv.md): unit and API tests, types, license boundary, proto, end to end
 	@echo "verify: all checks passed"
 examples:  ## run examples/01-03 (04 needs a server: python examples/04_server_client.py)
 	for f in examples/01_quickstart.py examples/02_custom_template.py examples/03_safety_envelope.py; do uv run python $$f > /dev/null || exit 1; done
@@ -27,15 +27,15 @@ ui-smoke:  ## every console screen in Chrome against a running server: make ui-s
 	node tests/ui/smoke.mjs $(or $(URL),http://127.0.0.1:8700)
 
 test-py:   ## Python tests, one package/app at a time (each must pass on its own)
-	for p in packages/cellenv-envelope packages/cellenv-core packages/cellenv-protocol agents/cellenv-agent-cl services/server; do uv run pytest -q $$p || exit 1; done
+	for p in packages/cellenv-envelope packages/cellenv-core packages/cellenv-protocol services/server; do uv run pytest -q $$p || exit 1; done
 
 test-web:  ## console type check
 	npm run typecheck
 
 lint:      ## ruff over all Python packages, apps and scripts
-	uv run ruff check packages agents/cellenv-agent-cl services/server scripts hf examples
+	uv run ruff check packages services/server scripts hf examples
 
-license:   ## `cl` may only be imported in agents/cellenv-agent-cl
+license:   ## no vendor SDK is imported anywhere in this repository
 	python3 scripts/license_check.py
 
 license-report:  ## runtime dependency licenses vs the allowlist in THIRD_PARTY_NOTICES.md
@@ -50,10 +50,6 @@ proto-check:
 # ---------- research runs ----------
 e2e:       ## end-to-end on the built-in simulator, then verify the audit chain
 	uv run cellenv run stim_response -p '{"channels":[27,28],"trials":20}' --seed 1
-	uv run cellenv-envelope verify $$(ls -td cellenv-runs/*/ | head -1)audit.jsonl
-
-e2e-cl:    ## same template through the CL adapter on Cortical Labs' cl-sdk simulator
-	CL_SDK_ACCELERATED_TIME=1 CL_SDK_VISUALISATION=0 uv run cellenv run stim_response -p '{"channels":[27,28],"trials":10}' --backend cl
 	uv run cellenv-envelope verify $$(ls -td cellenv-runs/*/ | head -1)audit.jsonl
 
 # ---------- app ----------
@@ -77,7 +73,7 @@ start: build  ## installed-style run: one process serves API + console on :8700
 package: build  ## wheels in dist/: cellenv-server wheel carries the built console
 	find services/server/src/cellenv_server/static -mindepth 1 ! -name .gitkeep -delete
 	cp -R web/console/dist/. services/server/src/cellenv_server/static/
-	for p in packages/cellenv-envelope packages/cellenv-core packages/cellenv-protocol agents/cellenv-agent-cl services/server; do uv build --out-dir dist $$p || exit 1; done
+	for p in packages/cellenv-envelope packages/cellenv-core packages/cellenv-protocol services/server; do uv build --out-dir dist $$p || exit 1; done
 	find services/server/src/cellenv_server/static -mindepth 1 ! -name .gitkeep -delete   # keep dev runs from serving a stale copy
 
 versions:  ## all package versions agree (bump: python3 scripts/check_versions.py --set X.Y.Z)

@@ -7,7 +7,7 @@
      cellenv-server ── preflight (envelope) ── queue ── audit chain
             │  WebSocket, opened by the agent
             ▼
-     device agent ── envelope again, per pulse ── Backend → Device (simulator, CL1, ...)
+     device agent ── envelope again, per pulse ── Backend → Device (simulator, your hardware, ...)
 ```
 
 Locally, `LocalRunner` stands in for the server and agent: `cellenv run` uses it.
@@ -30,7 +30,8 @@ The template's return value is its summary. Built in: `baseline`, `stim_response
 
 A `Backend` opens a `Device` with seven calls: `now`, `stim`, `observe`, `start_recording`, `stop_recording`,
 `info`, `close`. Backends are found by name through the `cellenv.backends` entry point. `sim` ships with
-`cellenv`; `cl` comes with `cellenv-cl`.
+`cellenv`; every other name comes from an adapter package you install, none of which lives in this
+repository ([writing-backends.md](writing-backends.md)).
 
 ## Policy, guard and envelope
 
@@ -57,4 +58,4 @@ deletion or reordering breaks it; with a key, each entry is also HMAC-signed. `c
 roles (researcher, approver, operator, admin), lab and project policies with two-person approval, a job queue,
 and a lab-wide audit chain. Device agents (`cellenv-agent`, `cellenv-agent-cl`) connect out over WebSocket,
 re-check every assignment against their own device limits, and stop by themselves if their lease runs out.
-The messages are in [proto/v1/messages.md](https://github.com/SVAbel/cellenv/blob/main/proto/v1/messages.md).
+The messages are in [proto/v1/messages.md](https://github.com/cellenv/cellenv/blob/main/proto/v1/messages.md).

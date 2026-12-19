@@ -11,7 +11,6 @@
 | --- | --- | --- |
 | `make verify` | 단위·API·에이전트 테스트 54개, 콘솔 타입 검사, 라이선스 경계, proto/v1 최신 여부, 종단 간 실행 1회 | 커밋 전, CI |
 | `make ui-smoke` | 떠 있는 서버의 콘솔 11개 화면을 Chrome으로 열어 렌더 오류, 실패한 API 호출, 콘솔 오류, 같은 요청 반복을 검사 | 화면을 고친 뒤 |
-| `make e2e-cl` | 같은 템플릿을 cl-sdk 시뮬레이터에서 실행 | 어댑터를 고친 뒤 |
 
 `make ui-smoke`는 고치기 전 코드로 되돌리면 실패하는 것까지 확인했다(템플릿 화면 렌더 오류 2건, 작업 상세 요청 57회 반복).
 
@@ -33,7 +32,7 @@
 | 스키마 오류는 큐에 넣지 않고 SPEC_INVALID | `Template.validate` | `test_schema_error_is_rejected_before_queue`, `test_validate_reports_spec_errors` | ✅ |
 | 같은 시드는 같은 결과 | sim 백엔드 | `test_same_seed_same_result` | ✅ |
 | 결과 폴더 `cellenv-result/1` (manifest, 파일별 sha256) | `LocalRunner` | `test_job_runs_to_completion_with_results_and_audit_trail` | ✅ |
-| 같은 템플릿이 cl-sdk 시뮬레이터에서도 실행 | `cellenv-agent-cl` | `test_same_template_runs_on_cl_sdk`, `make e2e-cl` | ✅ (실기기 미검증) |
+| 같은 템플릿이 벤더 어댑터에서도 실행 | 어댑터 패키지 (저장소 밖) | 어댑터 저장소에서 검증 | ⏸ 어댑터를 분리하면서 이 저장소의 추적 대상에서 뺐다 |
 | 취소는 다음 반복 경계에서 멈추고 기록 유지 | `RunControl` | `test_cancel_stops_at_next_boundary_and_keeps_records`, `test_cancel_running_job_keeps_partial_records` | ✅ |
 | `cellenv.Client`, `cellenv login/check/submit/jobs/download` | `cellenv/client.py`, `cli.py` | `test_submit_sends_token_and_idempotency_key`, `test_errors_carry_status_and_message` | ✅ |
 | `cellenv template new/test/publish` | | | ⬜ |

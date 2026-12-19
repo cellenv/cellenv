@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PYPROJECTS = ["packages/cellenv-envelope", "packages/cellenv-core", "packages/cellenv-protocol",
-              "services/server", "agents/cellenv-agent-cl"]
+              "services/server"]
 INITS = ["packages/cellenv-envelope/src/cellenv_envelope/__init__.py", "packages/cellenv-core/src/cellenv/__init__.py",
          "packages/cellenv-protocol/src/cellenv_protocol/__init__.py", "services/server/src/cellenv_server/__init__.py"]
 CONSOLE = "web/console/package.json"

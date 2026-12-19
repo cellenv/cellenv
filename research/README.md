@@ -1,6 +1,6 @@
 # research/ (Part B, 연구 트랙)
 
-Research code lives here and nowhere else. Code in `packages/`, `agents/` and `services/` never imports
+Research code lives here and nowhere else. Code in `packages/` and `services/` never imports
 from `research/`. A result moves into a package only after it meets the graduation criteria in the
 design doc (Part B, 졸업 기준), with its tests.
 

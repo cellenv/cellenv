@@ -14,10 +14,6 @@ cellenv/
 │  ├─ cellenv/                템플릿(baseline, stim_response, reservoir_features, activity_clamp), Device/Backend, 시뮬레이터, 러너
 │  │                            (진행 이벤트, 다음 자극 경계에서 취소), 결과 형식, `cellenv.Client`, `cellenv` CLI
 │  └─ cellenv-protocol/            에이전트 프로토콜 v1 메시지, 장비 기본 한도, 장비 에이전트 런타임(`cellenv-agent`)
-├─ agents/                      장비 쪽. 벤더 코드는 여기만 (scripts/license_check.py)
-│  ├─ cellenv-agent-cl/            CL1 Device(`cellenv.backends: cl`) + `cellenv-agent-cl`
-│  ├─ cellenv-agent-sim/           시뮬레이터 에이전트 사용법 (코드는 cellenv-protocol)
-│  └─ _template/                새 장비 어댑터 시작점
 ├─ services/server/             backend: 연구실 서버 `cellenv-server` (FastAPI + SQLite)
 │  └─ src/cellenv_server/
 │     ├─ main.py                create_app(): 수명주기(스케줄러), 요청 ID 로그, API + 콘솔
@@ -71,11 +67,13 @@ cellenv-server ── 사전 판정(장비 ∩ 연구실 ∩ 프로젝트 ∩ �
 ```
 web/console ─HTTP─▶ services/server ─▶ cellenv-protocol ─▶ cellenv ─▶ cellenv-envelope
                                           ▲
-                        agents/cellenv-agent-cl (entry point로 꽂힘)
+                        장비 어댑터 (별도 패키지, entry point로 꽂힘)
 ```
 
 - 아래 계층은 위 계층을 모른다. `research/`는 아무도 import하지 않는다.
-- `import cl`은 agents/cellenv-agent-cl에서만 (license-check가 막는다).
+- 장비 어댑터는 이 저장소에 없다. `cellenv.backends` entry point로 꽂히는 자기 패키지이고,
+  `cellenv init backend`가 뼈대를 만든다. 벤더 SDK를 import하는 파일이 이 저장소에 하나라도 있으면
+  `make license`가 실패한다 (scripts/license_check.py).
 
 ## 실행 형태
 
@@ -91,7 +89,10 @@ web/console ─HTTP─▶ services/server ─▶ cellenv-protocol ─▶ cellenv
 - 게이트웨이, 스케줄러, 결과 저장, 분석 작업자(`services/{gateway,scheduler,edge-node,results,analysis-worker}`)는 설치형에서는 `services/server` 한 프로세스 안의 서비스 모듈이다. 호스팅에서 나눌 경계는 그대로 두었다 (jobs, agents, policies, inventory, audit).
 - `deploy/k8s`, `deploy/edge`는 만들지 않았다. 멀티 테넌트 호스팅은 이 저장소의 범위가 아니다.
 - 예약(reservations)과 사용량 과금(usage)은 호스팅 기능이라 넣지 않았다.
-- CL 어댑터의 배포 이름은 아직 `cellenv-cl` (entry point 호환), 폴더는 `agents/cellenv-agent-cl`.
+- 벤더 어댑터는 저장소 밖에 둔다. 저장소 안에 두면 그 벤더의 SDK 약관이 이 저장소의 문제가 되고,
+  코드로는 답할 수 없는 질문이 된다. 인터페이스와 뼈대만 공개하면 벤더 중립이 게이트가 아니라 설계가 된다.
+- 장비의 한도는 벤더 숫자를 박아 두지 않고 랩이 장비 레코드나 정책 파일에 선언한다
+  (`cellenv_protocol.limits`). 오래된 숫자가 이 자리에 있으면 그 자체로 잘못된 안전 주장이 된다.
 
 ## 다음에 정할 것
 

@@ -2,13 +2,13 @@ Cellenv
 Copyright 2026 myeongjin.ji <mjinttt@gmail.com>
 
 This product includes software developed by myeongjin.ji
-(https://github.com/SVAbel/cellenv), licensed under the Apache License,
+(https://github.com/cellenv/cellenv), licensed under the Apache License,
 Version 2.0 (see LICENSE).
 
-It does not include any Cortical Labs software. The optional adapter
-cellenv-cl calls the `cl` API that Cortical Labs pre-installs on CL1
-devices; using a CL1 is governed by Cortical Labs' own end user licence
-agreement, not by this license. See agents/cellenv-agent-cl/NOTICE.
+It includes no hardware vendor's software and depends on none. Device
+adapters are separate packages that are not distributed from here; using
+a vendor's hardware, SDK or service is governed by that vendor's own
+terms, not by this license.
 
 Third-party components and their licenses are listed in THIRD_PARTY_NOTICES.md.
 

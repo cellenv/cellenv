@@ -1,0 +1,158 @@
+{
+ "spec": "cellenv-envelope/1",
+ "about": "Health tiers scale amplitude and charge, and nothing else.",
+ "cases": [
+  {
+   "name": "full-scale-above-the-top-tier",
+   "kind": "scaled",
+   "about": "Health 0.9 reaches the 0.8 tier: nothing is scaled down.",
+   "policy": {
+    "id": "tiered",
+    "max_amplitude_ua": 4.0,
+    "max_charge_per_run_nc": 800.0,
+    "max_charge_per_culture_day_nc": 2000.0,
+    "health_tiers": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.8,
+      1.0
+     ]
+    ]
+   },
+   "health": 0.9,
+   "expect": {
+    "max_amplitude_ua": 4.0,
+    "max_charge_per_run_nc": 800.0,
+    "max_charge_per_culture_day_nc": 2000.0
+   }
+  },
+  {
+   "name": "middle-tier-halves-amplitude-and-charge",
+   "kind": "scaled",
+   "about": "Health 0.6 reaches the 0.5 tier, so amplitude and both charge budgets are halved.",
+   "policy": {
+    "id": "tiered",
+    "max_amplitude_ua": 4.0,
+    "max_charge_per_run_nc": 800.0,
+    "max_charge_per_culture_day_nc": 2000.0,
+    "health_tiers": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.8,
+      1.0
+     ]
+    ]
+   },
+   "health": 0.6,
+   "expect": {
+    "max_amplitude_ua": 2.0,
+    "max_charge_per_run_nc": 400.0,
+    "max_charge_per_culture_day_nc": 1000.0
+   }
+  },
+  {
+   "name": "scaling-leaves-width-and-channels-alone",
+   "kind": "scaled",
+   "about": "Health scales what charge the culture takes, not what the hardware can do.",
+   "policy": {
+    "id": "tiered",
+    "max_amplitude_ua": 4.0,
+    "max_charge_per_run_nc": 800.0,
+    "max_charge_per_culture_day_nc": 2000.0,
+    "health_tiers": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.8,
+      1.0
+     ]
+    ]
+   },
+   "health": 0.6,
+   "expect": {
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 8,
+    "max_pulses_per_channel_per_s": 20.0
+   }
+  },
+  {
+   "name": "the-scaled-policy-has-its-own-digest",
+   "kind": "scaled",
+   "about": "The scaled policy is the one that applied, so a record can name it.",
+   "policy": {
+    "id": "tiered",
+    "max_amplitude_ua": 4.0,
+    "max_charge_per_run_nc": 800.0,
+    "max_charge_per_culture_day_nc": 2000.0,
+    "health_tiers": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.8,
+      1.0
+     ]
+    ]
+   },
+   "health": 0.6,
+   "expect": {
+    "digest": "2083fbeaef9cf685ccf540b9e5ce061c8ffa6b65a83b2fd6740e5741b61c7f87"
+   }
+  },
+  {
+   "name": "a-boundary-health-reaches-its-tier",
+   "kind": "scaled",
+   "about": "At exactly 0.8 the top tier applies: thresholds are inclusive.",
+   "policy": {
+    "id": "tiered",
+    "max_amplitude_ua": 4.0,
+    "max_charge_per_run_nc": 800.0,
+    "max_charge_per_culture_day_nc": 2000.0,
+    "health_tiers": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.8,
+      1.0
+     ]
+    ]
+   },
+   "health": 0.8,
+   "expect": {
+    "max_amplitude_ua": 4.0
+   }
+  }
+ ]
+}

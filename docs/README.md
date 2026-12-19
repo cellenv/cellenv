@@ -23,7 +23,7 @@ No hardware is needed for any page here: the simulator ships with the package.
 | [Writing backends](writing-backends.md) | Connecting new hardware |
 | [CLI reference](cli.md) | Every command and option |
 | [API reference](api/cellenv-envelope.md) | Generated from the code: the envelope, the SDK, the protocol |
-| [Example notebooks](https://github.com/SVAbel/cellenv/blob/main/examples/notebooks/) | Plotting a result package, and a closed loop with the limits around it |
+| [Example notebooks](https://github.com/cellenv/cellenv/blob/main/examples/notebooks/) | Plotting a result package, and a closed loop with the limits around it |
 | [Architecture](architecture.md) (Korean) | Repository layout and design decisions |
 | [Operations](ops/operations.md) (Korean) | Running the lab server: config, data, backups, upgrades, security |
 | [V&V](vnv.md) (Korean) | How the project is verified |
@@ -40,4 +40,4 @@ that set it, and tamper with the audit log to watch the chain break.
 The limits in this documentation and in `examples/` are **format examples, not validated safety limits**. Real
 limits come from an ethics board, the device vendor, or a researcher's judgement. A way around any check in
 the envelope is a security issue: report it as
-[SECURITY.md](https://github.com/SVAbel/cellenv/blob/main/SECURITY.md) says, not as a public issue.
+[SECURITY.md](https://github.com/cellenv/cellenv/blob/main/SECURITY.md) says, not as a public issue.

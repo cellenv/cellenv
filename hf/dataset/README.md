@@ -19,7 +19,7 @@ configs:
 
 # Cellenv simulator runs
 
-Every built-in [Cellenv](https://github.com/SVAbel/cellenv) template run on the built-in simulator over a grid of
+Every built-in [Cellenv](https://github.com/cellenv/cellenv) template run on the built-in simulator over a grid of
 parameters and 8 seeds: 104 runs and 2,160 stimulus trials. Use it to test analysis code, compare against your
 own Cellenv results, or see what the result format looks like before you have hardware.
 
@@ -51,4 +51,4 @@ four 4-element inputs. Every run passed the default safety envelope.
 
 ## License
 
-CC-BY-4.0. Code that produced it: Apache-2.0. Cite the repository ([CITATION.cff](https://github.com/SVAbel/cellenv/blob/main/CITATION.cff)).
+CC-BY-4.0. Code that produced it: Apache-2.0. Cite the repository ([CITATION.cff](https://github.com/cellenv/cellenv/blob/main/CITATION.cff)).

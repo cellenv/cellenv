@@ -75,7 +75,7 @@ cellenv-data/
 
 ## 버전과 릴리스
 
-- 패키지마다 SemVer로 따로 올린다: `cellenv-envelope`, `cellenv`, `cellenv-cl`, `cellenv-server`.
+- 패키지마다 SemVer로 따로 올린다: `cellenv-envelope`, `cellenv`, `cellenv-protocol`, `cellenv-server`.
 - 호환 약속: API는 `/api/v1` 안에서 깨지는 변경을 하지 않는다. 결과 형식은 `cellenv-result/1`, 정책 형식은 `cellenv-envelope/1`.
 - 0.x 동안은 마이너 버전에서 깨질 수 있다. 바뀐 점은 `CHANGELOG.md`에 적는다.
 - 공개 전 체크리스트는 루트 `README.md`.
@@ -85,7 +85,7 @@ cellenv-data/
 ```bash
 uv run cellenv-server user add 김연구 --role researcher     # 토큰은 한 번만 출력, 서버에는 해시만 저장
 uv run cellenv-server user add 박PI --role approver          # 정책 변경 승인 (제안자 본인은 승인 불가)
-uv run cellenv-server device add CL1-A --kind cl1             # 장비 에이전트 토큰
+uv run cellenv-server device add MEA-A --kind mea             # 장비 에이전트 토큰 (kind는 랩이 정하는 이름)
 ```
 
 - 역할: 연구원(제출), 승인자(정책 승인), 운영자(배양체·장비 관리, 남의 작업 취소), 관리자(전부).
