@@ -1,5 +1,5 @@
 import type { Stack } from '../../api/types'
-import { ITEM } from '../../i18n/ko'
+import { ITEM, t } from '../../i18n'
 import { useLayerName } from '../../app/text'
 import { num } from '../../app/format'
 
@@ -10,8 +10,8 @@ export function PolicyStackView({ stack }: { stack: Stack }) {
   return (
     <table>
       <thead>
-        <tr><th>항목</th>{stack.layers.map((l) => <th key={l.kind + l.name}>{ln(l.kind)}<div className="small muted" style={{ fontWeight: 400 }}>{l.name}</div></th>)}
-          <th>적용 값</th><th>출처</th></tr>
+        <tr><th>{t('항목', 'Limit')}</th>{stack.layers.map((l) => <th key={l.kind + l.name}>{ln(l.kind)}<div className="small muted" style={{ fontWeight: 400 }}>{l.name}</div></th>)}
+          <th>{t('적용 값', 'In force')}</th><th>{t('출처', 'Set by')}</th></tr>
       </thead>
       <tbody>
         {stack.rows.map((r) => (

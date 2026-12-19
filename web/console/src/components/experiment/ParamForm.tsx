@@ -1,11 +1,11 @@
 import type { Check, ParamSchema, TemplateInfo } from '../../api/types'
-import { PARAM } from '../../i18n/ko'
+import { PARAM, t } from '../../i18n'
 import { unit } from '../../app/format'
 import { say } from '../safety/DecisionChip'
 
 const FIELD_CHECK: Record<string, string> = { amplitude_ua: 'AMPLITUDE', width_us: 'WIDTH', iti_s: 'RATE', trials: 'RUN_BUDGET' }
-const UNIT: Record<string, string> = { amplitude_ua: 'µA', width_us: 'µs', iti_s: '초', window_ms: 'ms', baseline_s: '초', duration_s: '초',
-  stim_window_ms: 'ms', rest_ms: 'ms', trials: '회' }
+const UNIT: Record<string, string> = { amplitude_ua: 'µA', width_us: 'µs', iti_s: t('초', 's'), window_ms: 'ms', baseline_s: t('초', 's'), duration_s: t('초', 's'),
+  stim_window_ms: 'ms', rest_ms: 'ms', trials: t('회', '') }
 
 function base(s: ParamSchema): ParamSchema {
   return s.anyOf?.find((x) => x.type !== 'null') ?? s
@@ -26,7 +26,7 @@ export function ParamForm({ tpl, params, onChange, checks, skip }: {
         const v = params[k] ?? s.default ?? ''
         const limits = [s.minimum ?? s.exclusiveMinimum, s.maximum ?? s.exclusiveMaximum]
         const hint = bad ? say(check!)
-          : check ? `한도 ${check.limit} ${unit(check.unit)}`.trim()
+          : check ? `${t('한도', 'limit')} ${check.limit} ${unit(check.unit)}`.trim()
           : limits[1] !== undefined ? `${limits[0] ?? ''}–${limits[1]} ${UNIT[k] ?? ''}` : (s.description ?? '')
         return (
           <label key={k} className="field">

@@ -1,0 +1,62 @@
+// English text for the console. Same keys as ko.ts.
+export const CHECK_LABEL: Record<string, string> = {
+  HEALTH: 'Culture health', CHANNELS: 'Channels', AMPLITUDE: 'Amplitude', WIDTH: 'Pulse width', RATE: 'Rate',
+  RUN_BUDGET: 'Run charge', CULTURE_BUDGET: 'Culture budget', CULTURE_UNAVAILABLE: 'Culture', CULTURE_DEGRADED: 'Culture health', SPEC_INVALID: 'Input',
+  REAL_ACCESS: 'Real device access', QUOTA_EXCEEDED: 'Monthly quota',
+}
+
+export const REASON: Record<string, { text: string; fix: string }> = {
+  SPEC_INVALID: { text: 'Some values do not match the template.', fix: 'Fix the fields marked in red.' },
+  SAFETY_ENVELOPE: { text: 'A value exceeds a safety policy limit.', fix: 'Use the fix buttons in the safety panel to bring it within limits.' },
+  CHANNELS: { text: 'A blocked channel is included, or too many channels are used at once.', fix: 'Remove the blocked channels.' },
+  AMPLITUDE: { text: 'The amplitude exceeds the limit.', fix: 'Lower the amplitude to the limit.' },
+  WIDTH: { text: 'The pulse width exceeds the limit or is not an allowed step.', fix: 'Use an allowed step.' },
+  RATE: { text: 'The stimulation rate per channel exceeds the limit.', fix: 'Increase the interval between pulses.' },
+  RUN_BUDGET: { text: 'The total charge of this run exceeds the limit.', fix: 'Reduce the number of trials.' },
+  CULTURE_BUDGET: { text: 'This culture would exceed its charge limit for today.', fix: 'Pick another culture or run it tomorrow.' },
+  CULTURE_UNAVAILABLE: { text: 'The culture cannot be used for experiments right now.', fix: 'Pick an active culture.' },
+  HEALTH: { text: 'The culture health score is low, so the limits were reduced.', fix: 'Let it rest and try again, or pick another culture.' },
+  NO_ELIGIBLE_CULTURE: { text: 'No culture is available for this experiment.', fix: 'Ask an operator to register a culture.' },
+  HW_REJECTED: { text: 'The device agent rejected it in its own check.', fix: 'Check the device limits.' },
+  TEMPLATE_MISMATCH: { text: 'The device agent does not have this template version.', fix: 'Update the agent.' },
+  CULTURE_DEGRADED: { text: 'The culture health score is below 0.5, so it takes no experiments.', fix: 'Pick another culture or ask the lab to check it.' },
+  LEASE_EXPIRED: { text: 'The reserved time ran out and the device stopped by itself.', fix: 'Reduce the trials or reserve more time.' },
+  AGENT_LOST: { text: 'The device agent was disconnected for more than 30 minutes.', fix: 'Check the device connection. It is not rerun automatically.' },
+  INTERRUPTED: { text: 'The server restarted during the run.', fix: 'Check the culture, then submit again.' },
+  AUDIT_BROKEN: { text: 'The pulse audit log of the result could not be verified.', fix: 'Do not use the result; tell an operator.' },
+  RESULT_CORRUPT: { text: 'The result files are damaged.', fix: 'Tell an operator.' },
+  CANCELLED: { text: 'Stopped on request. Records up to that point are kept.', fix: '' },
+  TEMPLATE_CHANGED: { text: 'The template version on the server changed after submission.', fix: 'Submit again with the same settings.' },
+  INTERNAL: { text: 'Internal server error.', fix: 'Check the logs.' },
+  REAL_ACCESS: { text: 'Real devices are not available to you yet.', fix: 'Run on the simulator first, or check your access request.' },
+  QUOTA_EXCEEDED: { text: 'The monthly quota has been reached.', fix: 'Ask your organization admin to raise it.' },
+}
+
+export const STATE: Record<string, string> = {
+  QUEUED: 'Queued', ASSIGNED: 'Assigned', RUNNING: 'Running', COMPLETED: 'Completed', FAILED: 'Failed', REJECTED: 'Rejected', CANCELLED: 'Cancelled',
+}
+export const STAGE: Record<string, string> = {
+  preflight: 'Preflight', submit: 'Submit', assign: 'Assign', admit: 'Device check', progress: 'Progress', result: 'Result',
+  cancel: 'Cancel', health: 'Health', policy: 'Policy', device: 'Device',
+}
+export const ROLE: Record<string, string> = { researcher: 'Researcher', approver: 'Approver', operator: 'Operator', admin: 'Admin' }
+export const LAYER: Record<string, string> = { device: 'Device', lab: 'Lab', project: 'Project', template: 'Template', health: 'Health',
+  organization: 'Organization', billing: 'Usage' }
+export const ITEM: Record<string, string> = {
+  max_amplitude_ua: 'Max amplitude', max_width_us: 'Max pulse width', max_pulses_per_channel_per_s: 'Max rate per channel',
+  max_channels_per_stim: 'Channels per pulse', blocked_channels: 'Blocked channels', max_charge_per_run_nc: 'Charge per run',
+  max_charge_per_culture_day_nc: 'Charge per culture per day', width_step_us: 'Pulse width step', channel_count: 'Channel count',
+}
+export const TEMPLATE_TITLE: Record<string, string> = {
+  baseline: 'Spontaneous baseline', stim_response: 'Stimulus response', reservoir_features: 'Reservoir features',
+}
+
+export const PARAM: Record<string, string> = {
+  channels: 'Stimulation channels', amplitude_ua: 'Amplitude', width_us: 'Pulse width', trials: 'Trials', iti_s: 'Inter-trial interval',
+  window_ms: 'Response window', record: 'Save raw recording', baseline_s: 'Baseline before and after', duration_s: 'Recording time', inputs: 'Input vectors', input_channels: 'Input channels',
+  encoding: 'Encoding', threshold: 'Threshold', max_pulses: 'Max pulses', stim_window_ms: 'Stimulation window', bins: 'Time bins', rest_ms: 'Rest',
+}
+
+export function reason(code: string | null | undefined) {
+  return code ? REASON[code] ?? { text: code, fix: '' } : null
+}

@@ -1,6 +1,7 @@
 import type {
   AuditEntry, ChainStatus, Culture, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, Results, Stack, TemplateInfo, Validation,
 } from './types'
+import { t } from '../i18n'
 
 const BASE = '/api/v1'
 const TOKEN_KEY = 'cellenv.apiToken'
@@ -17,7 +18,7 @@ export const token = {
 
 /** What to do on 401. The research console asks for a token; an embedding app can send people to its own sign-in. */
 export const auth = {
-  onUnauthorized: (): string | null => window.prompt('이 서버는 API 토큰이 필요합니다. 관리자에게 받은 토큰을 입력하세요.'),
+  onUnauthorized: (): string | null => window.prompt(t('이 서버는 API 토큰이 필요합니다. 관리자에게 받은 토큰을 입력하세요.', 'This server needs an API token. Enter the token your admin gave you.')),
 }
 
 function headers(extra?: Record<string, string>): Record<string, string> {

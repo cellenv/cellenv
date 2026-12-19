@@ -124,8 +124,12 @@ cellenv check stim_response -P 'channels=[27,28]' -P amplitude_ua=3    # every c
 cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 ```
 
+The console is in English and Korean (switch at the bottom of the sidebar, or add `?lang=ko`).
+
+![the Cellenv console composing a stim_response job: template, device and culture on the left, the safety panel on the right listing every check, the layer that set it, and the culture's charge budget](docs/assets/console-compose.png)
+
 Containers, configuration, backups, upgrades and security: [docs/ops/operations.md](docs/ops/operations.md)
-(Korean for now). The console UI is in Korean in v0.1; English is planned for v0.2.
+(Korean for now).
 
 ## Packages
 

@@ -121,8 +121,11 @@ cellenv check stim_response -P 'channels=[27,28]' -P amplitude_ua=3    # 모든 
 cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 ```
 
+콘솔은 영어와 한국어를 지원합니다. 사이드바 아래 버튼이나 `?lang=ko`로 바꿀 수 있습니다.
+
+![Cellenv 콘솔에서 stim_response 작업을 작성하는 화면: 왼쪽은 템플릿, 장비, 배양체, 오른쪽 안전 패널은 모든 검사와 한도를 정한 계층, 배양체 전하 예산](docs/assets/console-compose.png)
+
 컨테이너, 설정, 백업, 업그레이드, 보안은 [docs/ops/operations.md](docs/ops/operations.md)에 있습니다.
-v0.1의 콘솔 화면은 한국어이고, 영어는 v0.2에 추가할 예정입니다.
 
 ## 패키지
 

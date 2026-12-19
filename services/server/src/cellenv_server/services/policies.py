@@ -55,7 +55,7 @@ class Policies:
 
     def _names(self, rows: list[dict]) -> list[dict]:
         names = {u["id"]: u["name"] for u in self.db.all("SELECT id, name FROM users")}
-        names.update({"local": "로컬 관리자", "admin": "관리자 토큰", "bootstrap": "초기 설정"})
+        names.update({"local": "local admin", "admin": "admin token", "bootstrap": "setup"})
         for r in rows:
             r["proposer_name"] = names.get(r["proposed_by"], r["proposed_by"])
             r["decider_name"] = names.get(r["decided_by"], r["decided_by"]) if r["decided_by"] else None
@@ -73,7 +73,7 @@ class Policies:
     def layers(self, device: dict | None, project: str | None, template=None) -> list[Layer]:
         out: list[Layer] = []
         if device is not None:
-            out.append(Layer("device", f"{device['name']} 기본값", device_policy(device)))
+            out.append(Layer("device", f"{device['name']} defaults", device_policy(device)))
         lab = self.active(LAB)
         if lab is not None:
             out.append(Layer("lab", f"{lab['name']} {lab['version']}", Policy.from_dict(lab["body"])))
@@ -120,7 +120,7 @@ class Policies:
         current = self.active(scope)
         n = 1 + len(self.db.all("SELECT id FROM policies WHERE scope=? AND status IN ('approved','superseded')", (scope,)))
         version = f"v{n}"
-        display = name or (current["name"] if current else (scope.split(":", 1)[1] if ":" in scope else "연구실"))
+        display = name or (current["name"] if current else (scope.split(":", 1)[1] if ":" in scope else "Lab"))
         row = self._insert(scope, display, p, status="pending", proposed_by=user["id"], reason=reason, version=version)
         self.audit.append("policy", "record", f"{display} {version} proposed by {user['name']}: {reason}",
                           policy_id=row["id"], scope=scope, digest=row["digest"])

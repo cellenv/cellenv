@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("cellenv-data")
 
     # lab
-    lab_name: str = "연구실"                               # shown in the console header
+    lab_name: str = "Lab"                                  # shown in the console header
     builtin_sim: bool = True                              # a built-in simulator device (sim-01) for first runs
     policy_file: Path | None = None                       # first lab policy (cellenv-envelope/1 JSON), imported once
     audit_key: SecretStr | None = None                    # HMAC-signs audit entries when set
