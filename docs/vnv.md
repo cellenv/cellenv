@@ -26,6 +26,8 @@
 | 코어에 벤더 코드 없음 (`import cl`은 어댑터에만) | `scripts/license_check.py` | `test_core_has_no_vendor_imports`, `make license` | ✅ |
 | Device/Backend 인터페이스, 엔트리포인트로 백엔드 발견 | `cellenv.backends` | `test_backend_discovered_by_entry_point`, `agents/_template` | ✅ |
 | 템플릿 4종 (baseline, stim_response, reservoir_features, 폐루프 activity_clamp) | `cellenv.templates` | `test_stim_response_end_to_end`, `test_reservoir_features_matrix_and_plan`, `test_catalog_info`, `test_activity_clamp.py` | ✅ |
+| 문서 사이트가 깨진 링크 없이 빌드됨 | `mkdocs.yml` | `mkdocs build --strict` (CI) | ✅ |
+| 예제 노트북이 계속 실행됨 | `examples/notebooks` | `make notebooks` (CI) | ✅ |
 | 외부 패키지로 템플릿·백엔드 추가 (`cellenv init`) | `cellenv.scaffold` | `test_scaffold.py` (생성한 패키지가 임포트·실행되고, 정책 위반은 제출 단계에서 거절) | ✅ |
 | 스키마 오류는 큐에 넣지 않고 SPEC_INVALID | `Template.validate` | `test_schema_error_is_rejected_before_queue`, `test_validate_reports_spec_errors` | ✅ |
 | 같은 시드는 같은 결과 | sim 백엔드 | `test_same_seed_same_result` | ✅ |

@@ -10,7 +10,7 @@ cellenv run burst_protocol -P 'channels=[27]'
 
 It writes the package, the entry point, a template with every `TODO` marked, and tests for a completed run and
 for a job the lab policy rejects. A single file works too:
-[examples/02_custom_template.py](../examples/02_custom_template.py). This page explains each part.
+[examples/02_custom_template.py](https://github.com/SVAbel/cellenv/blob/main/examples/02_custom_template.py). This page explains each part.
 
 ```python
 from typing import Annotated
@@ -66,7 +66,7 @@ budget is rejected before it is queued, with the step that failed.
 When the schedule depends on what the culture does, return the **worst case**: every pulse the loop could
 deliver, at the earliest times it could deliver them. Preflight then rejects a job whose worst case breaks a
 limit, and what runs is always a subset of what was checked. The built-in
-[`activity_clamp`](../packages/cellenv-core/src/cellenv/templates/activity_clamp.py) does this: it may pulse at
+[`activity_clamp`](https://github.com/SVAbel/cellenv/blob/main/packages/cellenv-core/src/cellenv/templates/activity_clamp.py) does this: it may pulse at
 the start of any window, up to `max_pulses`, so its plan is exactly that. Returning `None` skips the dry run;
 only the per-pulse check is left, and a job can then fail halfway through, so avoid it.
 

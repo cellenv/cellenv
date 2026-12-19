@@ -1,14 +1,43 @@
-# Documentation
+# Cellenv documentation
+
+Cellenv runs experiments on cultured neurons behind a safety envelope: every stimulus is checked against the
+limits in force before it reaches a culture, and every run leaves a record that can be verified afterwards.
+The same experiment runs on the built-in simulator, on hardware through an adapter, and through a lab server.
+
+```bash
+pip install cellenv
+cellenv run stim_response -P 'channels=[27,28]' -P trials=20 --seed 1
+cellenv show <run id>      # summary, the policy in force, the charge spent, and the audit chain
+```
+
+No hardware is needed for any page here: the simulator ships with the package.
+
+## Pages
 
 | Page | For |
 | --- | --- |
 | [Getting started](getting-started.md) | Install, first run, a rejected run, your own template, a lab server |
 | [Concepts](concepts.md) | Templates, backends, the envelope, result packages, server and agents |
-| [CLI reference](cli.md) | Every command and option |
 | [Safety envelope](safety-envelope.md) | Policy format, layers, reason codes, the audit log |
 | [Writing templates](writing-templates.md) | Your own experiments, tested and packaged |
 | [Writing backends](writing-backends.md) | Connecting new hardware |
+| [CLI reference](cli.md) | Every command and option |
+| [API reference](api/cellenv-envelope.md) | Generated from the code: the envelope, the SDK, the protocol |
+| [Example notebooks](https://github.com/SVAbel/cellenv/blob/main/examples/notebooks/) | Plotting a result package, and a closed loop with the limits around it |
 | [Architecture](architecture.md) (Korean) | Repository layout and design decisions |
 | [Operations](ops/operations.md) (Korean) | Running the lab server: config, data, backups, upgrades, security |
 | [V&V](vnv.md) (Korean) | How the project is verified |
 | [Release](release/publishing.md) (Korean) | How a release is published: PyPI, GitHub, containers, Hugging Face |
+
+## Try it without installing
+
+The [envelope playground](https://huggingface.co/spaces/cellenv/envelope-playground) runs the real
+`cellenv-envelope` package in your browser: stack policies, plan a stimulation, see each check with the layer
+that set it, and tamper with the audit log to watch the chain break.
+
+## Safety
+
+The limits in this documentation and in `examples/` are **format examples, not validated safety limits**. Real
+limits come from an ethics board, the device vendor, or a researcher's judgement. A way around any check in
+the envelope is a security issue: report it as
+[SECURITY.md](https://github.com/SVAbel/cellenv/blob/main/SECURITY.md) says, not as a public issue.

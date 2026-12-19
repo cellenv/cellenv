@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="https://svabel.github.io/cellenv/">Documentation</a> ·
   <a href="docs/getting-started.md">Getting started</a> ·
   <a href="docs/concepts.md">Concepts</a> ·
   <a href="docs/cli.md">CLI</a> ·

@@ -57,4 +57,4 @@ deletion or reordering breaks it; with a key, each entry is also HMAC-signed. `c
 roles (researcher, approver, operator, admin), lab and project policies with two-person approval, a job queue,
 and a lab-wide audit chain. Device agents (`cellenv-agent`, `cellenv-agent-cl`) connect out over WebSocket,
 re-check every assignment against their own device limits, and stop by themselves if their lease runs out.
-The messages are in [proto/v1/messages.md](../proto/v1/messages.md).
+The messages are in [proto/v1/messages.md](https://github.com/SVAbel/cellenv/blob/main/proto/v1/messages.md).

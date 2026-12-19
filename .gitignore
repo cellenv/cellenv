@@ -16,3 +16,6 @@ services/server/src/cellenv_server/static/*
 cellenv-data/
 agent-data/
 hf/out/
+
+# documentation site
+site/

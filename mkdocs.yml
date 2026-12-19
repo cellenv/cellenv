@@ -1,0 +1,94 @@
+site_name: Cellenv
+site_description: A safety envelope and an SDK for experiments on cultured neurons
+site_url: https://svabel.github.io/cellenv/
+repo_url: https://github.com/SVAbel/cellenv
+repo_name: SVAbel/cellenv
+edit_uri: edit/main/docs/
+copyright: Apache-2.0
+
+docs_dir: docs
+strict: true                         # a broken link fails the build
+
+theme:
+  name: material
+  logo: assets/logo.png
+  favicon: assets/logo.png
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle: {icon: material/weather-sunny, name: Light mode}
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.instant
+    - content.code.copy
+    - content.action.edit
+    - search.suggest
+    - toc.follow
+
+plugins:
+  - search
+  - gen-files:
+      scripts: [scripts/docs/gen_api_pages.py]
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [packages/cellenv-envelope/src, packages/cellenv-core/src, packages/cellenv-protocol/src]
+          options:
+            docstring_style: google
+            show_source: true
+            show_root_heading: true
+            show_signature_annotations: true
+            separate_signature: true
+            members_order: source
+            filters: ["!^_"]
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight: {anchor_linenums: true}
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed: {alternate_style: true}
+
+nav:
+  - Home: README.md
+  - Start here:
+      - Getting started: getting-started.md
+      - Concepts: concepts.md
+      - Safety envelope: safety-envelope.md
+  - Build:
+      - Writing templates: writing-templates.md
+      - Writing backends: writing-backends.md
+      - CLI reference: cli.md
+  - API reference:
+      - api/cellenv-envelope.md
+      - api/cellenv.md
+      - api/cellenv-protocol.md
+  - Project:
+      - Architecture (Korean): architecture.md
+      - Operations (Korean): ops/operations.md
+      - Verification (Korean): vnv.md
+      - Release (Korean): release/publishing.md
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/SVAbel/cellenv
+    - icon: material/robot-happy
+      link: https://huggingface.co/cellenv
+      name: Cellenv on Hugging Face
