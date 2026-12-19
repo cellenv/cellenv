@@ -1,0 +1,2124 @@
+{
+ "deprecated": [],
+ "note": "Recorded by scripts/check_contracts.py. See docs/compatibility.md.",
+ "spec": "cellenv-contracts/1",
+ "surface": {
+  "codes": [
+   "AMPLITUDE",
+   "CHANNELS",
+   "CULTURE_BUDGET",
+   "HEALTH",
+   "OK",
+   "RATE",
+   "RUN_BUDGET",
+   "WIDTH"
+  ],
+  "proto": {
+   "envelope.schema.json": {
+    "additionalProperties": false,
+    "messages": null,
+    "properties": {
+     "blocked_channels": {
+      "type": "array"
+     },
+     "channel_count": {
+      "type": "integer"
+     },
+     "health_tiers": {
+      "type": "array"
+     },
+     "id": {
+      "type": "string"
+     },
+     "max_amplitude_ua": {
+      "type": "number"
+     },
+     "max_channels_per_stim": {
+      "type": "integer"
+     },
+     "max_charge_per_culture_day_nc": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "max_charge_per_run_nc": {
+      "type": "number"
+     },
+     "max_pulses_per_channel_per_s": {
+      "type": "number"
+     },
+     "max_width_us": {
+      "type": "integer"
+     },
+     "spec": {
+      "type": "any"
+     },
+     "version": {
+      "type": "string"
+     },
+     "width_step_us": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "spec"
+    ]
+   },
+   "job.schema.json": {
+    "additionalProperties": true,
+    "messages": null,
+    "properties": {
+     "culture": {
+      "type": "any"
+     },
+     "device": {
+      "type": "any"
+     },
+     "params": {
+      "type": "object"
+     },
+     "project": {
+      "type": "any"
+     },
+     "template": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "template"
+    ]
+   },
+   "messages.schema.json": {
+    "additionalProperties": true,
+    "messages": [
+     "ack",
+     "artifact_ready",
+     "assign",
+     "cancel",
+     "complete",
+     "error",
+     "heartbeat",
+     "hello",
+     "progress",
+     "received",
+     "reject",
+     "upload",
+     "welcome"
+    ],
+    "properties": {},
+    "required": []
+   },
+   "result.schema.json": {
+    "additionalProperties": true,
+    "messages": null,
+    "properties": {
+     "cellenv_core": {
+      "type": "string"
+     },
+     "device": {
+      "type": "object"
+     },
+     "ended_at": {
+      "type": "number"
+     },
+     "files": {
+      "type": "array"
+     },
+     "format": {
+      "type": "any"
+     },
+     "job_id": {
+      "type": "string"
+     },
+     "params": {
+      "type": "object"
+     },
+     "safety": {
+      "type": "object"
+     },
+     "simulated": {
+      "type": "boolean"
+     },
+     "started_at": {
+      "type": "number"
+     },
+     "state": {
+      "enum": [
+       "CANCELLED",
+       "COMPLETED",
+       "FAILED"
+      ],
+      "type": "enum"
+     },
+     "template": {
+      "type": "object"
+     },
+     "total_charge_nc": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "device",
+     "files",
+     "format",
+     "job_id",
+     "params",
+     "safety",
+     "simulated",
+     "state",
+     "template"
+    ]
+   },
+   "templates/activity_clamp.schema.json": {
+    "additionalProperties": true,
+    "messages": null,
+    "properties": {},
+    "required": []
+   },
+   "templates/baseline.schema.json": {
+    "additionalProperties": true,
+    "messages": null,
+    "properties": {},
+    "required": []
+   },
+   "templates/reservoir_features.schema.json": {
+    "additionalProperties": true,
+    "messages": null,
+    "properties": {},
+    "required": []
+   },
+   "templates/stim_response.schema.json": {
+    "additionalProperties": true,
+    "messages": null,
+    "properties": {},
+    "required": []
+   }
+  },
+  "python": {
+   "cellenv": {
+    "members": {
+     "Backend": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "*args",
+         "**kwargs"
+        ]
+       },
+       "open": {
+        "kind": "method",
+        "params": [
+         "**kwargs"
+        ]
+       }
+      }
+     },
+     "Cancelled": {
+      "kind": "class",
+      "members": {}
+     },
+     "CellenvError": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "status",
+         "message",
+         "detail?"
+        ]
+       }
+      }
+     },
+     "Client": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "url?",
+         "token?",
+         "timeout?"
+        ]
+       },
+       "cancel": {
+        "kind": "method",
+        "params": [
+         "job_id",
+         "reason?"
+        ]
+       },
+       "cultures": {
+        "kind": "method",
+        "params": []
+       },
+       "devices": {
+        "kind": "method",
+        "params": []
+       },
+       "download": {
+        "kind": "method",
+        "params": [
+         "job_id",
+         "path"
+        ]
+       },
+       "job": {
+        "kind": "method",
+        "params": [
+         "job_id"
+        ]
+       },
+       "jobs": {
+        "kind": "method",
+        "params": [
+         "state?",
+         "limit?"
+        ]
+       },
+       "me": {
+        "kind": "method",
+        "params": []
+       },
+       "results": {
+        "kind": "method",
+        "params": [
+         "job_id"
+        ]
+       },
+       "submit": {
+        "kind": "method",
+        "params": [
+         "template",
+         "params?",
+         "device?",
+         "culture?",
+         "project?",
+         "idempotency_key?"
+        ]
+       },
+       "templates": {
+        "kind": "method",
+        "params": []
+       },
+       "validate": {
+        "kind": "method",
+        "params": [
+         "template",
+         "params?",
+         "device?",
+         "culture?",
+         "project?"
+        ]
+       },
+       "wait": {
+        "kind": "method",
+        "params": [
+         "job_id",
+         "timeout?",
+         "poll?"
+        ]
+       }
+      }
+     },
+     "Device": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "*args",
+         "**kwargs"
+        ]
+       },
+       "close": {
+        "kind": "method",
+        "params": []
+       },
+       "info": {
+        "kind": "method",
+        "params": []
+       },
+       "now": {
+        "kind": "method",
+        "params": []
+       },
+       "observe": {
+        "kind": "method",
+        "params": [
+         "duration_s"
+        ]
+       },
+       "start_recording": {
+        "kind": "method",
+        "params": [
+         "path"
+        ]
+       },
+       "stim": {
+        "kind": "method",
+        "params": [
+         "channels",
+         "pulse"
+        ]
+       },
+       "stop_recording": {
+        "kind": "method",
+        "params": []
+       }
+      }
+     },
+     "Envelope": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "blocked_channels",
+         "channel_count",
+         "health_tiers",
+         "id",
+         "max_amplitude_ua",
+         "max_channels_per_stim",
+         "max_charge_per_culture_day_nc",
+         "max_charge_per_run_nc",
+         "max_pulses_per_channel_per_s",
+         "max_width_us",
+         "version",
+         "width_step_us"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "id?",
+         "version?",
+         "channel_count?",
+         "max_amplitude_ua?",
+         "max_width_us?",
+         "width_step_us?",
+         "max_channels_per_stim?",
+         "max_pulses_per_channel_per_s?",
+         "max_charge_per_run_nc?",
+         "max_charge_per_culture_day_nc?",
+         "blocked_channels?",
+         "health_tiers?"
+        ]
+       },
+       "channel_count": {
+        "kind": "attribute"
+       },
+       "check": {
+        "kind": "method",
+        "params": [
+         "channels",
+         "pulse"
+        ]
+       },
+       "check_channels": {
+        "kind": "method",
+        "params": [
+         "channels"
+        ]
+       },
+       "check_channels_d": {
+        "kind": "method",
+        "params": [
+         "channels"
+        ]
+       },
+       "check_pulse": {
+        "kind": "method",
+        "params": [
+         "pulse"
+        ]
+       },
+       "check_pulse_d": {
+        "kind": "method",
+        "params": [
+         "pulse"
+        ]
+       },
+       "digest": {
+        "kind": "property",
+        "params": []
+       },
+       "from_dict": {
+        "kind": "method",
+        "params": [
+         "d"
+        ]
+       },
+       "health_tiers": {
+        "kind": "attribute"
+       },
+       "id": {
+        "kind": "attribute"
+       },
+       "intersect": {
+        "kind": "method",
+        "params": [
+         "other"
+        ]
+       },
+       "load": {
+        "kind": "method",
+        "params": [
+         "path"
+        ]
+       },
+       "max_amplitude_ua": {
+        "kind": "attribute"
+       },
+       "max_channels_per_stim": {
+        "kind": "attribute"
+       },
+       "max_charge_per_culture_day_nc": {
+        "kind": "attribute"
+       },
+       "max_charge_per_run_nc": {
+        "kind": "attribute"
+       },
+       "max_pulses_per_channel_per_s": {
+        "kind": "attribute"
+       },
+       "max_width_us": {
+        "kind": "attribute"
+       },
+       "scaled": {
+        "kind": "method",
+        "params": [
+         "health"
+        ]
+       },
+       "to_dict": {
+        "kind": "method",
+        "params": []
+       },
+       "version": {
+        "kind": "attribute"
+       },
+       "width_step_us": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "EnvelopeViolation": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "decision"
+        ]
+       }
+      }
+     },
+     "Job": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "error",
+         "id",
+         "output_dir",
+         "params",
+         "state",
+         "summary",
+         "template"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "template",
+         "params",
+         "id?",
+         "state?",
+         "error?",
+         "output_dir?",
+         "summary?"
+        ]
+       },
+       "error": {
+        "kind": "attribute"
+       },
+       "output_dir": {
+        "kind": "attribute"
+       },
+       "state": {
+        "kind": "attribute"
+       },
+       "summary": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "JobState": {
+      "kind": "class",
+      "members": {
+       "CANCELLED": {
+        "kind": "attribute"
+       },
+       "COMPLETED": {
+        "kind": "attribute"
+       },
+       "FAILED": {
+        "kind": "attribute"
+       },
+       "QUEUED": {
+        "kind": "attribute"
+       },
+       "REJECTED": {
+        "kind": "attribute"
+       },
+       "RUNNING": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "LocalRunner": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "backend",
+         "out_root?",
+         "device_options?",
+         "policy?",
+         "culture_id?",
+         "health?",
+         "store?",
+         "audit_key?"
+        ]
+       },
+       "policy_for": {
+        "kind": "method",
+        "params": [
+         "template"
+        ]
+       },
+       "run_all": {
+        "kind": "method",
+        "params": []
+       },
+       "run_one": {
+        "kind": "method",
+        "params": [
+         "job",
+         "on_event?",
+         "should_stop?"
+        ]
+       },
+       "submit": {
+        "kind": "method",
+        "params": [
+         "template",
+         "**kwargs"
+        ]
+       }
+      }
+     },
+     "Pulse": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "amplitude_ua",
+         "width_us"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "width_us",
+         "amplitude_ua"
+        ]
+       },
+       "charge_nc": {
+        "kind": "property",
+        "params": []
+       }
+      }
+     },
+     "RunContext": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "device",
+         "config",
+         "guard",
+         "on_event?",
+         "should_stop?"
+        ]
+       },
+       "emit": {
+        "kind": "method",
+        "params": [
+         "kind",
+         "**kwargs"
+        ]
+       },
+       "observe": {
+        "kind": "method",
+        "params": [
+         "duration_s"
+        ]
+       },
+       "progress": {
+        "kind": "method",
+        "params": [
+         "done",
+         "total",
+         "phase?"
+        ]
+       },
+       "stim": {
+        "kind": "method",
+        "params": [
+         "channels",
+         "pulse"
+        ]
+       }
+      }
+     },
+     "SpikeWindow": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "counts",
+         "end_s",
+         "events",
+         "start_s"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "start_s",
+         "end_s",
+         "counts",
+         "events"
+        ]
+       }
+      }
+     },
+     "Template": {
+      "kind": "class",
+      "members": {
+       "envelope": {
+        "kind": "attribute"
+       },
+       "info": {
+        "kind": "method",
+        "params": []
+       },
+       "plan": {
+        "kind": "method",
+        "params": [
+         "config"
+        ]
+       },
+       "run": {
+        "kind": "method",
+        "params": [
+         "ctx"
+        ]
+       },
+       "schema": {
+        "kind": "method",
+        "params": []
+       },
+       "stimulates": {
+        "kind": "attribute"
+       },
+       "title": {
+        "kind": "attribute"
+       },
+       "version": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "TemplateConfig": {
+      "kind": "class",
+      "members": {
+       "estimate_duration_s": {
+        "kind": "method",
+        "params": []
+       },
+       "model_config": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "load_backend": {
+      "kind": "function",
+      "params": [
+       "name",
+       "**kwargs"
+      ]
+     }
+    },
+    "names": [
+     "Backend",
+     "Cancelled",
+     "CellenvError",
+     "Client",
+     "Device",
+     "Envelope",
+     "EnvelopeViolation",
+     "Job",
+     "JobState",
+     "LocalRunner",
+     "Pulse",
+     "RunContext",
+     "SpikeWindow",
+     "Template",
+     "TemplateConfig",
+     "__version__",
+     "load_backend"
+    ]
+   },
+   "cellenv.backends": {
+    "members": {
+     "load_backend": {
+      "kind": "function",
+      "params": [
+       "name",
+       "**kwargs"
+      ]
+     }
+    },
+    "names": [
+     "load_backend"
+    ]
+   },
+   "cellenv.client": {
+    "members": {
+     "CellenvError": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "status",
+         "message",
+         "detail?"
+        ]
+       }
+      }
+     },
+     "Client": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "url?",
+         "token?",
+         "timeout?"
+        ]
+       },
+       "cancel": {
+        "kind": "method",
+        "params": [
+         "job_id",
+         "reason?"
+        ]
+       },
+       "cultures": {
+        "kind": "method",
+        "params": []
+       },
+       "devices": {
+        "kind": "method",
+        "params": []
+       },
+       "download": {
+        "kind": "method",
+        "params": [
+         "job_id",
+         "path"
+        ]
+       },
+       "job": {
+        "kind": "method",
+        "params": [
+         "job_id"
+        ]
+       },
+       "jobs": {
+        "kind": "method",
+        "params": [
+         "state?",
+         "limit?"
+        ]
+       },
+       "me": {
+        "kind": "method",
+        "params": []
+       },
+       "results": {
+        "kind": "method",
+        "params": [
+         "job_id"
+        ]
+       },
+       "submit": {
+        "kind": "method",
+        "params": [
+         "template",
+         "params?",
+         "device?",
+         "culture?",
+         "project?",
+         "idempotency_key?"
+        ]
+       },
+       "templates": {
+        "kind": "method",
+        "params": []
+       },
+       "validate": {
+        "kind": "method",
+        "params": [
+         "template",
+         "params?",
+         "device?",
+         "culture?",
+         "project?"
+        ]
+       },
+       "wait": {
+        "kind": "method",
+        "params": [
+         "job_id",
+         "timeout?",
+         "poll?"
+        ]
+       }
+      }
+     },
+     "load_login": {
+      "kind": "function",
+      "params": []
+     },
+     "save_login": {
+      "kind": "function",
+      "params": [
+       "url",
+       "token"
+      ]
+     }
+    },
+    "names": [
+     "CellenvError",
+     "Client",
+     "TERMINAL",
+     "load_login",
+     "save_login"
+    ]
+   },
+   "cellenv.device": {
+    "members": {
+     "Backend": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "*args",
+         "**kwargs"
+        ]
+       },
+       "open": {
+        "kind": "method",
+        "params": [
+         "**kwargs"
+        ]
+       }
+      }
+     },
+     "Device": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "*args",
+         "**kwargs"
+        ]
+       },
+       "close": {
+        "kind": "method",
+        "params": []
+       },
+       "info": {
+        "kind": "method",
+        "params": []
+       },
+       "now": {
+        "kind": "method",
+        "params": []
+       },
+       "observe": {
+        "kind": "method",
+        "params": [
+         "duration_s"
+        ]
+       },
+       "start_recording": {
+        "kind": "method",
+        "params": [
+         "path"
+        ]
+       },
+       "stim": {
+        "kind": "method",
+        "params": [
+         "channels",
+         "pulse"
+        ]
+       },
+       "stop_recording": {
+        "kind": "method",
+        "params": []
+       }
+      }
+     },
+     "SpikeWindow": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "counts",
+         "end_s",
+         "events",
+         "start_s"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "start_s",
+         "end_s",
+         "counts",
+         "events"
+        ]
+       }
+      }
+     }
+    },
+    "names": [
+     "Backend",
+     "Device",
+     "SpikeWindow"
+    ]
+   },
+   "cellenv.runner": {
+    "members": {
+     "Job": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "error",
+         "id",
+         "output_dir",
+         "params",
+         "state",
+         "summary",
+         "template"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "template",
+         "params",
+         "id?",
+         "state?",
+         "error?",
+         "output_dir?",
+         "summary?"
+        ]
+       },
+       "error": {
+        "kind": "attribute"
+       },
+       "output_dir": {
+        "kind": "attribute"
+       },
+       "state": {
+        "kind": "attribute"
+       },
+       "summary": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "JobState": {
+      "kind": "class",
+      "members": {
+       "CANCELLED": {
+        "kind": "attribute"
+       },
+       "COMPLETED": {
+        "kind": "attribute"
+       },
+       "FAILED": {
+        "kind": "attribute"
+       },
+       "QUEUED": {
+        "kind": "attribute"
+       },
+       "REJECTED": {
+        "kind": "attribute"
+       },
+       "RUNNING": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "LocalRunner": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "backend",
+         "out_root?",
+         "device_options?",
+         "policy?",
+         "culture_id?",
+         "health?",
+         "store?",
+         "audit_key?"
+        ]
+       },
+       "policy_for": {
+        "kind": "method",
+        "params": [
+         "template"
+        ]
+       },
+       "run_all": {
+        "kind": "method",
+        "params": []
+       },
+       "run_one": {
+        "kind": "method",
+        "params": [
+         "job",
+         "on_event?",
+         "should_stop?"
+        ]
+       },
+       "submit": {
+        "kind": "method",
+        "params": [
+         "template",
+         "**kwargs"
+        ]
+       }
+      }
+     }
+    },
+    "names": [
+     "Job",
+     "JobState",
+     "LocalRunner"
+    ]
+   },
+   "cellenv.template": {
+    "members": {
+     "Cancelled": {
+      "kind": "class",
+      "members": {}
+     },
+     "RunContext": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "device",
+         "config",
+         "guard",
+         "on_event?",
+         "should_stop?"
+        ]
+       },
+       "emit": {
+        "kind": "method",
+        "params": [
+         "kind",
+         "**kwargs"
+        ]
+       },
+       "observe": {
+        "kind": "method",
+        "params": [
+         "duration_s"
+        ]
+       },
+       "progress": {
+        "kind": "method",
+        "params": [
+         "done",
+         "total",
+         "phase?"
+        ]
+       },
+       "stim": {
+        "kind": "method",
+        "params": [
+         "channels",
+         "pulse"
+        ]
+       }
+      }
+     },
+     "Template": {
+      "kind": "class",
+      "members": {
+       "envelope": {
+        "kind": "attribute"
+       },
+       "info": {
+        "kind": "method",
+        "params": []
+       },
+       "plan": {
+        "kind": "method",
+        "params": [
+         "config"
+        ]
+       },
+       "run": {
+        "kind": "method",
+        "params": [
+         "ctx"
+        ]
+       },
+       "schema": {
+        "kind": "method",
+        "params": []
+       },
+       "stimulates": {
+        "kind": "attribute"
+       },
+       "title": {
+        "kind": "attribute"
+       },
+       "version": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "TemplateConfig": {
+      "kind": "class",
+      "members": {
+       "estimate_duration_s": {
+        "kind": "method",
+        "params": []
+       },
+       "model_config": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "firing_stats": {
+      "kind": "function",
+      "params": [
+       "window"
+      ]
+     }
+    },
+    "names": [
+     "C",
+     "Cancelled",
+     "RunContext",
+     "Template",
+     "TemplateConfig",
+     "firing_stats"
+    ]
+   },
+   "cellenv_envelope": {
+    "members": {
+     "AuditLog": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "key?"
+        ]
+       },
+       "append": {
+        "kind": "method",
+        "params": [
+         "record"
+        ]
+       },
+       "head": {
+        "kind": "property",
+        "params": []
+       },
+       "to_jsonl": {
+        "kind": "method",
+        "params": []
+       }
+      }
+     },
+     "CultureStore": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "path?"
+        ]
+       },
+       "add": {
+        "kind": "method",
+        "params": [
+         "culture",
+         "wall_ts",
+         "charge_nc"
+        ]
+       },
+       "charge_on": {
+        "kind": "method",
+        "params": [
+         "culture",
+         "wall_ts"
+        ]
+       },
+       "snapshot": {
+        "kind": "method",
+        "params": []
+       }
+      }
+     },
+     "Decision": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "allowed",
+         "code",
+         "reason"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "allowed",
+         "code",
+         "reason?"
+        ]
+       },
+       "deny": {
+        "kind": "method",
+        "params": [
+         "code",
+         "reason"
+        ]
+       },
+       "ok": {
+        "kind": "method",
+        "params": []
+       },
+       "reason": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "EnvelopeViolation": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "decision"
+        ]
+       }
+      }
+     },
+     "Guard": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "policy",
+         "culture_id?",
+         "health?",
+         "store?",
+         "audit?",
+         "clock?"
+        ]
+       },
+       "admit": {
+        "kind": "method",
+        "params": [
+         "t_s",
+         "channels",
+         "pulse"
+        ]
+       },
+       "check": {
+        "kind": "method",
+        "params": [
+         "t_s",
+         "channels",
+         "pulse"
+        ]
+       },
+       "entries": {
+        "kind": "property",
+        "params": []
+       },
+       "preflight": {
+        "kind": "method",
+        "params": [
+         "schedule"
+        ]
+       }
+      }
+     },
+     "Layer": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "kind",
+         "name",
+         "policy"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "kind",
+         "name",
+         "policy"
+        ]
+       }
+      }
+     },
+     "Policy": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "blocked_channels",
+         "channel_count",
+         "health_tiers",
+         "id",
+         "max_amplitude_ua",
+         "max_channels_per_stim",
+         "max_charge_per_culture_day_nc",
+         "max_charge_per_run_nc",
+         "max_pulses_per_channel_per_s",
+         "max_width_us",
+         "version",
+         "width_step_us"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "id?",
+         "version?",
+         "channel_count?",
+         "max_amplitude_ua?",
+         "max_width_us?",
+         "width_step_us?",
+         "max_channels_per_stim?",
+         "max_pulses_per_channel_per_s?",
+         "max_charge_per_run_nc?",
+         "max_charge_per_culture_day_nc?",
+         "blocked_channels?",
+         "health_tiers?"
+        ]
+       },
+       "channel_count": {
+        "kind": "attribute"
+       },
+       "check": {
+        "kind": "method",
+        "params": [
+         "channels",
+         "pulse"
+        ]
+       },
+       "check_channels": {
+        "kind": "method",
+        "params": [
+         "channels"
+        ]
+       },
+       "check_channels_d": {
+        "kind": "method",
+        "params": [
+         "channels"
+        ]
+       },
+       "check_pulse": {
+        "kind": "method",
+        "params": [
+         "pulse"
+        ]
+       },
+       "check_pulse_d": {
+        "kind": "method",
+        "params": [
+         "pulse"
+        ]
+       },
+       "digest": {
+        "kind": "property",
+        "params": []
+       },
+       "from_dict": {
+        "kind": "method",
+        "params": [
+         "d"
+        ]
+       },
+       "health_tiers": {
+        "kind": "attribute"
+       },
+       "id": {
+        "kind": "attribute"
+       },
+       "intersect": {
+        "kind": "method",
+        "params": [
+         "other"
+        ]
+       },
+       "load": {
+        "kind": "method",
+        "params": [
+         "path"
+        ]
+       },
+       "max_amplitude_ua": {
+        "kind": "attribute"
+       },
+       "max_channels_per_stim": {
+        "kind": "attribute"
+       },
+       "max_charge_per_culture_day_nc": {
+        "kind": "attribute"
+       },
+       "max_charge_per_run_nc": {
+        "kind": "attribute"
+       },
+       "max_pulses_per_channel_per_s": {
+        "kind": "attribute"
+       },
+       "max_width_us": {
+        "kind": "attribute"
+       },
+       "scaled": {
+        "kind": "method",
+        "params": [
+         "health"
+        ]
+       },
+       "to_dict": {
+        "kind": "method",
+        "params": []
+       },
+       "version": {
+        "kind": "attribute"
+       },
+       "width_step_us": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "Pulse": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "amplitude_ua",
+         "width_us"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "width_us",
+         "amplitude_ua"
+        ]
+       },
+       "charge_nc": {
+        "kind": "property",
+        "params": []
+       }
+      }
+     },
+     "effective": {
+      "kind": "function",
+      "params": [
+       "layers"
+      ]
+     },
+     "evaluate": {
+      "kind": "function",
+      "params": [
+       "layers",
+       "schedule",
+       "culture_id?",
+       "health?",
+       "store?",
+       "clock?"
+      ]
+     },
+     "scale_for": {
+      "kind": "function",
+      "params": [
+       "tiers",
+       "health"
+      ]
+     },
+     "stack": {
+      "kind": "function",
+      "params": [
+       "layers",
+       "health?"
+      ]
+     },
+     "verify_chain": {
+      "kind": "function",
+      "params": [
+       "entries",
+       "key?"
+      ]
+     }
+    },
+    "names": [
+     "AuditLog",
+     "CultureStore",
+     "Decision",
+     "EnvelopeViolation",
+     "Guard",
+     "Layer",
+     "Policy",
+     "Pulse",
+     "effective",
+     "evaluate",
+     "scale_for",
+     "stack",
+     "verify_chain"
+    ]
+   },
+   "cellenv_envelope.audit": {
+    "members": {
+     "AuditLog": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "key?"
+        ]
+       },
+       "append": {
+        "kind": "method",
+        "params": [
+         "record"
+        ]
+       },
+       "head": {
+        "kind": "property",
+        "params": []
+       },
+       "to_jsonl": {
+        "kind": "method",
+        "params": []
+       }
+      }
+     },
+     "verify_chain": {
+      "kind": "function",
+      "params": [
+       "entries",
+       "key?"
+      ]
+     }
+    },
+    "names": [
+     "AuditLog",
+     "GENESIS",
+     "verify_chain"
+    ]
+   },
+   "cellenv_envelope.conformance": {
+    "members": {
+     "Result": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "about",
+         "detail",
+         "kind",
+         "name",
+         "ok"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "name",
+         "kind",
+         "about",
+         "ok",
+         "detail?"
+        ]
+       },
+       "detail": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "load": {
+      "kind": "function",
+      "params": [
+       "directory?"
+      ]
+     },
+     "run": {
+      "kind": "function",
+      "params": [
+       "directory?"
+      ]
+     },
+     "suite_dir": {
+      "kind": "function",
+      "params": []
+     }
+    },
+    "names": [
+     "Result",
+     "load",
+     "run",
+     "suite_dir"
+    ]
+   },
+   "cellenv_envelope.decision": {
+    "members": {
+     "Decision": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "allowed",
+         "code",
+         "reason"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "allowed",
+         "code",
+         "reason?"
+        ]
+       },
+       "deny": {
+        "kind": "method",
+        "params": [
+         "code",
+         "reason"
+        ]
+       },
+       "ok": {
+        "kind": "method",
+        "params": []
+       },
+       "reason": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "EnvelopeViolation": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "decision"
+        ]
+       }
+      }
+     }
+    },
+    "names": [
+     "CODES",
+     "Decision",
+     "EnvelopeViolation"
+    ]
+   },
+   "cellenv_envelope.guard": {
+    "members": {
+     "Guard": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "policy",
+         "culture_id?",
+         "health?",
+         "store?",
+         "audit?",
+         "clock?"
+        ]
+       },
+       "admit": {
+        "kind": "method",
+        "params": [
+         "t_s",
+         "channels",
+         "pulse"
+        ]
+       },
+       "check": {
+        "kind": "method",
+        "params": [
+         "t_s",
+         "channels",
+         "pulse"
+        ]
+       },
+       "entries": {
+        "kind": "property",
+        "params": []
+       },
+       "preflight": {
+        "kind": "method",
+        "params": [
+         "schedule"
+        ]
+       }
+      }
+     }
+    },
+    "names": [
+     "Guard"
+    ]
+   },
+   "cellenv_envelope.policy": {
+    "members": {
+     "Policy": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "blocked_channels",
+         "channel_count",
+         "health_tiers",
+         "id",
+         "max_amplitude_ua",
+         "max_channels_per_stim",
+         "max_charge_per_culture_day_nc",
+         "max_charge_per_run_nc",
+         "max_pulses_per_channel_per_s",
+         "max_width_us",
+         "version",
+         "width_step_us"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "id?",
+         "version?",
+         "channel_count?",
+         "max_amplitude_ua?",
+         "max_width_us?",
+         "width_step_us?",
+         "max_channels_per_stim?",
+         "max_pulses_per_channel_per_s?",
+         "max_charge_per_run_nc?",
+         "max_charge_per_culture_day_nc?",
+         "blocked_channels?",
+         "health_tiers?"
+        ]
+       },
+       "channel_count": {
+        "kind": "attribute"
+       },
+       "check": {
+        "kind": "method",
+        "params": [
+         "channels",
+         "pulse"
+        ]
+       },
+       "check_channels": {
+        "kind": "method",
+        "params": [
+         "channels"
+        ]
+       },
+       "check_channels_d": {
+        "kind": "method",
+        "params": [
+         "channels"
+        ]
+       },
+       "check_pulse": {
+        "kind": "method",
+        "params": [
+         "pulse"
+        ]
+       },
+       "check_pulse_d": {
+        "kind": "method",
+        "params": [
+         "pulse"
+        ]
+       },
+       "digest": {
+        "kind": "property",
+        "params": []
+       },
+       "from_dict": {
+        "kind": "method",
+        "params": [
+         "d"
+        ]
+       },
+       "health_tiers": {
+        "kind": "attribute"
+       },
+       "id": {
+        "kind": "attribute"
+       },
+       "intersect": {
+        "kind": "method",
+        "params": [
+         "other"
+        ]
+       },
+       "load": {
+        "kind": "method",
+        "params": [
+         "path"
+        ]
+       },
+       "max_amplitude_ua": {
+        "kind": "attribute"
+       },
+       "max_channels_per_stim": {
+        "kind": "attribute"
+       },
+       "max_charge_per_culture_day_nc": {
+        "kind": "attribute"
+       },
+       "max_charge_per_run_nc": {
+        "kind": "attribute"
+       },
+       "max_pulses_per_channel_per_s": {
+        "kind": "attribute"
+       },
+       "max_width_us": {
+        "kind": "attribute"
+       },
+       "scaled": {
+        "kind": "method",
+        "params": [
+         "health"
+        ]
+       },
+       "to_dict": {
+        "kind": "method",
+        "params": []
+       },
+       "version": {
+        "kind": "attribute"
+       },
+       "width_step_us": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "Pulse": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "amplitude_ua",
+         "width_us"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "width_us",
+         "amplitude_ua"
+        ]
+       },
+       "charge_nc": {
+        "kind": "property",
+        "params": []
+       }
+      }
+     },
+     "scale_for": {
+      "kind": "function",
+      "params": [
+       "tiers",
+       "health"
+      ]
+     }
+    },
+    "names": [
+     "LEGACY_SPECS",
+     "Policy",
+     "Pulse",
+     "SPEC",
+     "scale_for"
+    ]
+   },
+   "cellenv_envelope.report": {
+    "members": {
+     "Layer": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "kind",
+         "name",
+         "policy"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "kind",
+         "name",
+         "policy"
+        ]
+       }
+      }
+     },
+     "effective": {
+      "kind": "function",
+      "params": [
+       "layers"
+      ]
+     },
+     "evaluate": {
+      "kind": "function",
+      "params": [
+       "layers",
+       "schedule",
+       "culture_id?",
+       "health?",
+       "store?",
+       "clock?"
+      ]
+     },
+     "stack": {
+      "kind": "function",
+      "params": [
+       "layers",
+       "health?"
+      ]
+     }
+    },
+    "names": [
+     "ITEMS",
+     "Layer",
+     "effective",
+     "evaluate",
+     "stack"
+    ]
+   },
+   "cellenv_envelope.store": {
+    "members": {
+     "CultureStore": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "path?"
+        ]
+       },
+       "add": {
+        "kind": "method",
+        "params": [
+         "culture",
+         "wall_ts",
+         "charge_nc"
+        ]
+       },
+       "charge_on": {
+        "kind": "method",
+        "params": [
+         "culture",
+         "wall_ts"
+        ]
+       },
+       "snapshot": {
+        "kind": "method",
+        "params": []
+       }
+      }
+     }
+    },
+    "names": [
+     "CultureStore"
+    ]
+   },
+   "cellenv_protocol.limits": {
+    "members": {
+     "default_limits": {
+      "kind": "function",
+      "params": [
+       "kind",
+       "device_id?"
+      ]
+     }
+    },
+    "names": [
+     "PLACEHOLDER",
+     "default_limits"
+    ]
+   }
+  }
+ }
+}

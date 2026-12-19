@@ -1,4 +1,4 @@
-.PHONY: docs docs-serve notebooks verify examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
+.PHONY: docs docs-serve notebooks verify contracts examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -8,7 +8,7 @@ setup:     ## install everything: Python workspace (uv) + console (npm)
 
 # ---------- quality ----------
 test: test-py test-web
-verify: lint versions test examples license license-report proto-check e2e  ## V&V gate (docs/vnv.md): unit and API tests, types, license boundary, proto, end to end
+verify: lint versions test examples license license-report proto-check contracts e2e  ## V&V gate (docs/vnv.md): unit and API tests, types, license boundary, proto, frozen contracts, end to end
 	@echo "verify: all checks passed"
 examples:  ## run examples/01-03 (04 needs a server: python examples/04_server_client.py)
 	for f in examples/01_quickstart.py examples/02_custom_template.py examples/03_safety_envelope.py; do uv run python $$f > /dev/null || exit 1; done
@@ -78,6 +78,8 @@ package: build  ## wheels in dist/: cellenv-server wheel carries the built conso
 
 versions:  ## all package versions agree (bump: python3 scripts/check_versions.py --set X.Y.Z)
 	python3 scripts/check_versions.py
+contracts: ## the frozen surface still holds (docs/compatibility.md; --update records an addition)
+	uv run python scripts/check_contracts.py
 
 hf:        ## Hugging Face Space + dataset into hf/out (upload: uv run --with huggingface_hub python hf/publish.py)
 	uv run python hf/build_space.py

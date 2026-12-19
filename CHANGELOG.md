@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
+- **The contracts are frozen, and the freeze is checked.** `docs/compatibility.md` states what this project
+  promises not to break inside a major version -- the `proto/v1` schemas, the policy format, the eight
+  reason codes, the public Python API and `/api/v1` -- what counts as breaking, and the notice period a
+  breaking change has to serve (announce with a warning, wait at least two minor releases and 90 days,
+  remove only in a major release). `contracts/v1.json` records that surface down to each method's parameter
+  list, and `make contracts` fails the build on a change that would break a caller. Additions pass;
+  `--update` is the reviewed step that records them, and the diff of that file is what a reviewer reads.
+  Checked by breaking each kind of contract in turn: a removed reason code, a renamed parameter, a removed
+  export and a newly required schema field are all caught, while a new optional field passes.
+- A note in `docs/compatibility.md` about the case that looks additive and is not: adding a safety check can
+  turn a stimulation that used to be admitted into one that is denied. That ships in a minor release,
+  because a missing check is a bug, but it goes in the changelog with its reason rather than silently.
 - **`cellenv-envelope/1` is a specification with a conformance suite**, not only a package
   ([spec/cellenv-envelope-1/SPEC.md](spec/cellenv-envelope-1/SPEC.md)). It defines the policy format and its
   digest, intersection, health tiers, the eight reason codes and the order they are reported in, what a
@@ -17,6 +29,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - The envelope can now be implemented a second time, on a device, in the language its SDK speaks, and
   checked rather than trusted. A run's audit log can be verified from the document alone, with none of this
   project's code.
+
+- Documentation site (MkDocs Material) with an API reference generated from the code. `make docs` builds it,
+  `make docs-serve` previews it, and CI builds it in strict mode, so a broken link or a renamed symbol fails
+  the build. It is published to GitHub Pages only when the repository variable `PUBLISH_DOCS` is `true`: on a
+  free plan a Pages site is public even for a private repository.
+- Example notebooks (`examples/notebooks/`): reading and plotting a result package, and a closed loop with the
+  limits around it. `make notebooks` runs them in CI.
+- `cellenv init template|backend NAME`: writes a package that installs, imports and passes its own tests
+  before a line is changed, with the entry point, safety-aware defaults and `TODO`s where your code goes.
+- `activity_clamp`, the first closed-loop template: stimulates whenever spikes on the sense channels fall
+  below a target. Its `plan()` is the worst case, so preflight checks every pulse it could deliver.
+- Console: list parameters (such as `sense_channels`) are edited as comma-separated numbers.
+- Console in English and Korean. The language follows the browser, `?lang=en|ko`, or the switch in the sidebar.
+  `make ui-smoke` with `CELLENV_UI_LANG=en` fails on any Korean text left on a screen.
 
 ### Changed
 
@@ -42,7 +68,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   now assert that the submission was accepted and check the end state, which is what proves preflight
   passed. Confirmed by making the scheduler win the race on purpose: the old assertions failed three tests,
   the new ones pass.
-
 - CI could not start: every workflow used `astral-sh/setup-uv@v10`, and that action publishes no moving
   `v10` tag, so each job failed at "Set up job" before running a step. Pinned to `v10.4.2`.
 - `scripts/check_actions.py` checks that every `uses:` in `.github/workflows` names a tag or branch that
@@ -51,27 +76,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   `actions: read` permission the action needs to look up its own run. It now also waits until the
   repository is public, because uploading results from a private repository needs GitHub Advanced
   Security.
-
-### Added
-
-- Documentation site (MkDocs Material) with an API reference generated from the code. `make docs` builds it,
-  `make docs-serve` previews it, and CI builds it in strict mode, so a broken link or a renamed symbol fails
-  the build. It is published to GitHub Pages only when the repository variable `PUBLISH_DOCS` is `true`: on a
-  free plan a Pages site is public even for a private repository.
-- Example notebooks (`examples/notebooks/`): reading and plotting a result package, and a closed loop with the
-  limits around it. `make notebooks` runs them in CI.
-- `cellenv init template|backend NAME`: writes a package that installs, imports and passes its own tests
-  before a line is changed, with the entry point, safety-aware defaults and `TODO`s where your code goes.
-- `activity_clamp`, the first closed-loop template: stimulates whenever spikes on the sense channels fall
-  below a target. Its `plan()` is the worst case, so preflight checks every pulse it could deliver.
-- Console: list parameters (such as `sense_channels`) are edited as comma-separated numbers.
-- Console in English and Korean. The language follows the browser, `?lang=en|ko`, or the switch in the sidebar.
-  `make ui-smoke` with `CELLENV_UI_LANG=en` fails on any Korean text left on a screen.
-
-### Changed
-
-- Server defaults are in English: the lab name (`CELLENV_LAB_NAME`, now `Lab`), device policy layer names and
-  the built-in simulator's notes. Existing databases keep their stored names.
 
 ## [0.1.0]
 

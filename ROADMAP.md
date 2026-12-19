@@ -34,7 +34,9 @@ Goal: someone outside the project can build an adapter for their own device and 
 
 Goal: the contracts are frozen and the system has run on real hardware.
 
-- [ ] Freeze `proto/v1`, the result format and the public Python API; publish a deprecation policy
+- [x] Freeze `proto/v1`, the result format and the public Python API; publish a deprecation policy
+      ([docs/compatibility.md](docs/compatibility.md), checked by `make contracts` against
+      [contracts/v1.json](contracts/v1.json))
 - [ ] Validation runs on real hardware, published with their result packages (the adapter is held back until its vendor confirms redistribution in writing, so this is reported, not shipped, from here)
 - [ ] A second hardware adapter
 - [ ] Fuzzing of policy evaluation, signed releases and an SBOM
