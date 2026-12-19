@@ -13,8 +13,12 @@ Open-source SDK and lab server for experiments on living neural cultures on mult
 experiment once, run it on a simulator or on real hardware, and keep every pulse inside the safety limits in force,
 with a hash-chained audit log of what was applied.
 
+The safety envelope is a published format, not only a package: `cellenv-envelope/1` is specified, with a
+conformance suite that decides whether an implementation in any language conforms. No vendor's SDK is in the
+repository or a dependency of it; each device adapter is its own package.
+
 - Code: [github.com/cellenv/cellenv](https://github.com/cellenv/cellenv) (Apache-2.0)
-- Install: `pip install cellenv`
+- Install: not on PyPI yet. `v0.1.0` is unreleased; until then, install from a checkout of the repository.
 - Try the safety envelope in your browser: [envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground)
 - Simulator runs of the built-in templates: [sim-runs](https://huggingface.co/datasets/cellenv/sim-runs)
 

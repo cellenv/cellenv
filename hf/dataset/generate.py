@@ -35,7 +35,16 @@ GRID = {
          "encoding": enc, "baseline_s": 2}
         for enc in ("spatial", "rate")
     ],
+    "activity_clamp": [
+        {"channels": [27, 28], "sense_channels": [27, 28, 29, 30], "target_spikes": t, "window_ms": 100,
+         "duration_s": 20.0, "max_pulses": 150, "amplitude_ua": 1.5, "baseline_s": 2}
+        for t in (2, 5)
+    ],
 }
+
+# activity_clamp reports one row per control window (i, spikes, pulses), not per stimulus trial, so it gets
+# its own file rather than widening the trials table with columns that mean nothing for the other templates.
+CONTROL_TEMPLATES = ("activity_clamp",)
 
 
 def _round(x):
@@ -51,7 +60,7 @@ def _round(x):
 def build(out: Path) -> dict:
     shutil.rmtree(out, ignore_errors=True)
     (out / "data").mkdir(parents=True)
-    runs, trials = [], []
+    runs, trials, control = [], [], []
     with tempfile.TemporaryDirectory() as tmp:
         for tid, configs in GRID.items():
             tpl = get(tid)
@@ -67,16 +76,17 @@ def build(out: Path) -> dict:
                     runs.append({"run_id": run_id, "template": tid, "template_version": tpl.version, "config": ci,
                                  "seed": seed, "params": json.dumps(params, sort_keys=True), "state": job.state.value,
                                  "summary": json.dumps(_round(job.summary), sort_keys=True), "simulated": True})
-                    trials += [{"run_id": run_id, **{k: (json.dumps(v) if isinstance(v, (list, dict)) else v)
-                                                     for k, v in _round(e).items()}}
-                               for e in events if e["kind"] == "trial"]
-    for name, rows in (("runs", runs), ("trials", trials)):
+                    rows = [{"run_id": run_id, **{k: (json.dumps(v) if isinstance(v, (list, dict)) else v)
+                                                  for k, v in _round(e).items()}}
+                            for e in events if e["kind"] == "trial"]
+                    (control if tid in CONTROL_TEMPLATES else trials).extend(rows)
+    for name, rows in (("runs", runs), ("trials", trials), ("control", control)):
         with open(out / "data" / f"{name}.jsonl", "w") as f:
             for r in rows:
                 f.write(json.dumps(r, sort_keys=True) + "\n")
     files = sorted((out / "data").iterdir())
     stats = {"cellenv": cellenv.__version__, "simulator": "cellenv-poisson-grid/1", "runs": len(runs),
-             "trials": len(trials), "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}}
+             "trials": len(trials), "control_windows": len(control), "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}}
     (out / "stats.json").write_text(json.dumps(stats, indent=1) + "\n")
     shutil.copy(Path(__file__).with_name("README.md"), out / "README.md")
     return stats

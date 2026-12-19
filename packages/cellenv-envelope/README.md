@@ -12,6 +12,10 @@ d = guard.check(0.0, [0], Pulse(width_us=200, amplitude_ua=1.0))
 print(d.allowed, d.code, d.reason)    # False CHANNELS channels blocked by policy ...
 ```
 
+
+> Pre-release: `v0.1.0` is not on PyPI yet. Until it is, install from a checkout of
+> [the repository](https://github.com/cellenv/cellenv) with `uv sync --all-packages`.
+
 ```bash
 pip install cellenv-envelope
 cellenv-envelope show lab-policy.json --health 0.6        # limits in force at health 0.6

@@ -4,6 +4,10 @@ Vendor-neutral experiment templates, runner and CLI for cultured-neuron hardware
 on the built-in simulator or on any device that has a Cellenv backend. Every stimulation passes through the
 [cellenv-envelope](https://pypi.org/project/cellenv-envelope/) safety envelope.
 
+
+> Pre-release: `v0.1.0` is not on PyPI yet. Until it is, install from a checkout of
+> [the repository](https://github.com/cellenv/cellenv) with `uv sync --all-packages`.
+
 ```bash
 pip install cellenv
 cellenv doctor

@@ -5,6 +5,16 @@ About ten minutes. No hardware needed.
 
 ## 1. Install
 
+`v0.1.0` has not been released, so the packages are not on PyPI yet. Until they are, work from a checkout:
+
+```bash
+git clone https://github.com/cellenv/cellenv && cd cellenv
+uv sync --all-packages
+uv run cellenv doctor
+```
+
+Once `v0.1.0` is out, this is the whole install, and you can drop the `uv run` prefix everywhere below:
+
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Python 3.11 or newer
 pip install cellenv
