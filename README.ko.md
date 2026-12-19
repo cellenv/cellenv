@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/logo.png" alt="Cellenv 로고: 보호 링 안의 배양 접시와 전극 격자" width="120">
+  <img src="docs/assets/logo.png" alt="Cellenv 로고: 보호 링 안의 배양 접시와 전극 격자" width="120">
 </p>
 
 <h1 align="center">Cellenv</h1>
@@ -46,9 +46,9 @@ Cellenv는 다전극 어레이(MEA) 위에서 자라는 살아 있는 신경 배
 
 | 시뮬레이터에서 실험 실행 | 실행 전에 거절 |
 |---|---|
-| ![cellenv run stim_response가 요약을 출력하고, cellenv show가 템플릿, 장비, 정책 digest, 전하량, 감사 체인을 보여 줌](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/quickstart.png) | ![범위를 벗어난 진폭과 모르는 파라미터는 필드 이름과 함께 거절되고, 차단된 채널과 건강 점수로 줄어든 진폭 한도는 사유 코드와 함께 거절됨](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/safety.png) |
+| ![cellenv run stim_response가 요약을 출력하고, cellenv show가 템플릿, 장비, 정책 digest, 전하량, 감사 체인을 보여 줌](docs/assets/quickstart.png) | ![범위를 벗어난 진폭과 모르는 파라미터는 필드 이름과 함께 거절되고, 차단된 채널과 건강 점수로 줄어든 진폭 한도는 사유 코드와 함께 거절됨](docs/assets/safety.png) |
 | **템플릿 목록과 설치 점검** | **브라우저에서 안전 범위 체험** |
-| ![cellenv templates가 baseline, reservoir_features, stim_response를 보여 주고 cellenv doctor가 Python, 패키지, 백엔드, 시뮬레이터를 점검](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/templates.png) | [![Hugging Face의 envelope playground: 정책 세 겹, 자극 계획, 검사마다 한도를 정한 계층, 해시 체인](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): 정책을 쌓고 자극을 계획하고 감사 기록을 변조해 보는 것까지 브라우저 안에서 |
+| ![cellenv templates가 baseline, reservoir_features, stim_response를 보여 주고 cellenv doctor가 Python, 패키지, 백엔드, 시뮬레이터를 점검](docs/assets/templates.png) | [![Hugging Face의 envelope playground: 정책 세 겹, 자극 계획, 검사마다 한도를 정한 계층, 해시 체인](docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): 정책을 쌓고 자극을 계획하고 감사 기록을 변조해 보는 것까지 브라우저 안에서 |
 
 ## 빠른 시작 (시뮬레이터, 약 1분)
 

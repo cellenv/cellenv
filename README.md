@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/logo.png" alt="Cellenv logo: an electrode grid in a culture dish inside a protective ring" width="120">
+  <img src="docs/assets/logo.png" alt="Cellenv logo: an electrode grid in a culture dish inside a protective ring" width="120">
 </p>
 
 <h1 align="center">Cellenv</h1>
@@ -49,9 +49,9 @@ Every image is real output, regenerated with `scripts/docs/screenshots.py`.
 
 | Run an experiment on the simulator | Rejected before anything runs |
 |---|---|
-| ![cellenv run stim_response prints the summary, then cellenv show lists the template, device, policy digest, charge and an intact audit chain](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/quickstart.png) | ![an out-of-range amplitude and an unknown parameter are refused with the field names, a blocked channel and a health-reduced amplitude limit are rejected with reason codes](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/safety.png) |
+| ![cellenv run stim_response prints the summary, then cellenv show lists the template, device, policy digest, charge and an intact audit chain](docs/assets/quickstart.png) | ![an out-of-range amplitude and an unknown parameter are refused with the field names, a blocked channel and a health-reduced amplitude limit are rejected with reason codes](docs/assets/safety.png) |
 | **See templates and check your install** | **Try the envelope in your browser** |
-| ![cellenv templates lists baseline, reservoir_features and stim_response, cellenv doctor checks Python, packages, backends and the simulator](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/templates.png) | [![the envelope playground on Hugging Face: three stacked policies, a plan, every check with the layer that set it, and the hash chain](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): stack policies, plan a stimulation and tamper with the audit log, all in your browser |
+| ![cellenv templates lists baseline, reservoir_features and stim_response, cellenv doctor checks Python, packages, backends and the simulator](docs/assets/templates.png) | [![the envelope playground on Hugging Face: three stacked policies, a plan, every check with the layer that set it, and the hash chain](docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): stack policies, plan a stimulation and tamper with the audit log, all in your browser |
 
 ## Quickstart (simulator, about a minute)
 
