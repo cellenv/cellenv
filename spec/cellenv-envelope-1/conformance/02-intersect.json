@@ -1,0 +1,217 @@
+{
+ "spec": "cellenv-envelope/1",
+ "about": "Policies stack by intersection, and a stack is never wider than its parts.",
+ "cases": [
+  {
+   "name": "strictest-of-each-limit-wins",
+   "kind": "intersect",
+   "about": "Lab policy over device limits: every limit becomes the smaller of the two.",
+   "policies": [
+    {
+     "id": "lab",
+     "version": "2026-12",
+     "max_amplitude_ua": 3.0,
+     "max_width_us": 400,
+     "width_step_us": 20,
+     "max_channels_per_stim": 4,
+     "max_pulses_per_channel_per_s": 10.0,
+     "max_charge_per_run_nc": 5000.0,
+     "blocked_channels": [
+      7,
+      8
+     ]
+    },
+    {
+     "id": "device",
+     "version": "device",
+     "max_amplitude_ua": 9.0,
+     "max_width_us": 1000,
+     "width_step_us": 30,
+     "max_channels_per_stim": 64,
+     "max_pulses_per_channel_per_s": 20.0,
+     "max_charge_per_run_nc": 1000000.0,
+     "channel_count": 60
+    }
+   ],
+   "expect": {
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "channel_count": 60
+   }
+  },
+  {
+   "name": "width-step-is-the-least-common-multiple",
+   "kind": "intersect",
+   "about": "A width must satisfy both steps, so 20 and 30 leave 60. Taking the smaller would admit widths the other policy rejects.",
+   "policies": [
+    {
+     "id": "lab",
+     "version": "2026-12",
+     "max_amplitude_ua": 3.0,
+     "max_width_us": 400,
+     "width_step_us": 20,
+     "max_channels_per_stim": 4,
+     "max_pulses_per_channel_per_s": 10.0,
+     "max_charge_per_run_nc": 5000.0,
+     "blocked_channels": [
+      7,
+      8
+     ]
+    },
+    {
+     "id": "device",
+     "version": "device",
+     "max_amplitude_ua": 9.0,
+     "max_width_us": 1000,
+     "width_step_us": 30,
+     "max_channels_per_stim": 64,
+     "max_pulses_per_channel_per_s": 20.0,
+     "max_charge_per_run_nc": 1000000.0,
+     "channel_count": 60
+    }
+   ],
+   "expect": {
+    "width_step_us": 60
+   }
+  },
+  {
+   "name": "blocked-channels-are-the-union",
+   "kind": "intersect",
+   "about": "A channel either policy refuses stays refused.",
+   "policies": [
+    {
+     "id": "a",
+     "blocked_channels": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "b",
+     "blocked_channels": [
+      2,
+      40
+     ]
+    }
+   ],
+   "expect": {
+    "blocked_channels": [
+     1,
+     2,
+     40
+    ]
+   }
+  },
+  {
+   "name": "a-daily-budget-beats-no-opinion",
+   "kind": "intersect",
+   "about": "null is 'no opinion', not 'unlimited': a policy that sets the daily budget wins.",
+   "policies": [
+    {
+     "id": "lab",
+     "version": "2026-12",
+     "max_amplitude_ua": 3.0,
+     "max_width_us": 400,
+     "width_step_us": 20,
+     "max_channels_per_stim": 4,
+     "max_pulses_per_channel_per_s": 10.0,
+     "max_charge_per_run_nc": 5000.0,
+     "blocked_channels": [
+      7,
+      8
+     ]
+    },
+    {
+     "id": "project",
+     "max_charge_per_culture_day_nc": 1500.0
+    }
+   ],
+   "expect": {
+    "max_charge_per_culture_day_nc": 1500.0
+   }
+  },
+  {
+   "name": "order-does-not-change-the-limits",
+   "kind": "intersect",
+   "about": "Stacks are assembled in whatever order a lab adds them.",
+   "policies": [
+    {
+     "id": "device",
+     "version": "device",
+     "max_amplitude_ua": 9.0,
+     "max_width_us": 1000,
+     "width_step_us": 30,
+     "max_channels_per_stim": 64,
+     "max_pulses_per_channel_per_s": 20.0,
+     "max_charge_per_run_nc": 1000000.0,
+     "channel_count": 60
+    },
+    {
+     "id": "lab",
+     "version": "2026-12",
+     "max_amplitude_ua": 3.0,
+     "max_width_us": 400,
+     "width_step_us": 20,
+     "max_channels_per_stim": 4,
+     "max_pulses_per_channel_per_s": 10.0,
+     "max_charge_per_run_nc": 5000.0,
+     "blocked_channels": [
+      7,
+      8
+     ]
+    }
+   ],
+   "expect": {
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 60,
+    "max_charge_per_run_nc": 5000.0
+   }
+  },
+  {
+   "name": "three-policies-stack",
+   "kind": "intersect",
+   "about": "Device, lab and a stricter template envelope.",
+   "policies": [
+    {
+     "id": "device",
+     "version": "device",
+     "max_amplitude_ua": 9.0,
+     "max_width_us": 1000,
+     "width_step_us": 30,
+     "max_channels_per_stim": 64,
+     "max_pulses_per_channel_per_s": 20.0,
+     "max_charge_per_run_nc": 1000000.0,
+     "channel_count": 60
+    },
+    {
+     "id": "lab",
+     "version": "2026-12",
+     "max_amplitude_ua": 3.0,
+     "max_width_us": 400,
+     "width_step_us": 20,
+     "max_channels_per_stim": 4,
+     "max_pulses_per_channel_per_s": 10.0,
+     "max_charge_per_run_nc": 5000.0,
+     "blocked_channels": [
+      7,
+      8
+     ]
+    },
+    {
+     "id": "template",
+     "max_amplitude_ua": 1.5,
+     "max_channels_per_stim": 2
+    }
+   ],
+   "expect": {
+    "max_amplitude_ua": 1.5,
+    "max_channels_per_stim": 2,
+    "width_step_us": 60
+   }
+  }
+ ]
+}

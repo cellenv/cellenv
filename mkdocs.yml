@@ -71,6 +71,7 @@ nav:
       - Getting started: getting-started.md
       - Concepts: concepts.md
       - Safety envelope: safety-envelope.md
+      - The specification: spec.md
   - Build:
       - Writing templates: writing-templates.md
       - Writing backends: writing-backends.md

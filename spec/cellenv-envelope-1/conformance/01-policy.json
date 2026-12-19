@@ -1,0 +1,75 @@
+{
+ "spec": "cellenv-envelope/1",
+ "about": "A policy's canonical form, and the digest that names it in a record.",
+ "cases": [
+  {
+   "name": "defaults-have-a-stable-digest",
+   "kind": "policy_digest",
+   "about": "A policy with nothing set is the documented defaults, and its digest pins them.",
+   "policy": {},
+   "digest": "ea6ee9ac2e276d57b6022c404af1fb2b5a369ceabce2dc5f01ee6a02f53137a0"
+  },
+  {
+   "name": "digest-ignores-key-order",
+   "kind": "policy_digest",
+   "about": "Canonical JSON sorts keys, so the same policy written in another order has one digest.",
+   "policy": {
+    "max_width_us": 200,
+    "id": "ordered",
+    "max_amplitude_ua": 2.5
+   },
+   "digest": "890792760e02bd5a271f76f55573a05655192a5fab0f90a34ae14329525432f4"
+  },
+  {
+   "name": "digest-covers-blocked-channels",
+   "kind": "policy_digest",
+   "about": "Blocked channels are sorted before hashing, so [8,7] and [7,8] agree.",
+   "policy": {
+    "id": "lab",
+    "blocked_channels": [
+     8,
+     7
+    ]
+   },
+   "digest": "9989818c13e1532c5e185ac84cd4b0272004ab816ddd6e1c0ddcd3a5fdb870c3"
+  },
+  {
+   "name": "a-full-lab-policy",
+   "kind": "policy_digest",
+   "about": "A realistic policy, to catch a number formatted differently.",
+   "policy": {
+    "id": "lab",
+    "version": "2026-12",
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 4,
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_charge_per_run_nc": 5000.0,
+    "blocked_channels": [
+     7,
+     8
+    ]
+   },
+   "digest": "569a37686697b6cc332f80b36ed70c18cd4d8d9bb977d786cb77d4c8c7e9886c"
+  },
+  {
+   "name": "unknown-spec-is-refused",
+   "kind": "policy_reject",
+   "about": "A policy from a format this implementation does not know must not be read past.",
+   "policy": {
+    "spec": "cellenv-envelope/99",
+    "id": "future"
+   }
+  },
+  {
+   "name": "unknown-field-is-refused",
+   "kind": "policy_reject",
+   "about": "An unknown field may be a limit the lab believes is in force. Refuse, do not ignore.",
+   "policy": {
+    "id": "lab",
+    "max_temperature_c": 37
+   }
+  }
+ ]
+}

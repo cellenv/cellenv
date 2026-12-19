@@ -1,0 +1,340 @@
+{
+ "spec": "cellenv-envelope/1",
+ "about": "The hash chain: what it catches, and where it says the break is.",
+ "cases": [
+  {
+   "name": "an-untouched-chain-verifies",
+   "kind": "audit_verify",
+   "about": "Three entries as a run writes them: open, a stimulation, a refusal.",
+   "entries": [
+    {
+     "seq": 0,
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": "open",
+     "culture": "C-01",
+     "health": 1.0,
+     "policy": {
+      "id": "lab",
+      "version": "2026-12",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+     },
+     "hash": "54c0da0cd7e720bdaaa2e1573080a189627407402d486a357b1e6317fd63c419"
+    },
+    {
+     "seq": 1,
+     "prev": "54c0da0cd7e720bdaaa2e1573080a189627407402d486a357b1e6317fd63c419",
+     "kind": "stim",
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "width_us": 200,
+     "amplitude_ua": 2.0,
+     "charge_nc": 0.8,
+     "hash": "895649847bd6dfc52f330718db67290f5c00886f64dc889003783975bbfb99c0"
+    },
+    {
+     "seq": 2,
+     "prev": "895649847bd6dfc52f330718db67290f5c00886f64dc889003783975bbfb99c0",
+     "kind": "deny",
+     "code": "RATE",
+     "reason": "channel 1 again after 0.050s (< 0.100s)",
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "width_us": 200,
+     "amplitude_ua": 2.0,
+     "hash": "abf1c698f5c25b91882e1a7440053beca4d5f2cc07b026c2b8a71b32a0b88dfa"
+    }
+   ],
+   "expect": {
+    "bad_at": null
+   }
+  },
+  {
+   "name": "an-edited-entry-is-found",
+   "kind": "audit_verify",
+   "about": "The amplitude in entry 1 was changed after the fact. Verification names entry 1.",
+   "entries": [
+    {
+     "seq": 0,
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": "open",
+     "culture": "C-01",
+     "health": 1.0,
+     "policy": {
+      "id": "lab",
+      "version": "2026-12",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+     },
+     "hash": "54c0da0cd7e720bdaaa2e1573080a189627407402d486a357b1e6317fd63c419"
+    },
+    {
+     "seq": 1,
+     "prev": "54c0da0cd7e720bdaaa2e1573080a189627407402d486a357b1e6317fd63c419",
+     "kind": "stim",
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "width_us": 200,
+     "amplitude_ua": 1.0,
+     "charge_nc": 0.8,
+     "hash": "895649847bd6dfc52f330718db67290f5c00886f64dc889003783975bbfb99c0"
+    },
+    {
+     "seq": 2,
+     "prev": "895649847bd6dfc52f330718db67290f5c00886f64dc889003783975bbfb99c0",
+     "kind": "deny",
+     "code": "RATE",
+     "reason": "channel 1 again after 0.050s (< 0.100s)",
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "width_us": 200,
+     "amplitude_ua": 2.0,
+     "hash": "abf1c698f5c25b91882e1a7440053beca4d5f2cc07b026c2b8a71b32a0b88dfa"
+    }
+   ],
+   "expect": {
+    "bad_at": 1
+   }
+  },
+  {
+   "name": "a-deleted-entry-is-found",
+   "kind": "audit_verify",
+   "about": "Entry 1 was removed, which is the deletion a log of successes invites.",
+   "entries": [
+    {
+     "seq": 0,
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": "open",
+     "culture": "C-01",
+     "health": 1.0,
+     "policy": {
+      "id": "lab",
+      "version": "2026-12",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+     },
+     "hash": "54c0da0cd7e720bdaaa2e1573080a189627407402d486a357b1e6317fd63c419"
+    },
+    {
+     "seq": 2,
+     "prev": "895649847bd6dfc52f330718db67290f5c00886f64dc889003783975bbfb99c0",
+     "kind": "deny",
+     "code": "RATE",
+     "reason": "channel 1 again after 0.050s (< 0.100s)",
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "width_us": 200,
+     "amplitude_ua": 2.0,
+     "hash": "abf1c698f5c25b91882e1a7440053beca4d5f2cc07b026c2b8a71b32a0b88dfa"
+    }
+   ],
+   "expect": {
+    "bad_at": 1
+   }
+  },
+  {
+   "name": "renumbering-does-not-repair-a-deletion",
+   "kind": "audit_verify",
+   "about": "seq was fixed up after the deletion, but prev still names an entry that is not there.",
+   "entries": [
+    {
+     "seq": 0,
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": "open",
+     "culture": "C-01",
+     "health": 1.0,
+     "policy": {
+      "id": "lab",
+      "version": "2026-12",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+     },
+     "hash": "54c0da0cd7e720bdaaa2e1573080a189627407402d486a357b1e6317fd63c419"
+    },
+    {
+     "seq": 1,
+     "prev": "895649847bd6dfc52f330718db67290f5c00886f64dc889003783975bbfb99c0",
+     "kind": "deny",
+     "code": "RATE",
+     "reason": "channel 1 again after 0.050s (< 0.100s)",
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "width_us": 200,
+     "amplitude_ua": 2.0,
+     "hash": "abf1c698f5c25b91882e1a7440053beca4d5f2cc07b026c2b8a71b32a0b88dfa"
+    }
+   ],
+   "expect": {
+    "bad_at": 1
+   }
+  },
+  {
+   "name": "reordering-is-found",
+   "kind": "audit_verify",
+   "about": "The refusal moved ahead of the stimulation.",
+   "entries": [
+    {
+     "seq": 0,
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": "open",
+     "culture": "C-01",
+     "health": 1.0,
+     "policy": {
+      "id": "lab",
+      "version": "2026-12",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+     },
+     "hash": "54c0da0cd7e720bdaaa2e1573080a189627407402d486a357b1e6317fd63c419"
+    },
+    {
+     "seq": 2,
+     "prev": "895649847bd6dfc52f330718db67290f5c00886f64dc889003783975bbfb99c0",
+     "kind": "deny",
+     "code": "RATE",
+     "reason": "channel 1 again after 0.050s (< 0.100s)",
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "width_us": 200,
+     "amplitude_ua": 2.0,
+     "hash": "abf1c698f5c25b91882e1a7440053beca4d5f2cc07b026c2b8a71b32a0b88dfa"
+    },
+    {
+     "seq": 1,
+     "prev": "54c0da0cd7e720bdaaa2e1573080a189627407402d486a357b1e6317fd63c419",
+     "kind": "stim",
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "width_us": 200,
+     "amplitude_ua": 2.0,
+     "charge_nc": 0.8,
+     "hash": "895649847bd6dfc52f330718db67290f5c00886f64dc889003783975bbfb99c0"
+    }
+   ],
+   "expect": {
+    "bad_at": 1
+   }
+  },
+  {
+   "name": "an-empty-chain-verifies",
+   "kind": "audit_verify",
+   "about": "Nothing recorded is not a broken chain.",
+   "entries": [],
+   "expect": {
+    "bad_at": null
+   }
+  },
+  {
+   "name": "a-signed-chain-verifies-with-its-key",
+   "kind": "audit_verify",
+   "about": "With a key, each entry is signed as well as chained.",
+   "entries": [
+    {
+     "seq": 0,
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": "open",
+     "culture": "C-02",
+     "health": 1.0,
+     "hash": "c6799a88389e1781da387ee748e285f5f3035ed0a414dc2e8b6fc7e18435a532",
+     "sig": "8b8da7c484078f1b2aae282978ae631727c91c49942b043078dd72efdce8e5c5"
+    },
+    {
+     "seq": 1,
+     "prev": "c6799a88389e1781da387ee748e285f5f3035ed0a414dc2e8b6fc7e18435a532",
+     "kind": "stim",
+     "t_s": 0.0,
+     "channels": [
+      3
+     ],
+     "width_us": 20,
+     "amplitude_ua": 1.0,
+     "charge_nc": 0.04,
+     "hash": "3bc439d8255815438adee8970491583495334ded1855a31668039c5a547ce951",
+     "sig": "656a3ab0fdd0676a972e856c127d87ff667e9b0a6d4b69f1ba5f53e99af41289"
+    }
+   ],
+   "key": "device-key",
+   "expect": {
+    "bad_at": null
+   }
+  },
+  {
+   "name": "a-forged-signature-is-found",
+   "kind": "audit_verify",
+   "about": "The chain is intact but entry 1's signature is not the key's.",
+   "entries": [
+    {
+     "seq": 0,
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": "open",
+     "culture": "C-02",
+     "health": 1.0,
+     "hash": "c6799a88389e1781da387ee748e285f5f3035ed0a414dc2e8b6fc7e18435a532",
+     "sig": "8b8da7c484078f1b2aae282978ae631727c91c49942b043078dd72efdce8e5c5"
+    },
+    {
+     "seq": 1,
+     "prev": "c6799a88389e1781da387ee748e285f5f3035ed0a414dc2e8b6fc7e18435a532",
+     "kind": "stim",
+     "t_s": 0.0,
+     "channels": [
+      3
+     ],
+     "width_us": 20,
+     "amplitude_ua": 1.0,
+     "charge_nc": 0.04,
+     "hash": "3bc439d8255815438adee8970491583495334ded1855a31668039c5a547ce951",
+     "sig": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "key": "device-key",
+   "expect": {
+    "bad_at": 1
+   }
+  },
+  {
+   "name": "a-signed-chain-without-the-key-still-chains",
+   "kind": "audit_verify",
+   "about": "A reader with no key can still check that nothing was edited.",
+   "entries": [
+    {
+     "seq": 0,
+     "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+     "kind": "open",
+     "culture": "C-02",
+     "health": 1.0,
+     "hash": "c6799a88389e1781da387ee748e285f5f3035ed0a414dc2e8b6fc7e18435a532",
+     "sig": "8b8da7c484078f1b2aae282978ae631727c91c49942b043078dd72efdce8e5c5"
+    },
+    {
+     "seq": 1,
+     "prev": "c6799a88389e1781da387ee748e285f5f3035ed0a414dc2e8b6fc7e18435a532",
+     "kind": "stim",
+     "t_s": 0.0,
+     "channels": [
+      3
+     ],
+     "width_us": 20,
+     "amplitude_ua": 1.0,
+     "charge_nc": 0.04,
+     "hash": "3bc439d8255815438adee8970491583495334ded1855a31668039c5a547ce951",
+     "sig": "656a3ab0fdd0676a972e856c127d87ff667e9b0a6d4b69f1ba5f53e99af41289"
+    }
+   ],
+   "expect": {
+    "bad_at": null
+   }
+  }
+ ]
+}

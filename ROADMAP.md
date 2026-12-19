@@ -41,6 +41,15 @@ Goal: the contracts are frozen and the system has run on real hardware.
 
 ## Not planned
 
+These are not gaps waiting to be filled. Each one is declined, and saying so is what keeps the rest small
+enough to read, implement twice and audit.
+
 - Clinical or in-vivo use. Cellenv is a research tool for in-vitro cultures and is not a medical device.
+- Multi-tenancy, quotas, usage metering and billing. The lab server here runs one lab in one process.
 - A hosted service in this repository. Hosting builds on these packages elsewhere; this repository never
-  depends on it.
+  depends on it, and nothing here is shaped around it.
+- A vendor's device adapter. The backend interface, `cellenv init backend` and entry-point discovery are
+  public; each adapter is its own package under its own vendor's terms. Keeping one here would put that
+  vendor's SDK terms on a tree that is otherwise Apache-2.0 and readable by anyone.
+- A vendor's published limits hard-coded as a device's limits. A lab declares them; a figure copied from a
+  datasheet goes stale and then reads as a safety claim that is wrong.

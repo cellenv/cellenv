@@ -1,0 +1,996 @@
+{
+ "spec": "cellenv-envelope/1",
+ "about": "A run through a guard: state the policy alone cannot hold, and the record it leaves.",
+ "cases": [
+  {
+   "name": "a-channel-cannot-be-stimulated-twice-too-soon",
+   "kind": "session",
+   "about": "10 pulses per channel per second leaves 0.1 s between them. The second pulse is 0.05 s later, the third a full gap after the first allowed one.",
+   "policy": {
+    "id": "rate",
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 1.0,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.1,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "RATE"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "deny",
+     "stim"
+    ]
+   }
+  },
+  {
+   "name": "the-rate-limit-is-per-channel",
+   "kind": "session",
+   "about": "Another channel at the same instant is fine: the limit is per channel, not per device.",
+   "policy": {
+    "id": "rate",
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 1.0,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.0,
+     "channels": [
+      2
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "stim"
+    ]
+   }
+  },
+  {
+   "name": "a-denied-pulse-does-not-start-the-clock",
+   "kind": "session",
+   "about": "A refusal must not count as a stimulation: after the denial at 0.05 s, 0.10 s is still a full gap after the pulse that was actually delivered.",
+   "policy": {
+    "id": "rate",
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 1.0,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.1,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.15,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "RATE"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "RATE"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "deny",
+     "stim",
+     "deny"
+    ]
+   }
+  },
+  {
+   "name": "the-run-budget-stops-the-run",
+   "kind": "session",
+   "about": "Each pulse is 0.8 nC per channel and the run may spend 10 nC, so the thirteenth is refused.",
+   "policy": {
+    "id": "budget",
+    "max_charge_per_run_nc": 10.0,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "max_pulses_per_channel_per_s": 1000.0
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 1.0,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.01,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.02,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.03,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.04,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.06,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.07,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.08,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.09,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.1,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.11,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.12,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.13,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "RUN_BUDGET"
+     },
+     {
+      "allowed": false,
+      "code": "RUN_BUDGET"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "deny",
+     "deny"
+    ]
+   }
+  },
+  {
+   "name": "charge-counts-every-channel",
+   "kind": "session",
+   "about": "Four channels at once cost four pulses' charge, so a 10 nC run ends after three of them.",
+   "policy": {
+    "id": "budget",
+    "max_charge_per_run_nc": 10.0,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "max_pulses_per_channel_per_s": 1000.0
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 1.0,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.01,
+     "channels": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.02,
+     "channels": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.03,
+     "channels": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "RUN_BUDGET"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "stim",
+     "stim",
+     "deny"
+    ]
+   }
+  },
+  {
+   "name": "a-denied-pulse-does-not-spend-budget",
+   "kind": "session",
+   "about": "After the run budget refuses a large pulse, a small one still fits.",
+   "policy": {
+    "id": "budget",
+    "max_charge_per_run_nc": 10.0,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "max_pulses_per_channel_per_s": 1000.0
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 1.0,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.01,
+     "channels": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.02,
+     "channels": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.03,
+     "channels": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.04,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 20,
+      "amplitude_ua": 1.0
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "RUN_BUDGET"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "stim",
+     "stim",
+     "deny",
+     "stim"
+    ]
+   }
+  },
+  {
+   "name": "the-daily-culture-budget-stops-the-run",
+   "kind": "session",
+   "about": "A culture may take 6 nC in a day across every run, so the eighth 0.8 nC pulse is refused even though the run's own budget is nowhere near spent.",
+   "policy": {
+    "id": "daily",
+    "max_charge_per_run_nc": 1000.0,
+    "max_charge_per_culture_day_nc": 6.0,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "max_pulses_per_channel_per_s": 1000.0
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 1.0,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.01,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.02,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.03,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.04,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.06,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.07,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "CULTURE_BUDGET"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "stim",
+     "deny"
+    ]
+   }
+  },
+  {
+   "name": "health-below-every-tier-denies-everything",
+   "kind": "session",
+   "about": "At health 0.3 no tier applies, so the guard refuses before looking at the pulse.",
+   "policy": {
+    "id": "tiers",
+    "max_amplitude_ua": 4.0,
+    "max_width_us": 400,
+    "health_tiers": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.8,
+      1.0
+     ]
+    ]
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 0.3,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 0.1
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": false,
+      "code": "HEALTH"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "deny"
+    ]
+   }
+  },
+  {
+   "name": "the-tier-in-force-caps-amplitude",
+   "kind": "session",
+   "about": "At health 0.6 the scale is 0.5, so 4 \u00b5A becomes 2 \u00b5A: 1.8 \u00b5A passes and 2.4 \u00b5A does not.",
+   "policy": {
+    "id": "tiers",
+    "max_amplitude_ua": 4.0,
+    "max_width_us": 400,
+    "health_tiers": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      0.8,
+      1.0
+     ]
+    ]
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 0.6,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 1.8
+     }
+    },
+    {
+     "t_s": 1.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.4
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "AMPLITUDE"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "deny"
+    ]
+   }
+  },
+  {
+   "name": "every-decision-is-recorded",
+   "kind": "session",
+   "about": "Allowed and denied alike: the open entry, then one entry per attempt, in order.",
+   "policy": {
+    "id": "rate",
+    "max_pulses_per_channel_per_s": 10.0,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400
+   },
+   "now_s": 1700000000.0,
+   "culture": "C-01",
+   "health": 1.0,
+   "steps": [
+    {
+     "t_s": 0.0,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.05,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.2,
+     "channels": [
+      99
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    },
+    {
+     "t_s": 0.3,
+     "channels": [
+      1
+     ],
+     "pulse": {
+      "width_us": 200,
+      "amplitude_ua": 2.0
+     }
+    }
+   ],
+   "expect": {
+    "steps": [
+     {
+      "allowed": true,
+      "code": "OK"
+     },
+     {
+      "allowed": false,
+      "code": "RATE"
+     },
+     {
+      "allowed": false,
+      "code": "CHANNELS"
+     },
+     {
+      "allowed": true,
+      "code": "OK"
+     }
+    ],
+    "entry_kinds": [
+     "open",
+     "stim",
+     "deny",
+     "deny",
+     "stim"
+    ]
+   }
+  }
+ ]
+}

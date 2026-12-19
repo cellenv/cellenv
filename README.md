@@ -33,9 +33,12 @@ multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophy
 - **Templates.** An experiment is a versioned Python class with a typed parameter model. The same template
   runs on the built-in simulator and on any device with a backend, which is a few dozen lines
   (`cellenv init backend`). No vendor's code is in this repository and none is a dependency of it.
-- **Safety envelope.** Lab, project and template policies stack (the strictest limit wins) and narrow as a
-  culture's health score drops. Every pulse is checked twice: when the job is submitted and again just before
-  the device is touched. Denials carry a reason code.
+- **Safety envelope, as a published format.** Lab, project and template policies stack (the strictest limit
+  wins) and narrow as a culture's health score drops. Every pulse is checked twice: when the job is submitted
+  and again just before the device is touched. Denials carry a reason code.
+  [`cellenv-envelope/1`](spec/cellenv-envelope-1/SPEC.md) is specified, not just shipped, with a
+  [conformance suite](spec/cellenv-envelope-1/conformance) of 48 cases, so the same envelope can be written
+  in another language and checked: `cellenv-envelope conformance`.
 - **Provenance.** Each run writes a result package with a manifest, the parameters, the policy digest and a
   hash-chained audit log of every admitted and denied pulse.
 - **Lab server and console.** `cellenv-server` queues jobs across devices and people, with roles, policy

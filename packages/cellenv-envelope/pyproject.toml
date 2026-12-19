@@ -38,3 +38,12 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cellenv_envelope"]
+
+# The conformance suite ships with the package, so `cellenv-envelope conformance` works from an install
+# and not only from a checkout. It is the executable half of spec/cellenv-envelope-1/SPEC.md.
+[tool.hatch.build.targets.wheel.force-include]
+"../../spec/cellenv-envelope-1/conformance" = "cellenv_envelope/conformance"
+"../../spec/cellenv-envelope-1/SPEC.md" = "cellenv_envelope/conformance/SPEC.md"
+
+[tool.hatch.build.targets.sdist.force-include]
+"../../spec/cellenv-envelope-1" = "spec/cellenv-envelope-1"
