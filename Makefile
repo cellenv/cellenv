@@ -1,4 +1,4 @@
-.PHONY: verify ui-smoke setup test test-py test-web lint license proto proto-check e2e e2e-cl server agent console build start package image up mockups
+.PHONY: verify examples dist-smoke ui-smoke setup test test-py test-web lint license proto proto-check e2e e2e-cl server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -8,8 +8,13 @@ setup:     ## install everything: Python workspace (uv) + console (npm)
 
 # ---------- quality ----------
 test: test-py test-web
-verify: lint test license license-report proto-check e2e  ## V&V gate (docs/vnv.md): unit + API + agent tests, types, license boundary, proto, end to end
+verify: lint test examples license license-report proto-check e2e  ## V&V gate (docs/vnv.md): unit + API + agent tests, types, license boundary, proto, end to end
 	@echo "verify: all checks passed"
+examples:  ## run examples/01-03 (04 needs a server: python examples/04_server_client.py)
+	for f in examples/01_quickstart.py examples/02_custom_template.py examples/03_safety_envelope.py; do uv run python $$f > /dev/null || exit 1; done
+	@echo "examples: ok"
+dist-smoke:  ## build wheels, install them in a fresh venv, run the quickstart, examples and server+client
+	uv run python scripts/dist_smoke.py $(if $(PY),--python $(PY))
 ui-smoke:  ## every console screen in Chrome against a running server: make ui-smoke URL=http://127.0.0.1:8700
 	node tests/ui/smoke.mjs $(or $(URL),http://127.0.0.1:8700)
 
