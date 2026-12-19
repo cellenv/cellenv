@@ -26,6 +26,10 @@ def main() -> int:
         sys.exit("build_space: WHEEL constant not found in index.html")
     (OUT / "index.html").write_text(html)
     shutil.copy(SRC / "README.md", OUT / "README.md")
+    # The Space is a distribution of its own: Apache-2.0 section 4 wants the licence shipped with it, and a
+    # reader should not have to open the wheel to find it.
+    shutil.copy(ROOT / "LICENSE", OUT / "LICENSE")
+    shutil.copy(ROOT / "NOTICE", OUT / "NOTICE")
     print(f"build_space: {OUT} ({wheel})")
     return 0
 
