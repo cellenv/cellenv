@@ -49,12 +49,14 @@ export const ITEM: Record<string, string> = {
 }
 export const TEMPLATE_TITLE: Record<string, string> = {
   baseline: '자발 활동 기준선', stim_response: '자극-반응', reservoir_features: '리저버 특징 추출',
+  activity_clamp: '활동 유지 (폐루프)',
 }
 
 export const PARAM: Record<string, string> = {
   channels: '자극 채널', amplitude_ua: '진폭', width_us: '펄스 폭', trials: '반복 횟수', iti_s: '자극 간격',
   window_ms: '관찰 창', record: '원시 기록 저장', baseline_s: '전후 기준선', duration_s: '기록 시간', inputs: '입력 벡터', input_channels: '입력 채널',
   encoding: '인코딩', threshold: '임계값', max_pulses: '최대 펄스', stim_window_ms: '자극 창', bins: '시간 구간', rest_ms: '휴식',
+  sense_channels: '감지 채널', target_spikes: '목표 스파이크 (창당)',
 }
 
 export function reason(code: string | null | undefined) {

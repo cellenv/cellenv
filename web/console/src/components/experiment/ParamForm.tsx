@@ -33,6 +33,9 @@ export function ParamForm({ tpl, params, onChange, checks, skip }: {
             <span>{PARAM[k] ?? s.title ?? k} {UNIT[k] && <span className="muted small">({UNIT[k]})</span>}</span>
             {s.type === 'boolean' ? (
               <input type="checkbox" checked={!!v} style={{ alignSelf: 'flex-start' }} onChange={(e) => onChange({ ...params, [k]: e.target.checked })} />
+            ) : s.type === 'array' ? (
+              <input className={bad ? 'bad' : ''} value={Array.isArray(v) ? v.join(', ') : String(v)} placeholder="26, 28, 35"
+                     onChange={(e) => onChange({ ...params, [k]: e.target.value.split(/[\s,]+/).filter(Boolean).map(Number).filter((x) => Number.isInteger(x)) })} />
             ) : s.enum ? (
               <select value={String(v)} onChange={(e) => onChange({ ...params, [k]: e.target.value })}>
                 {s.enum.map((o) => <option key={String(o)}>{String(o)}</option>)}

@@ -18,11 +18,12 @@ from importlib.metadata import entry_points
 from pathlib import Path
 
 from ..template import Template
+from .activity_clamp import ActivityClamp
 from .baseline import Baseline
 from .reservoir_features import ReservoirFeatures
 from .stim_response import StimResponse
 
-BUILTIN = (Baseline, StimResponse, ReservoirFeatures)   # the v1 open-loop catalog
+BUILTIN = (Baseline, StimResponse, ReservoirFeatures, ActivityClamp)   # open-loop templates and one closed loop
 
 # id -> Template class. Kept as a plain dict: the server, the agent runtime and the CLI all read it.
 REGISTRY: dict[str, type[Template]] = {t.id: t for t in BUILTIN}

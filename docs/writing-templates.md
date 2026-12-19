@@ -50,8 +50,20 @@ that belong to the protocol itself. It can only narrow what the lab allows, neve
 
 `plan(cfg)` returns the stimulation schedule a config will deliver, as `[(t_s, channels, Pulse), ...]` with
 times from the start of the run. The guard dry-runs it at submit, so a job that would break a rate limit or a
-budget is rejected before it is queued, with the step that failed. Return `None` when the schedule depends on
-what the culture does (closed loop); the per-pulse check still applies.
+budget is rejected before it is queued, with the step that failed.
+
+### Closed loop
+
+When the schedule depends on what the culture does, return the **worst case**: every pulse the loop could
+deliver, at the earliest times it could deliver them. Preflight then rejects a job whose worst case breaks a
+limit, and what runs is always a subset of what was checked. The built-in
+[`activity_clamp`](../packages/cellenv-core/src/cellenv/templates/activity_clamp.py) does this: it may pulse at
+the start of any window, up to `max_pulses`, so its plan is exactly that. Returning `None` skips the dry run;
+only the per-pulse check is left, and a job can then fail halfway through, so avoid it.
+
+```bash
+cellenv run activity_clamp -P 'channels=[27]' -P 'sense_channels=[26,28,19,35]' -P target_spikes=4 -P duration_s=10
+```
 
 ## run
 

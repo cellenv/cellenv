@@ -25,7 +25,7 @@
 | --- | --- | --- | --- |
 | 코어에 벤더 코드 없음 (`import cl`은 어댑터에만) | `scripts/license_check.py` | `test_core_has_no_vendor_imports`, `make license` | ✅ |
 | Device/Backend 인터페이스, 엔트리포인트로 백엔드 발견 | `cellenv.backends` | `test_backend_discovered_by_entry_point`, `agents/_template` | ✅ |
-| 템플릿 3종 (baseline, stim_response, reservoir_features) | `cellenv.templates` | `test_stim_response_end_to_end`, `test_reservoir_features_matrix_and_plan`, `test_catalog_info` | ✅ |
+| 템플릿 4종 (baseline, stim_response, reservoir_features, 폐루프 activity_clamp) | `cellenv.templates` | `test_stim_response_end_to_end`, `test_reservoir_features_matrix_and_plan`, `test_catalog_info`, `test_activity_clamp.py` | ✅ |
 | 스키마 오류는 큐에 넣지 않고 SPEC_INVALID | `Template.validate` | `test_schema_error_is_rejected_before_queue`, `test_validate_reports_spec_errors` | ✅ |
 | 같은 시드는 같은 결과 | sim 백엔드 | `test_same_seed_same_result` | ✅ |
 | 결과 폴더 `cellenv-result/1` (manifest, 파일별 sha256) | `LocalRunner` | `test_job_runs_to_completion_with_results_and_audit_trail` | ✅ |

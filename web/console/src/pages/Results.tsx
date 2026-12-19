@@ -11,6 +11,7 @@ import { STAGE, t } from '../i18n'
 const KPI: Record<string, string> = {
   response_probability: t('반응 확률', 'Response probability'), mean_evoked_spikes_per_trial: t('반복당 유발 스파이크', 'Evoked spikes per trial'), trials: t('반복', 'Trials'), mean_spikes_per_input: t('입력당 스파이크', 'Spikes per input'),
   feature_spread: t('특징 분산', 'Feature spread'), mean_rate_hz: t('평균 발화율 (Hz)', 'Mean rate (Hz)'), active_channels: t('활성 채널', 'Active channels'), total_spikes: t('총 스파이크', 'Total spikes'),
+  pulses: t('펄스', 'Pulses'), at_or_above_target: t('목표 이상 비율', 'At or above target'), mean_sense_spikes_per_window: t('창당 감지 스파이크', 'Sense spikes per window'),
 }
 
 export function Results() {

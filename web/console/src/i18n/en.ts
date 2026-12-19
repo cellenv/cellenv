@@ -49,12 +49,14 @@ export const ITEM: Record<string, string> = {
 }
 export const TEMPLATE_TITLE: Record<string, string> = {
   baseline: 'Spontaneous baseline', stim_response: 'Stimulus response', reservoir_features: 'Reservoir features',
+  activity_clamp: 'Activity clamp (closed loop)',
 }
 
 export const PARAM: Record<string, string> = {
   channels: 'Stimulation channels', amplitude_ua: 'Amplitude', width_us: 'Pulse width', trials: 'Trials', iti_s: 'Inter-trial interval',
   window_ms: 'Response window', record: 'Save raw recording', baseline_s: 'Baseline before and after', duration_s: 'Recording time', inputs: 'Input vectors', input_channels: 'Input channels',
   encoding: 'Encoding', threshold: 'Threshold', max_pulses: 'Max pulses', stim_window_ms: 'Stimulation window', bins: 'Time bins', rest_ms: 'Rest',
+  sense_channels: 'Sense channels', target_spikes: 'Target spikes per window',
 }
 
 export function reason(code: string | null | undefined) {
