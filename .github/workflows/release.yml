@@ -5,7 +5,7 @@ name: release
 #   manual run        -> the same build, published to TestPyPI only (a dry run of the whole pipeline)
 #
 # PyPI uses Trusted Publishing (OIDC): no token is stored. One-time setup, docs/release/publishing.md:
-#   pypi.org and test.pypi.org: a pending publisher per package (owner SVAbel, repo cellenv,
+#   pypi.org and test.pypi.org: a pending publisher per package (owner cellenv, repo cellenv,
 #   workflow release.yml, environment pypi / testpypi); GitHub: environments `pypi` and `testpypi`.
 # Device adapters are released from their own repositories, not from here.
 

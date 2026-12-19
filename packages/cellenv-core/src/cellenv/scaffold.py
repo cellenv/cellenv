@@ -253,7 +253,7 @@ cellenv show <run id>                 # result, safety summary, audit chain
         next_steps = f"""1. `src/{module}/__init__.py`: the parameters, `plan()` and `run()`.
 2. `tests/test_{module}.py`: keep both tests passing, and add one per behaviour you add.
 3. Publish it to PyPI and anyone who installs it gets the template in their own Cellenv."""
-        docs = "https://github.com/SVAbel/cellenv/blob/main/docs/writing-templates.md"
+        docs = "https://github.com/cellenv/cellenv/blob/main/docs/writing-templates.md"
     else:
         use = f"""```bash
 cellenv doctor                        # {entry_id} is listed under backends
@@ -263,7 +263,7 @@ cellenv-agent-{dist} --gateway https://lab.example --backend {entry_id}   # conn
         next_steps = f"""1. `src/{module}/__init__.py`: `stim`, `observe` and the recording calls.
 2. `tests/test_{module}.py`: drop the skip; the built-in templates must run on your device.
 3. Add the device's own hard limits as a policy file and pass `--policy`, so they apply before the lab's."""
-        docs = "https://github.com/SVAbel/cellenv/blob/main/docs/writing-backends.md"
+        docs = "https://github.com/cellenv/cellenv/blob/main/docs/writing-backends.md"
     return f"""# {dist}
 
 TODO: one line about this {kind}.

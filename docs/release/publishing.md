@@ -50,7 +50,7 @@ pypi.org → Account settings → Publishing → **Add a new pending publisher**
 | 항목 | 값 |
 | --- | --- |
 | PyPI Project Name | `cellenv-envelope`, `cellenv`, `cellenv-protocol`, `cellenv-server` (확인 후 `cellenv-cl`) |
-| Owner | `SVAbel` |
+| Owner | `cellenv` |
 | Repository name | `cellenv` |
 | Workflow name | `release.yml` |
 | Environment name | `pypi` |

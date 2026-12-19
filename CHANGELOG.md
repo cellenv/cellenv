@@ -78,7 +78,7 @@ First public release. Packages: cellenv-envelope, cellenv, cellenv-protocol, cel
 - `make dist-smoke`: builds the wheels, installs them in a fresh venv and runs the quickstart, examples and a server. CI runs it on Python 3.11 and 3.14 (Linux) and 3.12 (macOS); the release workflow runs it on the files it publishes.
 - Issue templates (bug, feature, new device adapter) and a pull request checklist.
 - `make lint` (ruff, configured in `pyproject.toml`) in `make verify` and CI.
-- Release pipeline: tag `vX.Y.Z` → version check → verify → build → smoke test of the exact files → PyPI (Trusted Publishing) → GitHub Release with CHANGELOG notes → `ghcr.io/svabel/cellenv-server` image → Hugging Face. A manual run publishes to TestPyPI only. `cellenv-cl` is held back until `PUBLISH_CL` is set.
+- Release pipeline: tag `vX.Y.Z` → version check → verify → build → smoke test of the exact files → PyPI (Trusted Publishing) → GitHub Release with CHANGELOG notes → `ghcr.io/cellenv/cellenv-server` image → Hugging Face. A manual run publishes to TestPyPI only.
 - CI: CodeQL, DCO sign-off check, dependabot, weekly license re-check, Windows in the install smoke test, container readiness check.
 - Hugging Face (`hf/`): organization card, envelope playground Space (the real `cellenv-envelope` in the browser via Pyodide), `sim-runs` dataset (104 simulator runs, CC-BY-4.0, deterministic).
 - `scripts/check_versions.py` (`make versions`), `docs/release/publishing.md`.

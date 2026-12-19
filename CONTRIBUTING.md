@@ -3,14 +3,14 @@
 [English](CONTRIBUTING.md) | [한국어](CONTRIBUTING.ko.md)
 
 Thank you for helping. Bug reports, new templates, device adapters, docs and translations are all welcome.
-Questions and ideas go to [Discussions](https://github.com/SVAbel/cellenv/discussions) or an issue.
+Questions and ideas go to [Discussions](https://github.com/cellenv/cellenv/discussions) or an issue.
 
 ## Set up
 
 You need [uv](https://docs.astral.sh/uv/), Python 3.11 or later, and Node 24 for the console.
 
 ```bash
-git clone https://github.com/SVAbel/cellenv && cd cellenv
+git clone https://github.com/cellenv/cellenv && cd cellenv
 make setup         # uv sync + npm install
 make verify        # the gate every pull request must pass (see docs/vnv.md)
 ```

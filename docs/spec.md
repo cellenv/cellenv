@@ -2,7 +2,7 @@
 
 `cellenv-envelope/1` is a published format with a conformance suite, not only a Python package. The
 normative document is
-[spec/cellenv-envelope-1/SPEC.md](https://github.com/SVAbel/cellenv/blob/main/spec/cellenv-envelope-1/SPEC.md);
+[spec/cellenv-envelope-1/SPEC.md](https://github.com/cellenv/cellenv/blob/main/spec/cellenv-envelope-1/SPEC.md);
 this page says why it exists and how to use it.
 
 ## Why
@@ -45,7 +45,7 @@ code cannot drift apart without a test going red.
 | `audit_verify` | What the hash chain catches (edits, deletions, renumbering, reordering, forged signatures) and where it says the break is |
 
 Writing an implementation in another language means porting the runner, about a hundred lines, not the
-cases. [`conformance.py`](https://github.com/SVAbel/cellenv/blob/main/packages/cellenv-envelope/src/cellenv_envelope/conformance.py)
+cases. [`conformance.py`](https://github.com/cellenv/cellenv/blob/main/packages/cellenv-envelope/src/cellenv_envelope/conformance.py)
 is the reference one.
 
 ## What it does not cover

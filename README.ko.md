@@ -9,7 +9,7 @@
 <p align="center"><a href="README.md">English</a> | <b>한국어</b></p>
 
 <p align="center">
-  <a href="https://github.com/SVAbel/cellenv/actions/workflows/core-ci.yml"><img src="https://github.com/SVAbel/cellenv/actions/workflows/core-ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/cellenv/cellenv/actions/workflows/core-ci.yml"><img src="https://github.com/cellenv/cellenv/actions/workflows/core-ci.yml/badge.svg" alt="CI"></a>
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/v/cellenv.svg" alt="PyPI"></a>
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/pyversions/cellenv.svg" alt="Python versions"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://svabel.github.io/cellenv/">문서 사이트</a> ·
+  <a href="https://cellenv.github.io/cellenv/">문서 사이트</a> ·
   <a href="docs/getting-started.md">시작하기</a> ·
   <a href="docs/concepts.md">개념</a> ·
   <a href="docs/cli.md">CLI</a> ·
@@ -71,7 +71,7 @@ JSON으로 읽고, `-p '{"channels": [27, 28]}'`나 `-p @params.json`은 객체 
 이번에는 채널 0을 막는 연구실 정책을 걸고, 아무것도 실행되기 전에 작업이 거절되는 것을 확인해 보세요.
 
 ```bash
-curl -O https://raw.githubusercontent.com/SVAbel/cellenv/main/examples/policies/lab-policy.example.json
+curl -O https://raw.githubusercontent.com/cellenv/cellenv/main/examples/policies/lab-policy.example.json
 cellenv run stim_response -P 'channels=[0,1]' --policy lab-policy.example.json
 # rejected before running: SAFETY_ENVELOPE: CHANNELS: ... channels blocked by policy ...: [0]
 ```
@@ -148,7 +148,7 @@ cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 ## 개발
 
 ```bash
-git clone https://github.com/SVAbel/cellenv && cd cellenv
+git clone https://github.com/cellenv/cellenv && cd cellenv
 make setup        # uv + npm
 make verify       # lint, 테스트, 예제, 라이선스 경계, proto, 종단 간 실행
 make dist-smoke   # wheel을 빌드해 새 venv에 설치하고 빠른 시작과 예제 실행

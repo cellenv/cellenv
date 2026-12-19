@@ -34,7 +34,7 @@ server, in each device agent and in `cellenv run`.
 | `blocked_channels` | [] | Never stimulated |
 | `health_tiers` | [[0, 1]] | `[min_health, scale]` pairs: amplitude and charge limits are multiplied by the scale of the highest tier at or below the culture's health. A scale of 0 stops stimulation |
 
-Missing fields take the defaults; unknown fields are an error. The JSON Schema is [proto/v1/envelope.schema.json](https://github.com/SVAbel/cellenv/blob/main/proto/v1/envelope.schema.json).
+Missing fields take the defaults; unknown fields are an error. The JSON Schema is [proto/v1/envelope.schema.json](https://github.com/cellenv/cellenv/blob/main/proto/v1/envelope.schema.json).
 
 ## Layers
 
@@ -71,5 +71,5 @@ Each admit and deny is appended to an `AuditLog`: `seq`, `prev` (hash of the pre
 and `hash`. With a key (`CELLENV_AUDIT_KEY` on the server), each entry is HMAC-signed. `verify_chain` returns
 the first bad entry; `cellenv show` and `cellenv-envelope verify` print it.
 
-See [examples/03_safety_envelope.py](https://github.com/SVAbel/cellenv/blob/main/examples/03_safety_envelope.py) for all of this in thirty lines.
-A way around any of these checks is a security issue: report it as [SECURITY.md](https://github.com/SVAbel/cellenv/blob/main/SECURITY.md) describes.
+See [examples/03_safety_envelope.py](https://github.com/cellenv/cellenv/blob/main/examples/03_safety_envelope.py) for all of this in thirty lines.
+A way around any of these checks is a security issue: report it as [SECURITY.md](https://github.com/cellenv/cellenv/blob/main/SECURITY.md) describes.

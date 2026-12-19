@@ -3,14 +3,14 @@
 [English](CONTRIBUTING.md) | [한국어](CONTRIBUTING.ko.md)
 
 도와주셔서 고맙습니다. 버그 제보, 새 템플릿, 장비 어댑터, 문서, 번역 모두 환영합니다.
-질문과 아이디어는 [Discussions](https://github.com/SVAbel/cellenv/discussions)나 이슈에 남겨 주세요.
+질문과 아이디어는 [Discussions](https://github.com/cellenv/cellenv/discussions)나 이슈에 남겨 주세요.
 
 ## 준비
 
 [uv](https://docs.astral.sh/uv/), Python 3.11 이상, 콘솔을 위한 Node 24가 필요합니다.
 
 ```bash
-git clone https://github.com/SVAbel/cellenv && cd cellenv
+git clone https://github.com/cellenv/cellenv && cd cellenv
 make setup         # uv sync + npm install
 make verify        # 모든 풀 리퀘스트가 통과해야 하는 검사 (docs/vnv.md)
 ```

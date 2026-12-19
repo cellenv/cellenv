@@ -9,7 +9,7 @@
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
 <p align="center">
-  <a href="https://github.com/SVAbel/cellenv/actions/workflows/core-ci.yml"><img src="https://github.com/SVAbel/cellenv/actions/workflows/core-ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/cellenv/cellenv/actions/workflows/core-ci.yml"><img src="https://github.com/cellenv/cellenv/actions/workflows/core-ci.yml/badge.svg" alt="CI"></a>
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/v/cellenv.svg" alt="PyPI"></a>
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/pyversions/cellenv.svg" alt="Python versions"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://svabel.github.io/cellenv/">Documentation</a> ·
+  <a href="https://cellenv.github.io/cellenv/">Documentation</a> ·
   <a href="docs/getting-started.md">Getting started</a> ·
   <a href="docs/concepts.md">Concepts</a> ·
   <a href="docs/cli.md">CLI</a> ·
@@ -74,7 +74,7 @@ Quote values with brackets (`'channels=[27,28]'`) so your shell passes them thro
 Now try a lab policy that blocks channel 0, and watch the job get rejected before anything runs:
 
 ```bash
-curl -O https://raw.githubusercontent.com/SVAbel/cellenv/main/examples/policies/lab-policy.example.json
+curl -O https://raw.githubusercontent.com/cellenv/cellenv/main/examples/policies/lab-policy.example.json
 cellenv run stim_response -P 'channels=[0,1]' --policy lab-policy.example.json
 # rejected before running: SAFETY_ENVELOPE: CHANNELS: ... channels blocked by policy ...: [0]
 ```
@@ -152,7 +152,7 @@ generated from the code. Layout and design: [docs/architecture.md](docs/architec
 ## Develop
 
 ```bash
-git clone https://github.com/SVAbel/cellenv && cd cellenv
+git clone https://github.com/cellenv/cellenv && cd cellenv
 make setup        # uv + npm
 make verify       # lint, tests, examples, license boundary, proto, end to end
 make dist-smoke   # build wheels, install them in a fresh venv, run the quickstart and examples
