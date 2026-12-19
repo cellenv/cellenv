@@ -12,4 +12,4 @@ pip install cellenv-cl            # on a CL1
 pip install "cellenv-cl[cl-sim]"  # off-device, with the cl-sdk simulator (non-commercial terms)
 ```
 
-Not affiliated with or endorsed by Cortical Labs. Part of the [Cellenv](https://github.com/SVAbel/cellenv). Apache-2.0.
+Not affiliated with or endorsed by Cortical Labs. Part of [Cellenv](https://github.com/SVAbel/cellenv). Apache-2.0.

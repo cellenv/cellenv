@@ -1,7 +1,7 @@
 [project]
 name = "cellenv-server"
 version = "0.1.0"
-description = "Lab server for the Cellenv: job queue, policy preflight, audit and the built-in console."
+description = "Lab server for Cellenv: job queue, policy preflight, audit and the built-in console."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"

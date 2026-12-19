@@ -1,90 +1,130 @@
-# cellenv (연구 트랙, 오픈소스 예정)
+# Cellenv
 
-설치형 Cellenv SDK와 설치형 콘솔 시안. 지금은 private이고, 아래 체크리스트를 마친 뒤 public으로 전환한다.
-호스팅 서비스(제품 트랙)는 별도 저장소 `mosa-cloud`에 있고, 이 저장소는 `mosa-cloud`를 참조하지 않는다.
+**Write a cultured-neuron experiment once, run it on a simulator or on real hardware, and never let a pulse
+exceed the safety limits in force.**
 
-```
-proto/v1/          계약: 작업·정책·결과 JSON 스키마, 에이전트 프로토콜(messages.md). 코드에서 생성 (make proto)
-packages/          cellenv-envelope (안전 범위), cellenv (템플릿·러너·Client·CLI), cellenv-protocol (에이전트 프로토콜·런타임)
-agents/            cellenv-agent-cl (CL1, `import cl`은 여기만), cellenv-agent-sim, _template (새 장비용)
-services/server    backend: 연구실 서버 cellenv-server (FastAPI + SQLite)
-web/console        frontend: 연구실 콘솔 (Vite + React + TS). app/ pages/ components/{safety,experiment,charts} api/ i18n/
-deploy/compose     Dockerfile, compose.yaml
-research/          연구 트랙 코드 (패키지는 여기를 import하지 않음)
-docs/              architecture.md, ops/operations.md
-scripts/           license_check.py, gen_proto.py
-```
+[한국어](README.ko.md) · [Getting started](docs/getting-started.md) · [Concepts](docs/concepts.md) ·
+[CLI](docs/cli.md) · [Examples](examples/) · [Roadmap](ROADMAP.md)
 
-흐름: 콘솔·CLI·`cellenv.Client` → `cellenv-server` (사전 판정, 대기열, 감사 체인) → 장비 에이전트 (자체 판정, 펄스별 Guard, 결과 업로드).
-내장 시뮬레이터 sim-01은 서버 안에서 돌고, 실기기는 `cellenv-agent-cl`이 서버로 나가는 연결 하나로 붙는다.
+Cellenv is an open-source SDK and lab server for experiments on living neural cultures grown on
+multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophysiology):
 
-## 빠른 시작 (uv + Python 3.12, Node 24)
+- **Templates.** An experiment is a versioned Python class with a typed parameter model. The same template
+  runs on the built-in simulator, on Cortical Labs' CL1 through an adapter, or on any device with a backend.
+- **Safety envelope.** Lab, project and template policies stack (the strictest limit wins) and narrow as a
+  culture's health score drops. Every pulse is checked twice: when the job is submitted and again just before
+  the device is touched. Denials carry a reason code.
+- **Provenance.** Each run writes a result package with a manifest, the parameters, the policy digest and a
+  hash-chained audit log of every admitted and denied pulse.
+- **Lab server and console.** `cellenv-server` queues jobs across devices and people, with roles, policy
+  approvals and a web console. Device agents connect out to it, so devices need no open ports.
 
-```bash
-make setup     # uv sync + npm install
-make test      # Python 테스트 50개 + 콘솔 타입 체크
-make license proto-check   # cl import 경계, proto/v1 최신 여부
-make e2e       # 자체 시뮬레이터로 stim_response 실행 + 감사 기록 검증
-make e2e-cl    # cl-sdk 시뮬레이터로 같은 템플릿 실행
-make start     # 콘솔 빌드 후 http://127.0.0.1:8700 에서 API + 콘솔 실행
-# 개발할 때는 터미널 두 개: make server (8700) / make console (5173)
-# 시뮬레이터 장비 에이전트 붙이기: uv run cellenv-server device add CL1-A → make agent TOKEN=<출력된 토큰>
-make package   # 배포용 wheel (cellenv-server에 콘솔 포함) → dist/
-make image     # 컨테이너 이미지 cellenv-server:local, make up 으로 실행
-```
+> **Not a medical device.** Cellenv does not replace your institution's ethics approval, the hardware
+> vendor's own limits, or a researcher's judgement. The policy numbers in `examples/` are format examples,
+> not validated safety limits.
 
-운영(설정, 데이터·백업, 재시작, 로그, 보안, 업그레이드)은 [docs/ops/operations.md](docs/ops/operations.md), 검증은 [docs/vnv.md](docs/vnv.md) (`make verify`), 구조는 [docs/architecture.md](docs/architecture.md).
-
-## 공개(public) 준비
-
-자세한 점검과 남은 결정은 [docs/release/open-source.md](docs/release/open-source.md).
-
-- [x] 루트와 각 패키지에 LICENSE(Apache-2.0), NOTICE, 제3자 고지(THIRD_PARTY_NOTICES.md)
-- [x] SECURITY, CONTRIBUTING(DCO), CODE_OF_CONDUCT, TRADEMARKS, CITATION.cff
-- [x] PyPI 메타데이터와 Trusted Publishing 릴리스 워크플로, `twine check --strict` 통과
-- [x] git 기록 비밀값 스캔
-- [x] PyPI 이름 5개 비어 있음 확인 (2026-12-18)
-- [x] 저작자 `myeongjin.ji`, 상표 검색 (KIPRIS·USPTO), 이름을 Mosa에서 Cellenv로 변경 (2026-12-19)
-- [ ] GitHub 저장소 이름 변경 (`mosa-sdk` → `cellenv`), GitHub·Hugging Face 조직 (`cellenv`)
-- [ ] 소속 기관 권리 귀속, 특허 출원 여부, Cortical Labs 서면 확인
-
-**의료기기가 아니다.** 기관 윤리 승인, 장비 회사의 한도, 연구자의 판단을 대체하지 않는다. `examples/policies`의 수치는
-형식 예시이며 검증된 안전 기준이 아니다.
-
-## 패키지 개요 (프로토타입 v3)
-
-| 패키지 | 내용 | 의존성 | 라이선스 |
-| --- | --- | --- | --- |
-| `cellenv-envelope/` | **안전 범위 핵심 축.** 정책 명세(`cellenv-envelope/1`), Guard(허용/거부와 사유 코드), 정책 교집합, 건강 점수 연동 축소, 배양체별 일일 누적 전하, 해시 체인·HMAC 감사 기록, CLI | 표준 라이브러리만 | Apache-2.0 |
-| `cellenv/` | 템플릿, Device/Backend 인터페이스, 자체 시뮬레이터(`sim`), 로컬 큐, 결과 형식(`cellenv-result/1`), CLI. 안전 검사는 cellenv-envelope로 제출 시(preflight)와 자극 시(admit) 두 번 | cellenv-envelope, pydantic, numpy | Apache-2.0 |
-| `cellenv-protocol/` | 에이전트 프로토콜 v1 메시지와 장비 에이전트 런타임 (나가는 WebSocket, 자체 판정, 결과 outbox 재전송, 리스 만료 시 자체 정지) | cellenv, websockets | Apache-2.0 |
-| `agents/cellenv-agent-cl/` | 기기의 `cl` API로 Device 구현과 `cellenv-agent-cl`. cl-sdk는 선택 설치(`[cl-sim]`)만 | cellenv, cellenv-protocol | 자체 코드 Apache-2.0, NOTICE 참고 |
-
-## 확인한 것 (2026-12-17)
-
-- cellenv-envelope: 테스트 8개 통과 (사유 코드, 정책 교집합·직렬화·digest, 속도·실행 예산, 재시작 후에도 유지되는 배양체 일일 예산, 건강 점수 축소·중단, 부작용 없는 preflight, 감사 기록 변조·삭제·잘못된 키 탐지).
-- cellenv: 테스트 8개 통과. 연구실 정책으로 제출 단계 거절, 같은 배양체의 두 번째 작업이 일일 예산으로 거절, 결과 폴더의 `audit.jsonl` 체인 검증과 `manifest.json`의 `safety` 항목 확인.
-- cellenv-cl: cl-sdk 1.0.1 시뮬레이터에서 테스트 2개 통과.
-- 실기기(CL1)에서는 실행하지 않았다. `examples/policies/lab-policy.example.json`의 수치는 형식 예시이며 검증된 안전 기준이 아니다.
-
-## 실행
+## Quickstart (simulator, about a minute)
 
 ```bash
-# 서버에 붙어서 (콘솔과 같은 API)
+pip install cellenv          # Python 3.11+
+cellenv doctor               # checks Python, the simulator and installed templates
+cellenv templates
+cellenv run stim_response -P 'channels=[27,28]' -P trials=20 --seed 1
+cellenv show <job id printed above>    # result, safety summary, audit chain
+```
+
+Quote values with brackets (`'channels=[27,28]'`) so your shell passes them through. `-P key=value` reads
+`value` as JSON when it can; `-p '{"channels": [27, 28]}'` or `-p @params.json` take a whole object.
+
+Now try a lab policy that blocks channel 0, and watch the job get rejected before anything runs:
+
+```bash
+curl -O https://raw.githubusercontent.com/SVAbel/cellenv/main/examples/policies/lab-policy.example.json
+cellenv run stim_response -P 'channels=[0,1]' --policy lab-policy.example.json
+# rejected before running: SAFETY_ENVELOPE: CHANNELS: ... channels blocked by policy ...: [0]
+```
+
+## From Python
+
+```python
+from cellenv import LocalRunner, load_backend
+from cellenv.templates import get
+
+runner = LocalRunner(load_backend("sim"), out_root="cellenv-runs", device_options={"seed": 1})
+job = runner.submit(get("stim_response"), channels=[27, 28], trials=10)   # QUEUED, or REJECTED with a reason
+job = runner.run_all()[0]
+print(job.state, job.summary["response_probability"], job.output_dir)
+```
+
+Your own experiment is a small class. See [Writing templates](docs/writing-templates.md) and
+[examples/02_custom_template.py](examples/02_custom_template.py):
+
+```python
+from cellenv import Pulse, Template, TemplateConfig
+
+class Config(TemplateConfig):
+    channels: list[int]
+    pulses: int = 10
+
+class Burst(Template[Config]):
+    """Stimulate, then count the spikes in the next 50 ms."""
+    id = "burst"
+    Config = Config
+
+    def run(self, ctx):
+        counts = []
+        for _ in range(ctx.config.pulses):
+            ctx.stim(ctx.config.channels, Pulse(width_us=200, amplitude_ua=1.0))   # checked by the envelope
+            counts.append(int(ctx.observe(0.05).counts.sum()))
+            ctx.observe(0.5)
+        return {"spikes": counts}
+```
+
+```bash
+cellenv run burst -t burst.py -P 'channels=[5]'
+```
+
+## Lab server and console
+
+```bash
+pip install cellenv-server
+cellenv-server                               # API and console on http://127.0.0.1:8700, simulator sim-01 included
 cellenv login http://127.0.0.1:8700
-cellenv check stim_response -p '{"channels":[7,27],"amplitude_ua":3}'    # 제출 전 판정과 수정 제안
-cellenv submit stim_response -p '{"channels":[27,28]}' --device sim-01 --wait
-cellenv jobs
-
-# 서버 없이 로컬에서
-pip install -e packages/cellenv-envelope -e packages/cellenv-core
-cellenv-envelope show examples/policies/lab-policy.example.json --health 0.6   # 건강 0.6일 때 실제 적용 범위
-cellenv run stim_response -p '{"channels":[27,28],"trials":20}' --seed 1
-cellenv-envelope verify cellenv-runs/<run>/audit.jsonl                         # 감사 기록 무결성
-
-# CL 어댑터: CL1에서는 기기 내장 cl 사용, PC에서는 시뮬레이터 선택 설치
-pip install -e "agents/cellenv-agent-cl[cl-sim]"
-CL_SDK_ACCELERATED_TIME=1 CL_SDK_VISUALISATION=0 cellenv run stim_response -p '{"channels":[27,28],"trials":10}' --backend cl
+cellenv check stim_response -P 'channels=[27,28]' -P amplitude_ua=3    # every check, the layer behind it, and a fix
+cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 ```
 
-Apache-2.0. 라이선스 판단은 법률 자문이 아니다. 남은 확인 항목은 docs/release/open-source.md.
+Containers, configuration, backups, upgrades and security: [docs/ops/operations.md](docs/ops/operations.md)
+(Korean for now). The console UI is in Korean in v0.1; English is planned for v0.2.
+
+## Packages
+
+| Package | What it is | Depends on |
+| --- | --- | --- |
+| [`cellenv-envelope`](packages/cellenv-envelope) | Policies, per-pulse guard, cumulative budgets, hash-chained audit log | Standard library only |
+| [`cellenv`](packages/cellenv-core) | Templates, simulator, runner, result format, `Client`, `cellenv` CLI | cellenv-envelope, pydantic, numpy |
+| [`cellenv-protocol`](packages/cellenv-protocol) | Agent protocol v1 and the device-agent runtime (`cellenv-agent`) | cellenv, websockets |
+| [`cellenv-server`](services/server) | Lab server: queue, devices, cultures, users, policies, console | cellenv, cellenv-protocol, FastAPI |
+| [`cellenv-cl`](agents/cellenv-agent-cl) | Adapter for Cortical Labs' `cl` API (CL1 or its simulator) | cellenv, cellenv-protocol |
+
+The contracts (job, policy and result JSON Schemas, agent messages) live in [proto/v1](proto/v1) and are
+generated from the code. Layout and design: [docs/architecture.md](docs/architecture.md).
+
+## Develop
+
+```bash
+git clone https://github.com/SVAbel/cellenv && cd cellenv
+make setup        # uv + npm
+make verify       # lint, tests, examples, license boundary, proto, end to end
+make dist-smoke   # build wheels, install them in a fresh venv, run the quickstart and examples
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) (DCO sign-off; safety changes need a failing test first) and
+[SECURITY.md](SECURITY.md) (a way around a policy is a security issue).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The name "Cellenv" is not licensed with the code: see [TRADEMARKS.md](TRADEMARKS.md).
+Cortical Labs' `cl-sdk` is an optional install under its own license and is not redistributed here.
+If you use Cellenv in research, please cite it ([CITATION.cff](CITATION.cff)).

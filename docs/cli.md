@@ -1,0 +1,61 @@
+# CLI reference
+
+`cellenv --help` and `cellenv <command> --help` print the same, from the installed version.
+
+Exit codes: `0` success, `1` the run or request failed, `2` rejected (invalid parameters, a safety check,
+or a command-line mistake), `130` interrupted.
+
+## Parameters
+
+Commands that take a template accept both, merged in this order:
+
+- `-p '{"channels": [27, 28], "trials": 20}'` or `-p @params.json`: a JSON object.
+- `-P key=value`, repeatable: `value` is read as JSON when it parses (`27`, `[27,28]`, `true`), else as a
+  string. Quote brackets for your shell: `-P 'channels=[27,28]'`.
+
+## Local commands (no server)
+
+| Command | Does |
+| --- | --- |
+| `cellenv templates [--json] [-t FILE]` | Installed templates: id@version, stimulates or records, default duration, title |
+| `cellenv schema TEMPLATE [-t FILE]` | JSON Schema of the parameters and the template's envelope |
+| `cellenv run TEMPLATE [params] [options]` | Run once and write a result package |
+| `cellenv runs [--out DIR] [--limit N]` | Local runs, newest first |
+| `cellenv show RUN [--json] [--out DIR]` | One run: state, device, parameters, charge, policy, audit chain, summary, files. `RUN` is a job id, its first characters, or a folder |
+| `cellenv doctor` | Python, installed packages, backends, templates, a simulator smoke run, the saved server login |
+
+`cellenv run` options:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--backend NAME` | `sim` | Device backend; adapters add more (`cl` with `cellenv-cl`) |
+| `--seed N` | random | Simulator seed |
+| `--policy FILE` | none | Lab policy (`cellenv-envelope/1`), intersected with the template's envelope |
+| `--health X` | `1.0` | Culture health score, 0 to 1; health tiers in the policy narrow limits |
+| `--culture ID` | `unassigned` | Culture id for per-culture daily charge budgets |
+| `-t, --template-file FILE` | | Load templates from a Python file (repeatable) |
+| `--out DIR` | `cellenv-runs` | Where result packages go (`CELLENV_RUNS_DIR`) |
+| `--json` | | One JSON line instead of the readable summary |
+
+## Server commands
+
+| Command | Does |
+| --- | --- |
+| `cellenv login URL [--token T]` | Check and save the server address and token (`~/.config/cellenv/config.json`, mode 600) |
+| `cellenv check TEMPLATE [params] [--device D] [--culture C] [--project P]` | Preflight only: every check, the layer that set its limit, and a one-parameter fix when there is one |
+| `cellenv submit TEMPLATE [params] [--device D] ... [--wait]` | Submit; with `--wait`, block until it ends and print the summary |
+| `cellenv jobs [--state S] [--limit N]` | Jobs on the server |
+| `cellenv job ID` / `cancel ID [--reason R]` / `download ID [-o FILE]` | One job, cancel it, download its result bundle |
+
+`CELLENV_URL` and `CELLENV_TOKEN` override the saved login; `CELLENV_CONFIG` moves the file.
+
+## Other commands
+
+| Command | Package | Does |
+| --- | --- | --- |
+| `cellenv-envelope show POLICY [--health X]` | cellenv-envelope | A policy as in force at a health score, with its digest |
+| `cellenv-envelope combine A B ...` | cellenv-envelope | Intersection of policies |
+| `cellenv-envelope verify AUDIT.jsonl [--key K]` | cellenv-envelope | Check an audit hash chain (and HMAC signatures) |
+| `cellenv-server` | cellenv-server | Lab server; `cellenv-server device add NAME` prints an agent token |
+| `cellenv-agent --backend sim ...` | cellenv-protocol | A device agent for any installed backend |
+| `cellenv-agent-cl` | cellenv-cl | The agent on a CL1 |

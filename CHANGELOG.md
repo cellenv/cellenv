@@ -5,6 +5,13 @@
 ## [Unreleased]
 
 ### Added
+- CLI: `cellenv --version`, `-P key=value` (JSON values), `cellenv runs`, `cellenv show`, `cellenv doctor`, `cellenv run --policy/--health/--culture/--json`, readable errors with exit code 2 instead of tracebacks.
+- User templates without forking: `cellenv run -t my_template.py` and the `cellenv.templates` entry point (`cellenv.templates.register/get/load_template_file`).
+- Examples 01-04 (simulator quickstart, custom template, safety envelope, server client), run in CI.
+- English README and guides in `docs/` (getting started, concepts, CLI, safety envelope, writing templates, writing backends), `ROADMAP.md`. The Korean README is `README.ko.md`.
+- `make dist-smoke`: builds the wheels, installs them in a fresh venv and runs the quickstart, examples and a server. CI runs it on Python 3.11 and 3.14 (Linux) and 3.12 (macOS); the release workflow runs it on the files it publishes.
+- Issue templates (bug, feature, new device adapter) and a pull request checklist.
+- `make lint` (ruff, configured in `pyproject.toml`) in `make verify` and CI.
 - `cellenv-server` 0.1.0: 설치형 로컬 서버 (FastAPI). 작업 제출·조회, 결과 manifest, 감사 체인 검증, 정책, 장비 API (`/api/v1`).
 - 작업 기록 SQLite 저장과 재시작 복구, 배양체 일일 예산 파일 저장.
 - JSON 로그와 요청 ID, `/health`·`/ready`, API 토큰 인증, 감사 기록 HMAC 서명 설정.
@@ -15,6 +22,8 @@
 - 공개 준비: LICENSE·NOTICE·제3자 고지, SECURITY·CONTRIBUTING·CODE_OF_CONDUCT·TRADEMARKS·CITATION, PyPI 메타데이터, 릴리스 워크플로, `make license-report`.
 
 ### Changed
+- Built-in template titles are English; the console keeps Korean names through its i18n table.
+- `cellenv run` prints a readable summary; `--json` keeps the one-line JSON output.
 - 저장소를 `packages/` (라이브러리) + `services/server`, `web/console` (애플리케이션) 구조로 정리.
 - 연구실 정책 예시를 `examples/policies/lab-policy.example.json`으로 이동.
 
