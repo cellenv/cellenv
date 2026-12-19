@@ -23,7 +23,7 @@ template on the simulator, watches the envelope reject an unsafe job, and verifi
 
 Goal: someone outside the project can build an adapter for their own device and contribute it.
 
-- [ ] Documentation site (MkDocs) with an API reference generated from docstrings
+- [x] Documentation site (MkDocs) with an API reference generated from docstrings
 - [x] English console, with a Korean/English switch
 - [x] Hugging Face: an envelope playground Space and a dataset of simulator runs (CC-BY-4.0)
 - [x] A closed-loop template (`activity_clamp`)

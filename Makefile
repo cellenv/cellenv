@@ -1,4 +1,4 @@
-.PHONY: verify examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e e2e-cl server agent console build start package image up mockups
+.PHONY: docs docs-serve notebooks verify examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e e2e-cl server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -15,6 +15,11 @@ examples:  ## run examples/01-03 (04 needs a server: python examples/04_server_c
 	@echo "examples: ok"
 dist-smoke:  ## build wheels, install them in a fresh venv, run the quickstart, examples and server+client
 	uv run python scripts/dist_smoke.py $(if $(PY),--python $(PY))
+docs:  ## build the documentation site into site/ (strict: a broken link fails)
+	uv sync --all-packages --all-extras --group docs
+	uv run --group docs mkdocs build
+docs-serve:  ## the documentation site at http://127.0.0.1:8000, reloading as you edit
+	uv run --group docs mkdocs serve
 notebooks:  ## run examples/notebooks (INPLACE=1 saves the figures back into them)
 	uv sync --all-packages --all-extras --group notebooks
 	uv run --group notebooks python scripts/run_notebooks.py $(if $(INPLACE),--inplace)

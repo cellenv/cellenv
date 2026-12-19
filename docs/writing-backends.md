@@ -11,7 +11,7 @@ cellenv doctor                      # my_device is listed under backends
 
 It writes the package, the `cellenv.backends` entry point, an agent script, a `Device` with one `TODO` per
 call, and a test that runs the built-in templates on your device once those calls work.
-[agents/_template](../agents/_template) is the same thing inside this repository.
+[agents/_template](https://github.com/SVAbel/cellenv/blob/main/agents/_template) is the same thing inside this repository.
 
 ## The interface
 
