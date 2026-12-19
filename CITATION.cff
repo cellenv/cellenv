@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Cellenv in your research, please cite it as below."
+title: "Cellenv: vendor-neutral experiment templates, safety envelope and audit for cultured-neuron hardware"
+type: software
+authors:
+  - name: "myeongjin.ji"
+    email: mjinttt@gmail.com
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/SVAbel/cellenv"
+keywords:
+  - organoid intelligence
+  - biocomputing
+  - multi-electrode array
+  - neural stimulation safety
+  - reproducibility

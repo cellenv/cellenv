@@ -1,0 +1,66 @@
+name: core-ci
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: uv sync --all-packages
+      - run: make lint
+      - run: make test-py
+      - run: make examples
+      - run: make e2e
+      - run: make proto-check
+      - run: python3 scripts/check_versions.py
+
+  # What a user gets from PyPI: wheels in a fresh venv, README quickstart, examples, server + client.
+  dist-smoke:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.11" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: ubuntu-latest, python: "3.14" }
+          - { os: macos-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.12" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: uv python install ${{ matrix.python }}
+      - run: uv run --no-project python scripts/dist_smoke.py --python ${{ matrix.python }}
+
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f deploy/compose/Dockerfile -t cellenv-server:ci .
+      - name: container answers /api/v1/ready
+        run: |
+          docker run -d --name cellenv -p 8700:8700 -e CELLENV_API_TOKEN=ci-token \
+            -v "$PWD/examples/policies:/policies:ro" -e CELLENV_POLICY_FILE=/policies/lab-policy.example.json cellenv-server:ci
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8700/api/v1/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8700/api/v1/ready
+          docker logs cellenv | tail -20

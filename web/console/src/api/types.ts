@@ -1,0 +1,106 @@
+// Shapes returned by cellenv-server /api/v1 (services/server). Kept by hand; proto/v1 has the JSON schemas.
+export type JobState = 'QUEUED' | 'ASSIGNED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'REJECTED' | 'CANCELLED'
+
+export interface Me { id: string; name: string; role: 'researcher' | 'approver' | 'operator' | 'admin'; can: string[]; lab: string }
+
+export interface TemplateInfo {
+  id: string; version: string; title: string; description: string; stimulates: boolean
+  estimated_duration_s: number | null; channels: { param: 'channels' | 'input_channels'; min: number | null; max: number | null } | null
+  params: { properties: Record<string, ParamSchema>; required?: string[] }
+  envelope: Record<string, unknown> | null
+}
+export interface ParamSchema {
+  type?: string; title?: string; description?: string; default?: unknown; minimum?: number; maximum?: number
+  exclusiveMinimum?: number; exclusiveMaximum?: number; enum?: unknown[]; items?: ParamSchema; anyOf?: ParamSchema[]
+  minItems?: number; maxItems?: number
+}
+
+export interface Device {
+  id: string; name: string; kind: string; driver: 'inproc' | 'agent'; enabled: boolean
+  status: 'online' | 'unreachable' | 'never_connected' | 'disabled'; last_seen: number | null
+  agent_version: string | null; templates: Record<string, string> | null; running_job: string | null
+  queue?: { position: number; ahead: number; wait_s: number }
+}
+export interface Culture {
+  id: string; label: string; device_id: string; plated_at: number | null; health: number | null
+  status: 'active' | 'resting' | 'degraded' | 'retired'; simulated: boolean; rest_until: number; notes: string | null
+  budget?: { used_nc: number; cap_nc: number | null; pct: number | null }
+  history?: { ts: number; health: number; job_id: string | null }[]
+}
+
+export interface Check {
+  code: string; ok: boolean; value: unknown; limit: unknown; unit: string; source: string[]; message: string
+  blocked?: number[]; selected?: number[]; blocked_by_policy?: number[]; step?: number
+}
+export interface Fix { param: string; value: unknown }
+export interface Validation {
+  allowed: boolean; denied: string[]; checks: Check[]; spec_errors: string[]
+  template: { id: string; version: string }
+  device: { id: string; name: string; status: string; kind: string }
+  culture: { id: string; label: string; health: number | null; status: string }
+  layers: { kind: string; name: string; digest: string }[]
+  policy: { id: string; version: string; digest: string } | null
+  estimate: { pulses: number; charge_nc: number; duration_s: number } | null
+  budget: { culture: string; used_nc: number; added_nc: number; cap_nc: number | null } | null
+  queue?: { position: number; ahead: number; wait_s: number }
+  fixes: Record<string, Fix>
+}
+
+export interface JobEvent { seq: number; ts: number; kind: string; data: Record<string, unknown> }
+export interface Job {
+  id: string; template: string; template_version: string; params: Record<string, unknown>
+  device_id: string; device_name: string | null; culture_id: string; culture_label: string | null; project: string | null
+  state: JobState; code: string | null; error: string | null; simulated: boolean; cancel_requested: boolean
+  estimate_s: number | null; charge_nc: number | null; progress: { phase: string; done: number; total: number } | null
+  created_by: string; created_at: number; assigned_at: number | null; acked_at: number | null
+  started_at: number | null; ended_at: number | null; lease_until: number | null
+  summary: Record<string, unknown> | null; manifest: Manifest | null
+  policy: { digest: string | null; layers: { kind: string; name: string; digest: string }[]; denied: string[] }
+  queue?: { position: number; wait_s: number; culture_rest_s?: number }
+  events?: JobEvent[]
+  provenance?: Provenance | null
+}
+/** Fixed when the job is assigned: what research analysis needs on every run. */
+export interface Provenance {
+  culture: { id: string; label: string; health: number | null; div_days: number | null }
+  stimulation_before_nc: { today: number; yesterday: number }
+  device: { id: string; name: string; kind: string | null; driver: string | null; backend: string | null; agent_version: string | null }
+  template: { id: string; version: string }
+  policy_digest: string | null
+  server_version: string
+}
+export interface Manifest {
+  format: string; state: string; files: { name: string; bytes: number; sha256: string }[]
+  total_charge_nc?: number; safety?: { policy: { id: string; version: string; digest: string }; audit_head: string; denied?: number }
+  [k: string]: unknown
+}
+export interface ChainStatus { ok: boolean; broken_at: number | null; entries: number; head: string | null; signed: boolean; checked_at?: number }
+export interface AuditEntry {
+  seq: number; ts: number; stage: string; job_id: string | null; culture_id: string | null
+  decision: 'pass' | 'deny' | 'record'; code: string | null; message: string; hash: string; data?: Record<string, unknown>
+}
+export interface Results {
+  job: Job; summary: Record<string, unknown> | null; manifest: Manifest | null
+  baseline_pre: Record<string, unknown> | null; baseline_post: Record<string, unknown> | null
+  heat: { values: number[] | null; kind: string; stim_channels: number[] }
+  trials: number[]; previous: { id: string; summary: Record<string, unknown> | null; trials: number[] } | null
+  audit: AuditEntry[]; job_chain: (ChainStatus & { allowed: number; denied: number }) | null
+}
+
+export interface Overview {
+  counts: Partial<Record<JobState, number>>; running: Job[]; queue: { length: number; wait_s: number }
+  rejected_today: Record<string, number>; cultures: Culture[]; devices: Device[]; recent: Job[]
+  last_rejected: Job | null; chain: ChainStatus
+}
+
+export interface PolicyVersion {
+  id: string; scope: string; name: string; version: string; body: Record<string, unknown>; digest: string
+  status: 'pending' | 'approved' | 'rejected' | 'superseded'; proposed_by: string; proposer_name?: string; reason: string
+  decided_by: string | null; decider_name?: string; decision_note: string | null; created_at: number; decided_at: number | null
+}
+export interface PolicyDiff {
+  policy: PolicyVersion; against: PolicyVersion | null
+  changes: { field: string; before: unknown; after: unknown }[]; queued_jobs: number
+}
+export interface StackRow { item: string; unit: string; layers: (unknown | null)[]; effective: unknown; source: string[] }
+export interface Stack { layers: { kind: string; name: string; digest: string }[]; rows: StackRow[]; effective: Record<string, unknown> }

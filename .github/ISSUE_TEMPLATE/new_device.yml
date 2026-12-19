@@ -1,0 +1,27 @@
+name: New device adapter
+description: Propose or announce a backend for another device
+labels: [adapter]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device and vendor
+    validations: { required: true }
+  - type: textarea
+    id: api
+    attributes:
+      label: How the device is controlled
+      description: Its SDK or protocol, and its license. Do not paste vendor code.
+    validations: { required: true }
+  - type: textarea
+    id: limits
+    attributes:
+      label: Hardware limits
+      description: Amplitude, width, channels, rates the device itself enforces.
+  - type: checkboxes
+    id: plan
+    attributes:
+      label: Plan
+      options:
+        - label: I will maintain the adapter
+        - label: I can run the standard templates on the real device

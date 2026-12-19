@@ -1,0 +1,170 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/logo.png" alt="Cellenv 로고: 보호 링 안의 배양 접시와 전극 격자" width="120">
+</p>
+
+<h1 align="center">Cellenv</h1>
+
+<p align="center"><i>배양 신경세포 실험을 한 번 작성해 시뮬레이터와 실기기에서 그대로 돌리고,<br>어떤 펄스도 적용 중인 안전 한도를 넘지 않게 합니다.</i></p>
+
+<p align="center"><a href="README.md">English</a> | <b>한국어</b></p>
+
+<p align="center">
+  <a href="https://github.com/SVAbel/cellenv/actions/workflows/core-ci.yml"><img src="https://github.com/SVAbel/cellenv/actions/workflows/core-ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/v/cellenv.svg" alt="PyPI"></a>
+  <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/pyversions/cellenv.svg" alt="Python versions"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+  <a href="https://huggingface.co/spaces/cellenv/envelope-playground"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Space-envelope%20playground-yellow.svg" alt="Hugging Face Space"></a>
+  <a href="https://huggingface.co/datasets/cellenv/sim-runs"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-sim--runs-yellow.svg" alt="Hugging Face dataset"></a>
+</p>
+
+<p align="center">
+  <a href="docs/getting-started.md">시작하기</a> ·
+  <a href="docs/concepts.md">개념</a> ·
+  <a href="docs/cli.md">CLI</a> ·
+  <a href="docs/safety-envelope.md">안전 범위</a> ·
+  <a href="examples/">예제</a> ·
+  <a href="ROADMAP.md">로드맵</a>
+</p>
+
+Cellenv는 다전극 어레이(MEA) 위에서 자라는 살아 있는 신경 배양체 실험(오가노이드 지능, 바이오컴퓨팅, 체외 전기생리)을 위한
+오픈소스 SDK이자 연구실 서버입니다.
+
+- **템플릿.** 실험은 타입이 있는 파라미터 모델을 가진, 버전이 붙은 Python 클래스입니다. 같은 템플릿이 내장 시뮬레이터,
+  어댑터를 통한 Cortical Labs CL1, 백엔드만 있으면 어떤 장비에서도 돌아갑니다.
+- **안전 범위(safety envelope).** 연구실, 프로젝트, 템플릿 정책이 겹쳐 쌓이고(가장 엄격한 한도가 이깁니다), 배양체 건강 점수가
+  떨어지면 범위가 좁아집니다. 모든 펄스는 작업을 제출할 때와 장비를 건드리기 직전에 두 번 검사되고, 거절에는 사유 코드가 붙습니다.
+- **출처 기록.** 실행마다 manifest, 파라미터, 정책 digest, 허용·거절된 모든 펄스의 해시 체인 감사 기록이 담긴 결과 패키지를 남깁니다.
+- **연구실 서버와 콘솔.** `cellenv-server`가 여러 장비와 사람의 작업을 대기열로 관리하고, 역할, 정책 승인, 웹 콘솔을 제공합니다.
+  장비 에이전트가 서버로 나가는 연결을 맺기 때문에 장비 쪽에 열린 포트가 필요 없습니다.
+
+> **의료기기가 아닙니다.** Cellenv는 소속 기관의 윤리 승인, 장비 회사의 자체 한도, 연구자의 판단을 대신하지 않습니다.
+> `examples/`의 정책 수치는 형식 예시이며 검증된 안전 기준이 아닙니다.
+
+## 스크린샷
+
+모든 이미지는 실제 출력이며 `scripts/docs/screenshots.py`로 다시 만들 수 있습니다.
+
+| 시뮬레이터에서 실험 실행 | 실행 전에 거절 |
+|---|---|
+| ![cellenv run stim_response가 요약을 출력하고, cellenv show가 템플릿, 장비, 정책 digest, 전하량, 감사 체인을 보여 줌](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/quickstart.png) | ![범위를 벗어난 진폭과 모르는 파라미터는 필드 이름과 함께 거절되고, 차단된 채널과 건강 점수로 줄어든 진폭 한도는 사유 코드와 함께 거절됨](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/safety.png) |
+| **템플릿 목록과 설치 점검** | **브라우저에서 안전 범위 체험** |
+| ![cellenv templates가 baseline, reservoir_features, stim_response를 보여 주고 cellenv doctor가 Python, 패키지, 백엔드, 시뮬레이터를 점검](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/templates.png) | [![Hugging Face의 envelope playground: 정책 세 겹, 자극 계획, 검사마다 한도를 정한 계층, 해시 체인](https://raw.githubusercontent.com/SVAbel/cellenv/main/docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): 정책을 쌓고 자극을 계획하고 감사 기록을 변조해 보는 것까지 브라우저 안에서 |
+
+## 빠른 시작 (시뮬레이터, 약 1분)
+
+```bash
+pip install cellenv          # Python 3.11 이상
+cellenv doctor               # Python, 시뮬레이터, 설치된 템플릿 점검
+cellenv templates
+cellenv run stim_response -P 'channels=[27,28]' -P trials=20 --seed 1
+cellenv show <위에 출력된 작업 id>    # 결과, 안전 요약, 감사 체인
+```
+
+대괄호가 들어간 값(`'channels=[27,28]'`)은 셸이 그대로 넘기도록 따옴표로 감싸 주세요. `-P key=value`는 `value`를 가능하면
+JSON으로 읽고, `-p '{"channels": [27, 28]}'`나 `-p @params.json`은 객체 전체를 받습니다.
+
+이번에는 채널 0을 막는 연구실 정책을 걸고, 아무것도 실행되기 전에 작업이 거절되는 것을 확인해 보세요.
+
+```bash
+curl -O https://raw.githubusercontent.com/SVAbel/cellenv/main/examples/policies/lab-policy.example.json
+cellenv run stim_response -P 'channels=[0,1]' --policy lab-policy.example.json
+# rejected before running: SAFETY_ENVELOPE: CHANNELS: ... channels blocked by policy ...: [0]
+```
+
+## Python에서
+
+```python
+from cellenv import LocalRunner, load_backend
+from cellenv.templates import get
+
+runner = LocalRunner(load_backend("sim"), out_root="cellenv-runs", device_options={"seed": 1})
+job = runner.submit(get("stim_response"), channels=[27, 28], trials=10)   # QUEUED, 또는 사유와 함께 REJECTED
+job = runner.run_all()[0]
+print(job.state, job.summary["response_probability"], job.output_dir)
+```
+
+직접 만드는 실험은 작은 클래스 하나입니다. [템플릿 작성](docs/writing-templates.md)과
+[examples/02_custom_template.py](examples/02_custom_template.py)를 참고하세요.
+
+```python
+from cellenv import Pulse, Template, TemplateConfig
+
+class Config(TemplateConfig):
+    channels: list[int]
+    pulses: int = 10
+
+class Burst(Template[Config]):
+    """자극한 뒤 다음 50 ms 동안의 스파이크를 센다."""
+    id = "burst"
+    Config = Config
+
+    def run(self, ctx):
+        counts = []
+        for _ in range(ctx.config.pulses):
+            ctx.stim(ctx.config.channels, Pulse(width_us=200, amplitude_ua=1.0))   # 안전 범위가 검사
+            counts.append(int(ctx.observe(0.05).counts.sum()))
+            ctx.observe(0.5)
+        return {"spikes": counts}
+```
+
+```bash
+cellenv run burst -t burst.py -P 'channels=[5]'
+```
+
+## 연구실 서버와 콘솔
+
+```bash
+pip install cellenv-server
+cellenv-server                               # http://127.0.0.1:8700 에 API와 콘솔, 시뮬레이터 sim-01 포함
+cellenv login http://127.0.0.1:8700
+cellenv check stim_response -P 'channels=[27,28]' -P amplitude_ua=3    # 모든 검사, 한도를 정한 계층, 고치는 방법
+cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
+```
+
+컨테이너, 설정, 백업, 업그레이드, 보안은 [docs/ops/operations.md](docs/ops/operations.md)에 있습니다.
+v0.1의 콘솔 화면은 한국어이고, 영어는 v0.2에 추가할 예정입니다.
+
+## 패키지
+
+| 패키지 | 내용 | 의존성 |
+| --- | --- | --- |
+| [`cellenv-envelope`](packages/cellenv-envelope) | 정책, 펄스별 Guard, 누적 예산, 해시 체인 감사 기록 | 표준 라이브러리만 |
+| [`cellenv`](packages/cellenv-core) | 템플릿, 시뮬레이터, 러너, 결과 형식, `Client`, `cellenv` CLI | cellenv-envelope, pydantic, numpy |
+| [`cellenv-protocol`](packages/cellenv-protocol) | 에이전트 프로토콜 v1과 장비 에이전트 런타임(`cellenv-agent`) | cellenv, websockets |
+| [`cellenv-server`](services/server) | 연구실 서버: 대기열, 장비, 배양체, 사용자, 정책, 콘솔 | cellenv, cellenv-protocol, FastAPI |
+| [`cellenv-cl`](agents/cellenv-agent-cl) | Cortical Labs `cl` API 어댑터 (CL1 또는 그 시뮬레이터) | cellenv, cellenv-protocol |
+
+계약(작업, 정책, 결과 JSON Schema와 에이전트 메시지)은 코드에서 생성되어 [proto/v1](proto/v1)에 있습니다.
+구조와 설계는 [docs/architecture.md](docs/architecture.md)를 보세요.
+
+## 개발
+
+```bash
+git clone https://github.com/SVAbel/cellenv && cd cellenv
+make setup        # uv + npm
+make verify       # lint, 테스트, 예제, 라이선스 경계, proto, 종단 간 실행
+make dist-smoke   # wheel을 빌드해 새 venv에 설치하고 빠른 시작과 예제 실행
+make start        # 콘솔을 빌드하고 http://127.0.0.1:8700 에서 API와 콘솔 실행
+```
+
+[CONTRIBUTING.ko.md](CONTRIBUTING.ko.md)(DCO 서명, 안전 관련 변경은 먼저 실패하는 테스트가 필요)와
+[SECURITY.ko.md](SECURITY.ko.md)(정책을 우회하는 방법은 보안 문제)를 참고하세요. 검증 기준은 [docs/vnv.md](docs/vnv.md)에 있습니다.
+
+## 데이터와 데모
+
+- [cellenv/sim-runs](https://huggingface.co/datasets/cellenv/sim-runs): 내장 템플릿의 시뮬레이터 실행 104개, 시행 2,160개.
+  [hf/dataset/generate.py](hf/dataset/generate.py)로 똑같이 다시 만들 수 있습니다 (CC-BY-4.0).
+- [cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): 실제 `cellenv-envelope` wheel을
+  Pyodide에서 실행합니다.
+
+## 프로젝트
+
+[운영 규칙](GOVERNANCE.ko.md) · [기여 안내](CONTRIBUTING.ko.md) · [행동 강령](CODE_OF_CONDUCT.ko.md) ·
+[보안](SECURITY.ko.md) · [변경 기록](CHANGELOG.md) · [로드맵](ROADMAP.md)
+
+## 라이선스
+
+Apache-2.0입니다. [LICENSE](LICENSE), [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 보세요.
+"Cellenv"라는 이름은 코드와 함께 라이선스되지 않습니다. [TRADEMARKS.md](TRADEMARKS.md)를 보세요.
+Cortical Labs의 `cl-sdk`는 자체 라이선스를 따르는 선택 설치이며 이 저장소에서 재배포하지 않습니다.
+연구에 Cellenv를 쓰셨다면 인용해 주세요 ([CITATION.cff](CITATION.cff)).

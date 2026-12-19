@@ -1,0 +1,421 @@
+"""cellenv: run experiment templates on a simulator or a device, locally or through a Cellenv server.
+
+Local (no server needed):
+  cellenv templates                                     list installed templates
+  cellenv schema stim_response                          parameters and safety envelope of one template
+  cellenv run stim_response -P channels=[27,28] -P trials=20 --seed 1
+  cellenv run stim_response -p @params.json --policy lab-policy.json
+  cellenv run my_protocol --template-file my_protocol.py
+  cellenv runs                                          past local runs
+  cellenv show <run>                                    a run's result, files and audit chain
+  cellenv doctor                                        check the installation
+
+Server:
+  cellenv login http://127.0.0.1:8700 [--token ...]
+  cellenv check stim_response -P amplitude_ua=3        preflight only, with suggested fixes
+  cellenv submit stim_response -p @params.json --device CL1-A --wait
+  cellenv jobs | cellenv job <id> | cellenv cancel <id> | cellenv download <id>
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from . import __version__
+
+EXIT_OK, EXIT_FAILED, EXIT_REJECTED, EXIT_USAGE = 0, 1, 2, 2
+DEFAULT_OUT = os.environ.get("CELLENV_RUNS_DIR", "cellenv-runs")
+
+
+class UsageError(Exception):
+    """A mistake in the command line: printed as one line, no traceback."""
+
+
+# ---------- parameters ----------
+
+def _value(text: str):
+    """`-P` values: JSON when it parses (numbers, lists, true/false), else the plain string."""
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return text
+
+
+def parse_params(json_or_file: str | None, pairs: list[str] | None) -> dict:
+    params: dict = {}
+    if json_or_file:
+        try:
+            if json_or_file.startswith("@"):
+                params = json.loads(Path(json_or_file[1:]).read_text())
+            else:
+                params = json.loads(json_or_file)
+        except FileNotFoundError:
+            raise UsageError(f"params file not found: {json_or_file[1:]}") from None
+        except json.JSONDecodeError as e:
+            raise UsageError(f"--params is not valid JSON ({e.msg} at column {e.colno}); "
+                             "use -P key=value for single values") from None
+        if not isinstance(params, dict):
+            raise UsageError("--params must be a JSON object, e.g. '{\"channels\": [27, 28]}'")
+    for pair in pairs or []:
+        key, sep, raw = pair.partition("=")
+        if not sep or not key:
+            raise UsageError(f"-P expects key=value, got {pair!r}")
+        params[key.strip()] = _value(raw)
+    return params
+
+
+def _validation_lines(err) -> list[str]:
+    """pydantic ValidationError -> 'param: message' lines."""
+    out = []
+    for e in err.errors():
+        loc = ".".join(str(x) for x in e.get("loc", ())) or "params"
+        msg = e.get("msg", "invalid")
+        if e.get("type") == "extra_forbidden":
+            msg = "unknown parameter"
+        out.append(f"  {loc}: {msg}")
+    return out
+
+
+# ---------- templates ----------
+
+def _templates(files: list[str] | None):
+    from . import templates
+    for f in files or []:
+        try:
+            templates.load_template_file(f)
+        except (OSError, ValueError, TypeError, SyntaxError) as e:
+            raise UsageError(str(e)) from None
+    return templates
+
+
+def _template(name: str, files: list[str] | None):
+    t = _templates(files)
+    try:
+        return t.get(name)
+    except LookupError as e:
+        raise UsageError(str(e)) from None
+
+
+def cmd_templates(a) -> int:
+    reg = _templates(a.template_file).REGISTRY
+    infos = [t.info() for t in reg.values()]
+    if a.json:
+        print(json.dumps(infos, indent=1, ensure_ascii=False))
+        return EXIT_OK
+    width = max(len(f"{i['id']}@{i['version']}") for i in infos)
+    for i in sorted(infos, key=lambda x: x["id"]):
+        est = f"~{i['estimated_duration_s']:.0f}s" if i["estimated_duration_s"] is not None else "?"
+        kind = "stim" if i["stimulates"] else "record"
+        print(f"{i['id'] + '@' + i['version']:<{width}}  {kind:<6} {est:>6}  {i['title']}: {i['description']}")
+    return EXIT_OK
+
+
+def cmd_schema(a) -> int:
+    print(json.dumps(_template(a.template, a.template_file).schema(), indent=1, ensure_ascii=False))
+    return EXIT_OK
+
+
+# ---------- local runs ----------
+
+def _load_policy(path: str | None):
+    if not path:
+        return None
+    from .envelope import Envelope
+    try:
+        return Envelope.load(path)
+    except FileNotFoundError:
+        raise UsageError(f"policy file not found: {path}") from None
+    except (ValueError, KeyError, TypeError) as e:
+        raise UsageError(f"invalid policy {path}: {e}") from None
+
+
+def _summary_lines(summary: dict | None, limit: int = 8) -> list[str]:
+    lines = []
+    for k, v in (summary or {}).items():
+        if isinstance(v, list) and len(v) > 8:
+            v = f"[{', '.join(map(str, v[:8]))}, ... ({len(v)} values)]"
+        lines.append(f"  {k}: {v}")
+        if len(lines) >= limit:
+            lines.append("  ...")
+            break
+    return lines
+
+
+def cmd_run(a) -> int:
+    from pydantic import ValidationError
+
+    from .backends import load_backend
+    from .runner import LocalRunner
+
+    tpl = _template(a.template, a.template_file)
+    params = parse_params(a.params, a.param)
+    try:
+        tpl.Config(**params)
+    except ValidationError as e:
+        print(f"invalid parameters for {tpl.id}:", *_validation_lines(e), sep="\n", file=sys.stderr)
+        print(f"see: cellenv schema {tpl.id}", file=sys.stderr)
+        return EXIT_REJECTED
+    try:
+        backend = load_backend(a.backend)
+    except LookupError as e:
+        raise UsageError(str(e)) from None
+    opts = {"seed": a.seed} if a.seed is not None and a.backend == "sim" else {}
+    runner = LocalRunner(backend, a.out, device_options=opts, policy=_load_policy(a.policy),
+                         health=a.health, culture_id=a.culture)
+    job = runner.submit(tpl, **params)
+    if job.state.value == "REJECTED":
+        if a.json:
+            print(json.dumps({"job": job.id, "state": job.state.value, "error": job.error}))
+        print(f"rejected before running: {job.error}", file=sys.stderr)
+        return EXIT_REJECTED
+    if not a.json:
+        sim = " (simulated)" if a.backend == "sim" else ""
+        print(f"running {tpl.id}@{tpl.version} on {a.backend}{sim}...", file=sys.stderr)
+    job = runner.run_all()[0]
+    if a.json:
+        print(json.dumps({"job": job.id, "state": job.state.value, "error": job.error, "output": job.output_dir}))
+    else:
+        print(f"{job.state.value}  {job.id}  {job.output_dir}")
+        if job.error:
+            print(f"  error: {job.error}")
+        print("\n".join(_summary_lines(job.summary)))
+        print(f"next: cellenv show {job.id}")
+    return EXIT_OK if job.state.value == "COMPLETED" else EXIT_FAILED
+
+
+def _run_dirs(root: str) -> list[Path]:
+    base = Path(root)
+    if not base.is_dir():
+        return []
+    dirs = [d for d in base.iterdir() if (d / "manifest.json").is_file()]
+    return sorted(dirs, key=lambda d: d.stat().st_mtime, reverse=True)
+
+
+def _find_run(ref: str, root: str) -> Path:
+    p = Path(ref)
+    if (p / "manifest.json").is_file():
+        return p
+    hits = [d for d in _run_dirs(root) if d.name.endswith(ref) or d.name.split("-")[-1].startswith(ref)]
+    if not hits:
+        raise UsageError(f"no run {ref!r} under {root}/ (see: cellenv runs)")
+    if len(hits) > 1:
+        raise UsageError(f"{ref!r} matches {len(hits)} runs; give more of the id")
+    return hits[0]
+
+
+def cmd_runs(a) -> int:
+    import datetime as dt
+    dirs = _run_dirs(a.out)[: a.limit]
+    if not dirs:
+        print(f"no runs under {a.out}/ yet. Try: cellenv run baseline -P duration_s=5")
+        return EXIT_OK
+    for d in dirs:
+        m = json.loads((d / "manifest.json").read_text())
+        when = dt.datetime.fromtimestamp(m.get("started_at", 0)).strftime("%Y-%m-%d %H:%M")
+        sim = " SIM" if m.get("simulated") else ""
+        print(f"{m['job_id']}  {m['state']:<9} {m['template']['id']:<20} {when}{sim}  {m.get('total_charge_nc', 0)} nC")
+    return EXIT_OK
+
+
+def cmd_show(a) -> int:
+    from .envelope import verify_chain
+    d = _find_run(a.run, a.out)
+    m = json.loads((d / "manifest.json").read_text())
+    res = json.loads((d / "cellenv_result.json").read_text()) if (d / "cellenv_result.json").is_file() else {}
+    audit_path = d / "audit.jsonl"
+    entries = [json.loads(line) for line in audit_path.read_text().splitlines() if line.strip()] if audit_path.is_file() else []
+    bad = verify_chain(entries)
+    if a.json:
+        print(json.dumps({"dir": str(d), "manifest": m, "result": res, "audit_intact": bad is None,
+                          "audit_entries": len(entries)}, indent=1, ensure_ascii=False))
+        return EXIT_OK if bad is None else EXIT_FAILED
+    safety = m.get("safety", {})
+    pol = safety.get("policy", {})
+    print(f"run       {m['job_id']}  ({d})")
+    print(f"template  {m['template']['id']}@{m['template']['version']}")
+    print(f"state     {m['state']}" + (f"  error: {res.get('error')}" if res.get("error") else ""))
+    print(f"device    {m['device'].get('backend')} {m['device'].get('model', '')}" + ("  [simulated]" if m.get("simulated") else ""))
+    print(f"params    {json.dumps(m['params'])}")
+    print(f"charge    {m.get('total_charge_nc')} nC")
+    print(f"policy    {pol.get('id')} v{pol.get('version')}  digest {str(pol.get('digest'))[:12]}  "
+          f"culture {safety.get('culture')}  health {safety.get('health')}  denied {safety.get('denied')}")
+    print(f"audit     {len(entries)} entries, chain " + ("intact" if bad is None else f"BROKEN at seq {bad}"))
+    if res.get("summary"):
+        print("summary")
+        print("\n".join(_summary_lines(res["summary"], limit=20)))
+    print("files     " + ", ".join(f["name"] for f in m.get("files", [])))
+    return EXIT_OK if bad is None else EXIT_FAILED
+
+
+def cmd_doctor(a) -> int:
+    import platform
+    from importlib.metadata import PackageNotFoundError, entry_points, version
+    ok = True
+
+    def line(good: bool | None, what: str, detail: str = ""):
+        nonlocal ok
+        mark = {True: "ok  ", False: "FAIL", None: "--  "}[good]
+        ok = ok and good is not False
+        print(f"{mark} {what}" + (f": {detail}" if detail else ""))
+
+    line(sys.version_info >= (3, 11), "python", f"{platform.python_version()} ({sys.executable})")
+    for dist in ("cellenv", "cellenv-envelope", "cellenv-protocol", "cellenv-server", "cellenv-cl"):
+        try:
+            line(True, dist, version(dist))
+        except PackageNotFoundError:
+            line(None, dist, "not installed" + ("" if dist in ("cellenv", "cellenv-envelope") else " (optional)"))
+    backends = ["sim"] + [ep.name for ep in entry_points(group="cellenv.backends") if ep.name != "sim"]
+    line(True, "backends", ", ".join(backends))
+    try:
+        reg = _templates(None).REGISTRY
+        line(True, "templates", ", ".join(sorted(reg)))
+    except Exception as e:
+        line(False, "templates", str(e))
+    try:
+        from .backends import load_backend
+        dev = load_backend("sim").open(seed=0)
+        dev.observe(0.1)
+        dev.close()
+        line(True, "simulator", "opened and observed 0.1 s")
+    except Exception as e:
+        line(False, "simulator", f"{type(e).__name__}: {e}")
+    from .client import CONFIG, CellenvError, Client
+    if CONFIG.is_file() or os.environ.get("CELLENV_URL"):
+        try:
+            c = Client()
+            me = c.me()
+            line(True, "server", f"{c.url} as {me.get('name')} [{me.get('role')}]")
+        except CellenvError as e:
+            line(False, "server", str(e))
+    else:
+        line(None, "server", "not logged in (optional: cellenv login <url>)")
+    return EXIT_OK if ok else EXIT_FAILED
+
+
+# ---------- server ----------
+
+def cmd_remote(a) -> int:
+    from .client import CellenvError, Client, save_login
+    if a.cmd == "login":
+        c = Client(a.url, a.token)
+        try:
+            me = c.me()
+        except CellenvError as e:
+            print(f"login failed: {e}", file=sys.stderr)
+            return EXIT_FAILED
+        path = save_login(c.url, a.token)
+        print(f"logged in to {c.url} ({me.get('lab')}) as {me['name']} [{me['role']}]; saved to {path}")
+        return EXIT_OK
+    c = Client()
+    try:
+        if a.cmd == "jobs":
+            for j in c.jobs(a.state, a.limit):
+                sim = " SIM" if j["simulated"] else ""
+                print(f"{j['id']}  {j['state']:<9} {j['template']:<20} {j['device_name']}/{j['culture_label']}{sim}  {j.get('code') or ''}")
+        elif a.cmd == "job":
+            print(json.dumps(c.job(a.id), indent=1, ensure_ascii=False))
+        elif a.cmd == "cancel":
+            print(c.cancel(a.id, a.reason)["state"])
+        elif a.cmd == "download":
+            print(c.download(a.id, a.out or f"{a.id}.tar.gz"))
+        elif a.cmd == "check":
+            v = c.validate(a.template, parse_params(a.params, a.param), a.device, a.culture, a.project)
+            for ch in v["checks"]:
+                print(f"{'ok ' if ch['ok'] else 'NO '} {ch['code']:<15} {ch['message']}  [{', '.join(ch['source'])}]")
+            for err in v["spec_errors"]:
+                print(f"NO  SPEC_INVALID    {err}")
+            for code, f in v.get("fixes", {}).items():
+                print(f"fix {code}: set {f['param']} = {f['value']}")
+            return EXIT_OK if v["allowed"] else EXIT_REJECTED
+        elif a.cmd == "submit":
+            job = c.submit(a.template, parse_params(a.params, a.param), a.device, a.culture, a.project)
+            if job["state"] == "REJECTED":
+                print(f"{job['id']} REJECTED {job['error']}", file=sys.stderr)
+                return EXIT_REJECTED
+            print(f"{job['id']} {job['state']}", file=sys.stderr)
+            if a.wait:
+                job = c.wait(job["id"])
+            print(json.dumps({"job": job["id"], "state": job["state"], "error": job["error"], "simulated": job["simulated"],
+                              "summary": job.get("summary")}, ensure_ascii=False))
+            return EXIT_OK if job["state"] in ("COMPLETED", "QUEUED", "ASSIGNED", "RUNNING") else EXIT_FAILED
+    except CellenvError as e:
+        print(f"server error: {e}", file=sys.stderr)
+        return EXIT_FAILED
+    return EXIT_OK
+
+
+# ---------- argument parsing ----------
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="cellenv", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("-V", "--version", action="version", version=f"cellenv {__version__}")
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
+
+    tf = argparse.ArgumentParser(add_help=False)
+    tf.add_argument("-t", "--template-file", action="append", metavar="FILE",
+                    help="load templates from a Python file (repeatable)")
+    params = argparse.ArgumentParser(add_help=False)
+    params.add_argument("-p", "--params", help="parameters as a JSON object, or @file.json")
+    params.add_argument("-P", "--param", action="append", metavar="KEY=VALUE",
+                        help="one parameter; VALUE is JSON if it parses (27, [27,28], true), else a string. Repeatable")
+    js = argparse.ArgumentParser(add_help=False)
+    js.add_argument("--json", action="store_true", help="machine-readable output")
+    out = argparse.ArgumentParser(add_help=False)
+    out.add_argument("--out", default=DEFAULT_OUT, help=f"local runs folder (default {DEFAULT_OUT}, env CELLENV_RUNS_DIR)")
+
+    s = sub.add_parser("templates", parents=[tf, js], help="list installed templates")
+    s.set_defaults(fn=cmd_templates)
+    s = sub.add_parser("schema", parents=[tf], help="print a template's parameter schema and envelope")
+    s.add_argument("template")
+    s.set_defaults(fn=cmd_schema)
+    r = sub.add_parser("run", parents=[tf, params, js, out], help="run a template locally (simulator by default)")
+    r.add_argument("template")
+    r.add_argument("--backend", default="sim", help="device backend (default sim; adapters add more, e.g. cl)")
+    r.add_argument("--seed", type=int, help="simulator seed, for reproducible runs")
+    r.add_argument("--policy", help="lab policy JSON (cellenv-envelope/1), intersected with the template's envelope")
+    r.add_argument("--health", type=float, default=1.0, help="culture health score 0-1; policies narrow limits as it drops")
+    r.add_argument("--culture", default="unassigned", help="culture id for per-culture daily charge budgets")
+    r.set_defaults(fn=cmd_run)
+    s = sub.add_parser("runs", parents=[out], help="list local runs, newest first")
+    s.add_argument("--limit", type=int, default=20)
+    s.set_defaults(fn=cmd_runs)
+    s = sub.add_parser("show", parents=[js, out], help="show a local run: result, safety, audit chain")
+    s.add_argument("run", help="job id (or its first characters) or a run folder")
+    s.set_defaults(fn=cmd_show)
+    s = sub.add_parser("doctor", help="check the installation, backends, templates and server login")
+    s.set_defaults(fn=cmd_doctor)
+
+    lg = sub.add_parser("login", help="save a server address and token")
+    lg.add_argument("url"); lg.add_argument("--token")
+    js_ = sub.add_parser("jobs", help="list jobs on the server")
+    js_.add_argument("--state"); js_.add_argument("--limit", type=int, default=30)
+    j1 = sub.add_parser("job", help="show one job on the server"); j1.add_argument("id")
+    cn = sub.add_parser("cancel", help="cancel a job on the server"); cn.add_argument("id"); cn.add_argument("--reason", default="")
+    dl = sub.add_parser("download", help="download a job's result bundle"); dl.add_argument("id"); dl.add_argument("-o", "--out")
+    for name, helptext in (("check", "preflight a job on the server without submitting"), ("submit", "submit a job to the server")):
+        x = sub.add_parser(name, parents=[params], help=helptext)
+        x.add_argument("template"); x.add_argument("--device"); x.add_argument("--culture"); x.add_argument("--project")
+        if name == "submit":
+            x.add_argument("--wait", action="store_true", help="wait until the job ends")
+    for name in ("login", "jobs", "job", "cancel", "download", "check", "submit"):
+        sub.choices[name].set_defaults(fn=cmd_remote)
+    return p
+
+
+def main(argv=None) -> int:
+    a = build_parser().parse_args(argv)
+    try:
+        return a.fn(a)
+    except UsageError as e:
+        print(f"cellenv: {e}", file=sys.stderr)
+        return EXIT_USAGE
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

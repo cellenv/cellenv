@@ -1,0 +1,108 @@
+{
+  "title": "cellenv-agent/1",
+  "messages": {
+    "hello": {
+      "from": "agent",
+      "required": [
+        "protocol",
+        "agent_version",
+        "backend",
+        "device_kind",
+        "channel_count",
+        "limits",
+        "templates"
+      ]
+    },
+    "heartbeat": {
+      "from": "agent",
+      "required": [
+        "run_id",
+        "state"
+      ]
+    },
+    "ack": {
+      "from": "agent",
+      "required": [
+        "run_id"
+      ]
+    },
+    "reject": {
+      "from": "agent",
+      "required": [
+        "run_id",
+        "code",
+        "reason"
+      ]
+    },
+    "progress": {
+      "from": "agent",
+      "required": [
+        "run_id",
+        "event"
+      ]
+    },
+    "artifact_ready": {
+      "from": "agent",
+      "required": [
+        "run_id",
+        "bytes",
+        "sha256"
+      ]
+    },
+    "complete": {
+      "from": "agent",
+      "required": [
+        "run_id",
+        "state",
+        "manifest"
+      ]
+    },
+    "welcome": {
+      "from": "gateway",
+      "required": [
+        "device_id",
+        "heartbeat_s"
+      ]
+    },
+    "assign": {
+      "from": "gateway",
+      "required": [
+        "run_id",
+        "job_id",
+        "template",
+        "version",
+        "params",
+        "culture_id",
+        "health",
+        "policy",
+        "lease_until"
+      ]
+    },
+    "upload": {
+      "from": "gateway",
+      "required": [
+        "run_id",
+        "url"
+      ]
+    },
+    "cancel": {
+      "from": "gateway",
+      "required": [
+        "run_id",
+        "reason"
+      ]
+    },
+    "received": {
+      "from": "gateway",
+      "required": [
+        "run_id"
+      ]
+    },
+    "error": {
+      "from": "gateway",
+      "required": [
+        "message"
+      ]
+    }
+  }
+}

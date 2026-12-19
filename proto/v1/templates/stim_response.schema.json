@@ -1,0 +1,94 @@
+{
+  "id": "stim_response",
+  "version": "1.0.0",
+  "params": {
+    "additionalProperties": false,
+    "properties": {
+      "baseline_s": {
+        "default": 10.0,
+        "description": "Spontaneous activity recorded before and after the run",
+        "maximum": 600,
+        "minimum": 0,
+        "title": "Baseline S",
+        "type": "number"
+      },
+      "record": {
+        "default": false,
+        "description": "Save a spike/stim recording file",
+        "title": "Record",
+        "type": "boolean"
+      },
+      "channels": {
+        "items": {
+          "type": "integer"
+        },
+        "maxItems": 8,
+        "minItems": 1,
+        "title": "Channels",
+        "type": "array"
+      },
+      "width_us": {
+        "default": 200,
+        "maximum": 400,
+        "minimum": 20,
+        "multipleOf": 20,
+        "title": "Width Us",
+        "type": "integer"
+      },
+      "amplitude_ua": {
+        "default": 1.5,
+        "exclusiveMinimum": 0,
+        "maximum": 3.0,
+        "title": "Amplitude Ua",
+        "type": "number"
+      },
+      "trials": {
+        "default": 50,
+        "maximum": 500,
+        "minimum": 1,
+        "title": "Trials",
+        "type": "integer"
+      },
+      "iti_s": {
+        "default": 1.0,
+        "maximum": 10,
+        "minimum": 0.2,
+        "title": "Iti S",
+        "type": "number"
+      },
+      "window_ms": {
+        "default": 100,
+        "maximum": 500,
+        "minimum": 10,
+        "title": "Window Ms",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "channels"
+    ],
+    "title": "StimResponseConfig",
+    "type": "object"
+  },
+  "envelope": {
+    "spec": "cellenv-envelope/1",
+    "id": "default",
+    "version": "1",
+    "channel_count": 64,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 8,
+    "max_pulses_per_channel_per_s": 20.0,
+    "max_charge_per_run_nc": 5000.0,
+    "max_charge_per_culture_day_nc": null,
+    "blocked_channels": [],
+    "health_tiers": [
+      [
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "title": "Stimulus response"
+}

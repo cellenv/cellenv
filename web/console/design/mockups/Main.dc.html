@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Cellenv · 대시보드</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4FA8}a:hover{color:#16213A}
+button{font-family:inherit}
+
+</style>
+</helmet>
+<div style="min-height:100vh;background:#F7F6F2;color:#16213A;font-family:'Noto Sans KR',system-ui,sans-serif;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="주 메뉴" style="flex:1 1 220px;max-width:100%;box-sizing:border-box;background:#FFFFFF;border-right:1px solid #E3E1DA;padding:20px 14px;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 10px 18px"><div aria-hidden="true" style="width:28px;height:28px;border-radius:8px;background:#16213A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px">M</div><div><div style="font-weight:800;font-size:16px">Cellenv Console</div><div style="font-size:12px;color:#5B6473">연구실 A · 설치형</div></div></div>
+<a href="Main.dc.html" aria-current="page" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;background:#E8EEFB;color:#1F4FA8;font-weight:700"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h7V3H3zM14 21h7v-9h-7zM14 3v5h7V3zM3 21h7v-5H3z"/></svg>대시보드</a><a href="Compose.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>실험 작성</a><a href="JobDetail.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>작업 상세</a><a href="Results.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>결과 뷰어</a><a href="Policy.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>안전 정책</a><a href="Audit.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>감사 로그</a>
+<div style="margin-top:auto;padding:14px 12px 4px;border-top:1px solid #E3E1DA;font-size:12px;color:#5B6473;line-height:1.6">정책 v3 · 체인 검증됨<br>cellenv-envelope/1</div>
+</nav>
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:28px 36px 48px;display:flex;flex-direction:column;gap:20px">
+<header style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between">
+<div><h1 style="margin:0;font-size:26px;font-weight:800">대시보드</h1><p style="margin:6px 0 0;font-size:14px;color:#4A5568">오늘 연구실의 작업, 장비, 안전 예산을 한눈에 봅니다. 숫자는 모두 예시입니다.</p></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><a href="Compose.dc.html" style="min-height:44px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#2F6FDB;color:#FFFFFF;border:1px solid #2F6FDB;display:inline-flex;align-items:center;text-decoration:none">새 실험 작성</a></div></header>
+<div role="alert" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#FDEDE3;border:1px solid #F3C4A6;border-radius:12px;padding:14px 18px">
+<div style="display:flex;gap:10px;align-items:center;font-size:14px;color:#7C2D12"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><span><b>job-0419</b>가 제출 단계에서 거부됐습니다. 사유: AMPLITUDE (요청 10.0 µA &gt; 한도 8.0 µA)</span></div>
+<a href="Compose.dc.html" style="font-size:14px;font-weight:700;color:#9A3412;min-height:44px;display:inline-flex;align-items:center">수정해서 다시 제출</a></div>
+<section aria-label="요약" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px"><sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+<div style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:6px">
+<div style="font-size:13px;color:#4A5568">{{k.label}}</div>
+<div style="font-size:30px;font-weight:800;line-height:1.1">{{k.value}}</div>
+<div style="font-size:12px;color:#5B6473">{{k.note}}</div></div></sc-for></section>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px;flex:999 1 520px;min-width:0">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0;font-size:16px;font-weight:700">최근 작업</h2><a href="Audit.dc.html" style="font-size:13px">전체 기록</a></div>
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;min-width:560px">
+<thead><tr style="text-align:left;color:#4A5568;font-size:12px"><th style="padding:8px 6px;font-weight:700">작업</th><th style="padding:8px 6px;font-weight:700">템플릿</th><th style="padding:8px 6px;font-weight:700">장비 · 배양체</th><th style="padding:8px 6px;font-weight:700">상태</th><th style="padding:8px 6px;font-weight:700">제출</th></tr></thead>
+<tbody><sc-for list="{{jobs}}" as="j" hint-placeholder-count="6"><tr style="border-top:1px solid #EEECE6">
+<td style="padding:10px 6px"><a href="{{j.href}}" style="font-weight:700;text-decoration:none">{{j.id}}</a></td>
+<td style="padding:10px 6px">{{j.tpl}}</td><td style="padding:10px 6px;color:#3B4456">{{j.dev}}</td>
+<td style="padding:10px 6px"><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:{{j.b.bg}};color:{{j.b.fg}}">{{j.b.label}}</span></td>
+<td style="padding:10px 6px;color:#4A5568">{{j.at}}</td></tr></sc-for></tbody></table></div>
+</section>
+<div style="flex:1 1 300px;display:flex;flex-direction:column;gap:20px;min-width:0">
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px"><h2 style="margin:0;font-size:16px;font-weight:700;margin-bottom:12px">장비</h2>
+<sc-for list="{{devices}}" as="d" hint-placeholder-count="3"><div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #EEECE6;gap:10px">
+<div><div style="font-weight:700;font-size:14px">{{d.name}}</div><div style="font-size:12px;color:#5B6473">{{d.kind}}</div></div>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:{{d.bg}};color:{{d.fg}}"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:{{d.fg}}"></span>{{d.state}}</span></div></sc-for></section>
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:16px;font-weight:700">오늘 자극 예산</h2><a href="Policy.dc.html" style="font-size:13px">정책 보기</a></div>
+<p style="margin:6px 0 14px;font-size:12px;color:#5B6473">배양체별 하루 누적 전하량 (예시)</p>
+<sc-for list="{{budgets}}" as="b" hint-placeholder-count="3"><div style="margin-bottom:12px">
+<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span style="font-weight:700">{{b.name}}</span><span style="color:#3B4456">{{b.text}}</span></div>
+<div role="meter" aria-label="{{b.name}} 예산 사용" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{b.pct}}" style="height:8px;border-radius:4px;background:#EEECE6;overflow:hidden"><div style="height:100%;width:{{b.w}};background:{{b.c}}"></div></div></div></sc-for></section>
+</div></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+const S={COMPLETED:['#E6F4EA','#166534','완료'],RUNNING:['#E8EEFB','#1F4FA8','실행 중'],QUEUED:['#EEF0F3','#3B4456','대기'],REJECTED:['#FDEDE3','#9A3412','거부'],FAILED:['#FDE8E8','#991B1B','실패']};
+const badge=(s)=>({bg:S[s][0],fg:S[s][1],label:S[s][2]});
+const jobs=[['job-0421','stim_response','CL1-A · C-07','RUNNING','15:42'],['job-0420','spont_baseline','sim-01 · 시뮬레이터','COMPLETED','15:10'],['job-0419','stim_response','CL1-A · C-07','REJECTED','14:58'],['job-0418','closed_loop_pong','CL1-A · C-03','COMPLETED','13:20'],['job-0417','stim_response','CL1-B · C-11','QUEUED','13:02'],['job-0416','spont_baseline','CL1-B · C-11','FAILED','11:47']].map(([id,tpl,dev,s,at])=>({id,tpl,dev,at,b:badge(s),href:s==='REJECTED'?'Compose.dc.html':(s==='COMPLETED'?'Results.dc.html':'JobDetail.dc.html')}));
+return {
+kpis:[{label:'실행 중',value:'1',note:'CL1-A에서 job-0421'},{label:'대기열',value:'3',note:'예상 대기 약 25분'},{label:'오늘 거부',value:'2',note:'진폭 1, 주파수 1 · 감사 로그에서 보기'},{label:'감사 체인',value:'정상',note:'마지막 검증 15:40'}],
+jobs,
+devices:[{name:'CL1-A',kind:'CL1 · 엣지 에이전트 연결',state:'실행 중',bg:'#E8EEFB',fg:'#1F4FA8'},{name:'CL1-B',kind:'CL1 · 엣지 에이전트 연결',state:'대기',bg:'#E6F4EA',fg:'#166534'},{name:'sim-01',kind:'Cellenv 시뮬레이터',state:'대기',bg:'#E6F4EA',fg:'#166534'}],
+budgets:[{name:'C-07',text:'62% 사용',pct:62,w:'62%',c:'#2F6FDB'},{name:'C-03',text:'28% 사용',pct:28,w:'28%',c:'#2F6FDB'},{name:'C-11',text:'91% 사용',pct:91,w:'91%',c:'#C2410C'}]
+};
+}
+}
+</script>
+</body>
+</html>

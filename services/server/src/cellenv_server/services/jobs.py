@@ -1,0 +1,697 @@
+"""Jobs: validate (preflight), submit, schedule, run, cancel, collect.
+
+State machine:
+    submit --(preflight deny)--> REJECTED
+    submit --> QUEUED --(scheduler: device online, culture eligible)--> ASSIGNED
+    ASSIGNED --(agent/runner admits)--> RUNNING --> COMPLETED | FAILED | CANCELLED
+    ASSIGNED --(agent rejects)--> REJECTED
+    QUEUED --(cancel)--> CANCELLED
+A failure after a run started is never retried automatically: the run may have changed the culture.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import tarfile
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from cellenv import JobState, LocalRunner, load_backend
+from cellenv.templates import REGISTRY
+from cellenv_envelope import CultureStore, Policy, evaluate, verify_chain
+
+from .. import __version__
+from ..core.config import Settings
+from ..core.logging import log
+from ..db import Database
+from .audit import LabAudit
+from .inventory import Inventory
+from .policies import Policies, PolicyError
+from .security import new_id
+from .users import can
+
+logger = logging.getLogger("cellenv.jobs")
+ACTIVE = ("ASSIGNED", "RUNNING")
+TERMINAL = ("COMPLETED", "FAILED", "REJECTED", "CANCELLED")
+
+# Reason code -> which parameter fixes it, used to offer one-click fixes (DecisionChip).
+FIXABLE = {"AMPLITUDE": "amplitude_ua", "WIDTH": "width_us", "RATE": "iti_s", "CHANNELS": "channels",
+           "RUN_BUDGET": "trials"}
+
+
+class JobError(ValueError):
+    def __init__(self, status: int, message: str, detail: Any = None):
+        super().__init__(message)
+        self.status, self.detail = status, detail
+
+
+class EventBus:
+    """Live job events for SSE. Thread-safe publish; subscribers are asyncio queues on the app loop."""
+
+    def __init__(self):
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self._subs: dict[str, set[asyncio.Queue]] = {}
+
+    def subscribe(self, job_id: str) -> asyncio.Queue:
+        q: asyncio.Queue = asyncio.Queue(maxsize=1000)
+        self._subs.setdefault(job_id, set()).add(q)
+        return q
+
+    def unsubscribe(self, job_id: str, q: asyncio.Queue) -> None:
+        self._subs.get(job_id, set()).discard(q)
+
+    def publish(self, job_id: str, event: dict) -> None:
+        if self.loop is None:
+            return
+        def deliver():
+            for q in list(self._subs.get(job_id, ())):
+                if not q.full():
+                    q.put_nowait(event)
+        try:
+            self.loop.call_soon_threadsafe(deliver)
+        except RuntimeError:       # loop closed during shutdown
+            pass
+
+
+class Jobs:
+    def __init__(self, settings: Settings, db: Database, audit: LabAudit, policies: Policies, inventory: Inventory):
+        self.s, self.db, self.audit, self.policies, self.inv = settings, db, audit, policies, inventory
+        self.store = CultureStore(str(settings.culture_ledger))
+        self.bus = EventBus()
+        self.sim = load_backend("sim")
+        self.send_to_agent: Callable[[str, dict], bool] | None = None    # set by the agent hub
+        # Optional admission rule from the embedding app, e.g. device reservations in the hosted product:
+        # can_start(job_row, device) -> False keeps the job queued this pass.
+        self.can_start: Callable[[dict, dict], bool] | None = None
+        self._cancel_flags: dict[str, threading.Event] = {}
+        self._threads: dict[str, threading.Thread] = {}
+        self._expected_bundles: dict[str, str] = {}                        # run_id -> sha256
+        self._wake = asyncio.Event()
+        settings.runs_dir.mkdir(parents=True, exist_ok=True)
+
+    # ======================= preflight =======================
+    def _resolve(self, req: dict) -> tuple[Any, Any, dict, dict, list[str]]:
+        """template class, config, device, culture, spec errors"""
+        tpl = REGISTRY.get(req.get("template", ""))
+        if tpl is None:
+            raise JobError(404, f"unknown template {req.get('template')!r}", {"templates": sorted(REGISTRY)})
+        device = self.inv.device(req.get("device") or "sim-01")
+        if device is None:
+            raise JobError(404, f"unknown device {req.get('device')!r}")
+        culture_ref = req.get("culture")
+        if culture_ref:
+            culture = self.inv.culture(culture_ref)
+            if culture is None or culture["device_id"] != device["id"]:
+                raise JobError(404, f"culture {culture_ref!r} is not on device {device['name']}")
+        else:
+            cands = [c for c in self.inv.cultures(device["id"]) if c["status"] == "active"]
+            if not cands:
+                raise JobError(409, f"device {device['name']} has no active culture", {"code": "NO_ELIGIBLE_CULTURE"})
+            culture = cands[0]
+        errors: list[str] = []
+        cfg = None
+        try:
+            cfg = tpl.Config(**(req.get("params") or {}))
+        except ValidationError as e:
+            errors = [f"{'.'.join(str(x) for x in err['loc']) or 'params'}: {err['msg']}" for err in e.errors()]
+        except TypeError as e:
+            errors = [str(e)]
+        return tpl, cfg, device, culture, errors
+
+    def validate(self, req: dict) -> dict:
+        tpl, cfg, device, culture, errors = self._resolve(req)
+        project = req.get("project") or None
+        try:
+            layers = self.policies.layers(device, project, tpl)
+        except PolicyError as e:
+            raise JobError(e.status, str(e)) from None
+        health = culture["health"] if culture["health"] is not None else 1.0
+        out: dict[str, Any] = {
+            "template": {"id": tpl.id, "version": tpl.version},
+            "device": {"id": device["id"], "name": device["name"], "status": device["status"], "kind": device["kind"]},
+            "culture": {"id": culture["id"], "label": culture["label"], "health": culture["health"], "status": culture["status"]},
+            "project": project,
+            "layers": [{"kind": l.kind, "name": l.name, "digest": l.policy.digest} for l in layers],
+            "spec_errors": errors,
+        }
+        if errors:
+            out.update(allowed=False, denied=["SPEC_INVALID"], checks=[], estimate=None, budget=None, policy=None, fixes={})
+            return out
+        schedule = tpl().plan(cfg) or []
+        report = evaluate(layers, schedule, culture["id"], health, self.store)
+        if culture["status"] != "active":
+            ccode = "CULTURE_DEGRADED" if culture["status"] == "degraded" else "CULTURE_UNAVAILABLE"
+            report["allowed"] = False
+            report["denied"].append(ccode)
+            report["checks"].append({"code": ccode, "ok": False, "value": culture["status"], "limit": "active",
+                                     "unit": "", "source": ["culture"], "message": f"culture {culture['label']} is {culture['status']}"})
+        out.update(report)
+        out["estimate"]["duration_s"] = round(cfg.estimate_duration_s(), 1)
+        out["queue"] = self.queue_estimate(device["id"], culture["id"])
+        out["fixes"] = self._fixes(tpl, cfg, report)
+        return out
+
+    def _fixes(self, tpl, cfg, report: dict) -> dict:
+        """For each failing code, the parameter change that fixes it (None if no single change does)."""
+        fixes: dict[str, Any] = {}
+        params = cfg.model_dump()
+        for c in report["checks"]:
+            if c["ok"] or c["code"] not in FIXABLE:
+                continue
+            name = FIXABLE[c["code"]]
+            if name not in params:
+                continue
+            if c["code"] == "AMPLITUDE":
+                fixes["AMPLITUDE"] = {"param": name, "value": round(float(c["limit"]), 3)}
+            elif c["code"] == "WIDTH":
+                step = c.get("step", 20)
+                fixes["WIDTH"] = {"param": name, "value": int(min(c["limit"], max(step, round(params[name] / step) * step)))}
+            elif c["code"] == "RATE" and c["limit"]:
+                fixes["RATE"] = {"param": name, "value": round(1.0 / c["limit"] + 1e-3, 3)}
+            elif c["code"] == "CHANNELS" and c.get("blocked"):
+                keep = [ch for ch in params[name] if ch not in c["blocked"]]
+                if keep:
+                    fixes["CHANNELS"] = {"param": name, "value": keep}
+            elif c["code"] == "RUN_BUDGET" and c["value"]:
+                per = c["value"] / max(params[name], 1)
+                n = int(c["limit"] // per) if per else 0
+                if n >= 1:
+                    fixes["RUN_BUDGET"] = {"param": name, "value": n}
+        return fixes
+
+    def _rest_left(self, culture_id: str | None) -> float:
+        if not culture_id:
+            return 0.0
+        c = self.db.one("SELECT rest_until FROM cultures WHERE id=?", (culture_id,))
+        return max(0.0, (c["rest_until"] or 0) - time.time()) if c else 0.0
+
+    def queue_estimate(self, device_id: str, culture_id: str | None = None) -> dict:
+        rows = self.db.all("SELECT estimate_s, state, started_at, assigned_at FROM jobs WHERE device_id=? AND state IN "
+                           "('QUEUED','ASSIGNED','RUNNING')", (device_id,))
+        ahead = sum(1 for r in rows if r["state"] == "QUEUED")
+        wait = 0.0
+        for r in rows:
+            est = r["estimate_s"] or 0
+            if r["state"] == "QUEUED":
+                wait += est
+            else:
+                began = r["started_at"] or r["assigned_at"] or time.time()
+                wait += max(0.0, est - (time.time() - began))
+        rest = self._rest_left(culture_id)
+        return {"position": ahead + 1, "ahead": ahead, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1)}
+
+    # ======================= submit / cancel =======================
+    def submit(self, user: dict, req: dict, idempotency_key: str) -> dict:
+        if not can(user, "submit"):
+            raise JobError(403, "your role cannot submit experiments")
+        existing = self.db.one("SELECT id FROM jobs WHERE idempotency_key=?", (idempotency_key,))
+        if existing:
+            return self.get(existing["id"])
+        v = self.validate(req)
+        tpl = REGISTRY[v["template"]["id"]]
+        layers = self.policies.layers(self.inv.device(v["device"]["id"]), v["project"], None)
+        site = layers[0].policy
+        for l in layers[1:]:
+            site = site.intersect(l.policy)
+        now = time.time()
+        jid = new_id("job")
+        allowed = v["allowed"]
+        code = None if allowed else ("SPEC_INVALID" if v["spec_errors"] else "SAFETY_ENVELOPE")
+        error = None
+        if not allowed:
+            if v["spec_errors"]:
+                error = "SPEC_INVALID: " + "; ".join(v["spec_errors"])
+            else:
+                bad = [c for c in v["checks"] if not c["ok"]]
+                error = "SAFETY_ENVELOPE: " + "; ".join(f"{c['code']}: {c['message']}" for c in bad)
+        row = {"id": jid, "template": tpl.id, "template_version": tpl.version, "params": req.get("params") or {},
+               "device_id": v["device"]["id"], "culture_id": v["culture"]["id"], "project": v["project"],
+               "state": "QUEUED" if allowed else "REJECTED", "code": code, "error": error,
+               "policy": {"site": site.to_dict(), "digest": (v.get("policy") or {}).get("digest"),
+                          "layers": v["layers"], "denied": v.get("denied", [])},
+               "created_by": user["id"], "idempotency_key": idempotency_key,
+               "simulated": 1 if v["device"]["kind"] == "sim" else 0,
+               "estimate_s": (v.get("estimate") or {}).get("duration_s"),
+               "charge_nc": (v.get("estimate") or {}).get("charge_nc"), "progress": None,
+               "cancel_requested": 0, "lease_until": None, "output_dir": None, "summary": None, "manifest": None,
+               "created_at": now, "assigned_at": None, "acked_at": None, "started_at": None,
+               "ended_at": None if allowed else now, "updated_at": now}
+        self.db.insert("jobs", row)
+        denied = [c["code"] for c in v.get("checks", []) if not c["ok"]] or (["SPEC_INVALID"] if v["spec_errors"] else [])
+        msg = (f"policy {(v.get('policy') or {}).get('digest', '')[:8]} · {len(v.get('checks', []))} items passed" if allowed
+               else (error or "")[:300])
+        self.audit.append("preflight", "pass" if allowed else "deny", msg, job_id=jid, culture_id=v["culture"]["id"],
+                          code=None if allowed else (denied[0] if denied else code), checks=denied)
+        self._event(jid, "state", state=row["state"], code=code)
+        if allowed:
+            self.kick()
+        log(logger, logging.INFO, "job submitted", job=jid, template=tpl.id, state=row["state"])
+        return self.get(jid)
+
+    def cancel(self, user: dict, job_id: str, reason: str = "") -> dict:
+        job = self.get(job_id)
+        if job is None:
+            raise JobError(404, "no such job")
+        if job["state"] in TERMINAL:
+            raise JobError(409, f"job is already {job['state']}")
+        if job["created_by"] != user["id"] and user["role"] not in ("admin", "operator"):
+            raise JobError(403, "only the submitter or an operator can cancel this job")
+        who = f"by {user['name']}" + (f": {reason}" if reason else "")
+        if job["state"] == "QUEUED":
+            self._finish(job_id, "CANCELLED", "CANCELLED", f"CANCELLED: cancelled while queued {who}")
+            self.audit.append("cancel", "record", f"cancelled while queued {who}", job_id=job_id, culture_id=job["culture_id"])
+            return self.get(job_id)
+        self.db.update("jobs", "id", job_id, cancel_requested=1)
+        self.audit.append("cancel", "record", f"stop requested {who}", job_id=job_id, culture_id=job["culture_id"])
+        if job_id in self._cancel_flags:
+            self._cancel_flags[job_id].set()
+        elif self.send_to_agent is not None:
+            self.send_to_agent(job["device_id"], {"type": "cancel", "run_id": job_id, "reason": reason or "user request"})
+        self._event(job_id, "cancel_requested", by=user["name"])
+        return self.get(job_id)
+
+    # ======================= reads =======================
+    def get(self, job_id: str) -> dict | None:
+        row = self.db.one("SELECT * FROM jobs WHERE id=?", (job_id,))
+        return self._view(row) if row else None
+
+    def list(self, *, state: str | None = None, culture: str | None = None, device: str | None = None,
+             template: str | None = None, limit: int = 100) -> list[dict]:
+        where, args = [], []
+        for col, val in (("state", state), ("culture_id", culture), ("device_id", device), ("template", template)):
+            if val:
+                where.append(f"{col}=?")
+                args.append(val)
+        w = f"WHERE {' AND '.join(where)}" if where else ""
+        return [self._view(r) for r in self.db.all(f"SELECT * FROM jobs {w} ORDER BY created_at DESC LIMIT ?", tuple(args) + (limit,))]
+
+    def events(self, job_id: str, after: int = -1) -> list[dict]:
+        return self.db.all("SELECT seq, ts, kind, data FROM job_events WHERE job_id=? AND seq>? ORDER BY seq", (job_id, after))
+
+    def _view(self, row: dict) -> dict:
+        row = dict(row)
+        row.pop("idempotency_key", None)
+        dev = self.db.one("SELECT name, kind FROM devices WHERE id=?", (row["device_id"],)) if row["device_id"] else None
+        cul = self.db.one("SELECT label FROM cultures WHERE id=?", (row["culture_id"],)) if row["culture_id"] else None
+        row["device_name"] = dev["name"] if dev else None
+        row["culture_label"] = cul["label"] if cul else None
+        row["simulated"] = bool(row["simulated"])
+        row["cancel_requested"] = bool(row["cancel_requested"])
+        pol = row.get("policy") or {}
+        row["policy"] = {k: pol.get(k) for k in ("digest", "layers", "denied")}
+        if row["state"] == "QUEUED":
+            row["queue"] = self._position(row)
+        return row
+
+    def _position(self, row: dict) -> dict:
+        rows = self.db.all("SELECT id, estimate_s, state, started_at, assigned_at, created_at FROM jobs WHERE device_id=? AND state IN "
+                           "('QUEUED','ASSIGNED','RUNNING') ORDER BY created_at", (row["device_id"],))
+        wait, pos = 0.0, 1
+        for r in rows:
+            if r["id"] == row["id"]:
+                break
+            est = r["estimate_s"] or 0
+            if r["state"] == "QUEUED":
+                pos += 1
+                wait += est
+            else:
+                wait += max(0.0, est - (time.time() - (r["started_at"] or r["assigned_at"] or time.time())))
+        rest = self._rest_left(row["culture_id"])
+        return {"position": pos, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1)}
+
+    # ======================= events =======================
+    def _event(self, job_id: str, kind: str, **data) -> dict:
+        with self.db.lock:
+            last = self.db.one("SELECT MAX(seq) AS m FROM job_events WHERE job_id=?", (job_id,))
+            seq = 0 if last is None or last["m"] is None else last["m"] + 1
+            ev = {"job_id": job_id, "seq": seq, "ts": round(time.time(), 3), "kind": kind, "data": data}
+            self.db.insert("job_events", ev)
+        self.bus.publish(job_id, {k: ev[k] for k in ("seq", "ts", "kind", "data")})
+        return ev
+
+    def on_run_event(self, job_id: str, event: dict) -> None:
+        """An event from a running template (inproc thread or agent)."""
+        kind = event.get("kind", "event")
+        if kind == "progress":
+            self.db.update("jobs", "id", job_id, progress={k: event.get(k) for k in ("phase", "done", "total")})
+        self._event(job_id, kind, **{k: v for k, v in event.items() if k != "kind"})
+
+    # ======================= scheduling =======================
+    def kick(self) -> None:
+        if self.bus.loop is not None:
+            self.bus.loop.call_soon_threadsafe(self._wake.set)
+
+    async def scheduler(self) -> None:
+        """Every second (or when woken): assign queued jobs, then run the watchdog."""
+        while True:
+            try:
+                self.schedule_once()
+                self.watchdog()
+            except Exception:
+                logger.exception("scheduler pass failed")
+            try:
+                await asyncio.wait_for(self._wake.wait(), timeout=1.0)
+            except TimeoutError:
+                pass
+            self._wake.clear()
+
+    def schedule_once(self) -> None:
+        busy_devices = {r["device_id"] for r in self.db.all("SELECT device_id FROM jobs WHERE state IN ('ASSIGNED','RUNNING')")}
+        busy_cultures = {r["culture_id"] for r in self.db.all("SELECT culture_id FROM jobs WHERE state IN ('ASSIGNED','RUNNING')")}
+        now = time.time()
+        for job in self.db.all("SELECT * FROM jobs WHERE state='QUEUED' ORDER BY created_at"):
+            if job["device_id"] in busy_devices:
+                continue
+            dev = self.inv.device(job["device_id"])
+            if dev is None or dev["status"] != "online":
+                continue
+            cul = self.inv.culture(job["culture_id"])
+            if cul is None or cul["status"] != "active" or cul["rest_until"] > now or cul["id"] in busy_cultures:
+                continue
+            tpl = REGISTRY.get(job["template"])
+            if tpl is None or tpl.version != job["template_version"]:
+                self._finish(job["id"], "FAILED", "TEMPLATE_CHANGED",
+                             f"TEMPLATE_CHANGED: submitted for {job['template']}@{job['template_version']}, server has "
+                             f"{tpl.version if tpl else 'none'}")
+                continue
+            if dev["driver"] == "agent" and (dev.get("templates") or {}).get(tpl.id) != tpl.version:
+                continue                                    # that agent cannot run this template version yet
+            if self.can_start is not None and not self.can_start(job, dev):
+                continue
+            lease = now + (job["estimate_s"] or 60) * self.s.lease_factor + 30
+            self.db.update("jobs", "id", job["id"], state="ASSIGNED", assigned_at=now, lease_until=lease,
+                           provenance=self.provenance(job, dev, cul, now))
+            self.audit.append("assign", "record", f"assigned to {dev['name']}", job_id=job["id"], culture_id=cul["id"],
+                              device=dev["name"], lease_until=round(lease))
+            self._event(job["id"], "state", state="ASSIGNED", device=dev["name"])
+            busy_devices.add(dev["id"])
+            busy_cultures.add(cul["id"])
+            if dev["driver"] == "inproc":
+                self._start_inproc(job, cul)
+            elif not self._assign_agent(job, dev, cul, lease):
+                self.db.update("jobs", "id", job["id"], state="QUEUED", assigned_at=None, lease_until=None)
+
+    def provenance(self, job: dict, dev: dict, cul: dict, now: float) -> dict:
+        """What research analysis needs on every run, fixed at assignment."""
+        plated = cul.get("plated_at")
+        info = dev.get("info") or {}
+        return {
+            "culture": {"id": cul["id"], "label": cul["label"], "health": cul["health"],
+                        "div_days": round((now - plated) / 86400, 2) if plated else None},
+            "stimulation_before_nc": {"today": round(self.store.charge_on(cul["id"], now), 3),
+                                      "yesterday": round(self.store.charge_on(cul["id"], now - 86400), 3)},
+            "device": {"id": dev["id"], "name": dev["name"], "kind": dev.get("kind"), "driver": dev.get("driver"),
+                       "backend": info.get("backend"), "agent_version": dev.get("agent_version")},
+            "template": {"id": job["template"], "version": job["template_version"]},
+            "policy_digest": (job.get("policy") or {}).get("digest"),
+            "server_version": __version__,
+        }
+
+    def assign_message(self, job: dict, cul: dict, lease: float) -> dict:
+        return {"type": "assign", "run_id": job["id"], "job_id": job["id"], "template": job["template"],
+                "version": job["template_version"], "params": job["params"], "culture_id": cul["id"],
+                "health": cul["health"] if cul["health"] is not None else 1.0, "policy": job["policy"]["site"],
+                "lease_until": lease}
+
+    def _assign_agent(self, job: dict, dev: dict, cul: dict, lease: float) -> bool:
+        return bool(self.send_to_agent and self.send_to_agent(dev["id"], self.assign_message(job, cul, lease)))
+
+    def _start_inproc(self, job: dict, cul: dict) -> None:
+        flag = threading.Event()
+        self._cancel_flags[job["id"]] = flag
+        t = threading.Thread(target=self._run_inproc, args=(job, cul, flag), name=f"run-{job['id']}", daemon=True)
+        self._threads[job["id"]] = t
+        t.start()
+
+    def _run_inproc(self, job: dict, cul: dict, flag: threading.Event) -> None:
+        jid = job["id"]
+        try:
+            tpl = REGISTRY[job["template"]]
+            runner = LocalRunner(self.sim, out_root=str(self.s.runs_dir), policy=Policy.from_dict(job["policy"]["site"]),
+                                 culture_id=cul["id"], health=cul["health"] if cul["health"] is not None else 1.0,
+                                 store=self.store, audit_key=self.s.audit_key_bytes)
+            run = runner.submit(tpl, **job["params"])          # the runner's own check, as an agent would do
+            run.id = jid
+            if run.state == JobState.REJECTED:
+                code, _, reason = (run.error or "").partition(": ")
+                self.on_reject(jid, code, reason)
+                return
+            runner.queue.clear()
+            self.on_ack(jid)
+            lease = job["lease_until"] or (time.time() + 3600)
+
+            def should_stop():
+                if flag.is_set():
+                    return True
+                return "LEASE_EXPIRED: the lease ended before the run finished" if time.time() > lease else False
+
+            runner.run_one(run, on_event=lambda e: self.on_run_event(jid, e), should_stop=should_stop)
+            manifest = json.loads((Path(run.output_dir) / "manifest.json").read_text())
+            self.on_complete(jid, run.state.value, run.error, run.summary, manifest, run.output_dir, charge_counted=True)
+        except Exception as e:                                  # never leave a job RUNNING after a crash
+            logger.exception("inproc run %s crashed", jid)
+            self._finish(jid, "FAILED", "INTERNAL", f"INTERNAL: {type(e).__name__}: {e}")
+        finally:
+            self._cancel_flags.pop(jid, None)
+            self._threads.pop(jid, None)
+            self.kick()
+
+    # ======================= run lifecycle (shared by inproc and agents) =======================
+    def on_ack(self, job_id: str) -> None:
+        job = self.get(job_id)
+        if job is None or job["state"] != "ASSIGNED":
+            return
+        now = time.time()
+        self.db.update("jobs", "id", job_id, state="RUNNING", acked_at=now, started_at=now)
+        self.audit.append("admit", "pass", f"device check passed on {job['device_name']}", job_id=job_id,
+                          culture_id=job["culture_id"])
+        self._event(job_id, "state", state="RUNNING")
+
+    def on_reject(self, job_id: str, code: str, reason: str) -> None:
+        job = self.get(job_id)
+        if job is None or job["state"] not in ACTIVE:
+            return
+        self.audit.append("admit", "deny", f"device check refused: {code}: {reason}"[:300], job_id=job_id,
+                          culture_id=job["culture_id"], code=code)
+        state = "QUEUED" if code == "BUSY" else "REJECTED"
+        if state == "QUEUED":
+            self.db.update("jobs", "id", job_id, state="QUEUED", assigned_at=None, lease_until=None)
+            return
+        # Design doc: the device side refused it -> HW_REJECTED; the agent's own code stays in the message.
+        self._finish(job_id, "REJECTED", "HW_REJECTED", f"{code}: {reason}")
+
+    def expect_bundle(self, job_id: str, sha256: str) -> str:
+        self._expected_bundles[job_id] = sha256
+        return f"/agent/v1/runs/{job_id}/bundle"
+
+    def receive_bundle(self, device_id: str, job_id: str, data: bytes) -> None:
+        job = self.db.one("SELECT * FROM jobs WHERE id=?", (job_id,))
+        if job is None or job["device_id"] != device_id:
+            raise JobError(404, "no such run for this device")
+        want = self._expected_bundles.get(job_id)
+        got = hashlib.sha256(data).hexdigest()
+        if want and got != want:
+            raise JobError(422, f"bundle sha256 {got[:12]} does not match {want[:12]}")
+        out = self.s.runs_dir / f"{job['template']}-{job_id}"
+        out.mkdir(parents=True, exist_ok=True)
+        tmp = out / ".bundle.tar.gz"
+        tmp.write_bytes(data)
+        with tarfile.open(tmp) as tar:
+            tar.extractall(out, filter="data")              # refuses absolute paths and ../ members
+        tmp.unlink()
+        self.db.update("jobs", "id", job_id, output_dir=str(out))
+
+    def on_complete(self, job_id: str, state: str, error: str | None, summary: dict | None, manifest: dict,
+                    output_dir: str | None = None, charge_counted: bool = False) -> bool:
+        """Returns False if the result cannot be accepted yet (bundle missing)."""
+        job = self.db.one("SELECT * FROM jobs WHERE id=?", (job_id,))
+        if job is None:
+            return True
+        if job["state"] in TERMINAL:
+            return True                                         # duplicate after a reconnect
+        out = Path(output_dir or job["output_dir"] or "")
+        if not output_dir and not job["output_dir"]:
+            return False
+        code = None if state == "COMPLETED" else (error or "").split(":", 1)[0] or state
+        # 1. every file the manifest lists is there and unchanged
+        for f in manifest.get("files", []):
+            p = out / f["name"]
+            if not p.exists() or hashlib.sha256(p.read_bytes()).hexdigest() != f["sha256"]:
+                state, code, error = "FAILED", "RESULT_CORRUPT", f"RESULT_CORRUPT: {f['name']} missing or changed"
+                break
+        # 2. the per-pulse audit chain is intact (and signed, if this lab signs)
+        audit_file = out / "audit.jsonl"
+        head = None
+        if audit_file.exists():
+            entries = [json.loads(line) for line in audit_file.read_text().splitlines() if line.strip()]
+            bad = verify_chain(entries, self.s.audit_key_bytes if entries and "sig" in entries[0] else None)
+            head = entries[-1]["hash"] if entries else None
+            if bad is not None:
+                state, code, error = "FAILED", "AUDIT_BROKEN", f"AUDIT_BROKEN: per-pulse audit chain breaks at seq {bad}"
+        charge = float(manifest.get("total_charge_nc") or 0)
+        if not charge_counted and charge:
+            self.store.add(job["culture_id"], time.time(), charge)   # agents keep their own ledger; mirror it here
+        # the device says whether the data is simulated (an agent on a simulator backend is still simulated)
+        simulated = 1 if manifest.get("simulated") or job["simulated"] else 0
+        self.db.update("jobs", "id", job_id, summary=summary, manifest=manifest, output_dir=str(out), charge_nc=charge,
+                       simulated=simulated)
+        self._finish(job_id, state, code, error)
+        self.audit.append("result", "pass" if state == "COMPLETED" else ("record" if state == "CANCELLED" else "deny"),
+                          f"{state.lower()}, manifest saved" + (f" ({error[:120]})" if error else ""),
+                          job_id=job_id, culture_id=job["culture_id"], code=code, audit_head=head,
+                          charge_nc=round(charge, 3), denied_pulses=(manifest.get("safety") or {}).get("denied"))
+        self._after_run(job, state, summary, out)
+        return True
+
+    def _after_run(self, job: dict, state: str, summary: dict | None, out: Path) -> None:
+        cul = self.inv.culture(job["culture_id"])
+        dev = self.inv.device(job["device_id"])
+        if cul is None or dev is None:
+            return
+        if dev["kind"] != "sim":
+            self.db.update("cultures", "id", cul["id"], rest_until=time.time() + self.s.rest_s_hardware)
+        if state != "COMPLETED":
+            return
+        baseline = None
+        for name in ("baseline_post.json", "baseline_pre.json"):
+            p = out / name
+            if p.exists():
+                baseline = json.loads(p.read_text())
+                if baseline:
+                    break
+        if baseline is None and job["template"] == "baseline":
+            baseline = summary
+        responsiveness = (summary or {}).get("response_probability")
+        channel_count = ((dev.get("info") or {}).get("channel_count")) or 64
+        sample = self.inv.record_health(cul["id"], job["id"], channel_count, baseline, responsiveness)
+        if sample:
+            self._event(job["id"], "health", health=sample["health"])
+
+    def _finish(self, job_id: str, state: str, code: str | None, error: str | None) -> None:
+        self.db.update("jobs", "id", job_id, state=state, code=code, error=error, ended_at=time.time())
+        self._event(job_id, "state", state=state, code=code, error=error)
+        log(logger, logging.INFO, "job finished", job=job_id, state=state, code=code)
+
+    # ======================= failure handling =======================
+    def recover(self) -> None:
+        """On start: in-process runs died with the old process; agent runs may still finish and report."""
+        for job in self.db.all("SELECT j.id, j.state, d.driver FROM jobs j JOIN devices d ON d.id=j.device_id "
+                               "WHERE j.state IN ('ASSIGNED','RUNNING')"):
+            if job["driver"] == "inproc":
+                self._finish(job["id"], "FAILED", "INTERRUPTED", "INTERRUPTED: the server stopped during the run")
+                self.audit.append("result", "deny", "interrupted by a server restart", job_id=job["id"], code="INTERRUPTED")
+
+    def watchdog(self) -> None:
+        now = time.time()
+        for job in self.db.all("SELECT j.*, d.driver, d.last_seen FROM jobs j JOIN devices d ON d.id=j.device_id "
+                               "WHERE j.state IN ('ASSIGNED','RUNNING') AND d.driver='agent'"):
+            silent = now - (job["last_seen"] or job["assigned_at"] or now)
+            if job["state"] == "ASSIGNED" and job["device_id"] not in self.inv.connected and silent > self.s.unreachable_after_s:
+                # never started: safe to hand it back to the queue
+                self.db.update("jobs", "id", job["id"], state="QUEUED", assigned_at=None, lease_until=None)
+                self._event(job["id"], "state", state="QUEUED", note="device unreachable before start")
+            elif silent > self.s.agent_lost_after_s:
+                self._finish(job["id"], "FAILED", "AGENT_LOST",
+                             f"AGENT_LOST: no word from the device agent for {int(silent // 60)} min")
+                self.audit.append("result", "deny", "device agent lost", job_id=job["id"], culture_id=job["culture_id"],
+                                  code="AGENT_LOST")
+
+    def shutdown(self, timeout: float = 25.0) -> None:
+        """Ask running in-process jobs to stop at the next boundary, then wait for them to write results."""
+        for flag in list(self._cancel_flags.values()):
+            flag.set()
+        deadline = time.time() + timeout
+        for t in list(self._threads.values()):
+            t.join(max(0.0, deadline - time.time()))
+
+    # ======================= results =======================
+    def results(self, job_id: str) -> dict:
+        job = self.get(job_id)
+        if job is None:
+            raise JobError(404, "no such job")
+        out = Path(job["output_dir"]) if job["output_dir"] else None
+        def read(name):
+            if out is None or not (out / name).exists():
+                return None
+            return json.loads((out / name).read_text())
+        params = job["params"]
+        stim_channels = params.get("channels") or params.get("input_channels") or []
+        summary = job["summary"] or {}
+        heat = summary.get("mean_per_channel")
+        heat_kind = "evoked_spikes_per_trial"
+        post = read("baseline_post.json")
+        if heat is None:
+            src = post or summary
+            heat = (src or {}).get("per_channel_hz")
+            heat_kind = "spikes_per_s"
+        trials = [e["data"].get("spikes") for e in self.events(job_id) if e["kind"] == "trial"]
+        prev = self.db.one("SELECT id, summary, created_at FROM jobs WHERE template=? AND culture_id=? AND state='COMPLETED' "
+                           "AND created_at<? ORDER BY created_at DESC LIMIT 1", (job["template"], job["culture_id"], job["created_at"]))
+        prev_trials = [e["data"].get("spikes") for e in self.events(prev["id"]) if e["kind"] == "trial"] if prev else []
+        audit_rows = self.db.all("SELECT seq, stage, decision, code, message, ts FROM audit WHERE job_id=? ORDER BY seq", (job_id,))
+        return {"job": job, "summary": job["summary"], "manifest": job["manifest"], "baseline_pre": read("baseline_pre.json"),
+                "baseline_post": post, "heat": {"values": heat, "kind": heat_kind, "stim_channels": stim_channels},
+                "trials": trials, "previous": {"id": prev["id"], "summary": prev["summary"], "trials": prev_trials} if prev else None,
+                "audit": audit_rows, "job_chain": self.verify_job_chain(job_id)}
+
+    def verify_job_chain(self, job_id: str) -> dict | None:
+        job = self.db.one("SELECT output_dir FROM jobs WHERE id=?", (job_id,))
+        if not job or not job["output_dir"]:
+            return None
+        p = Path(job["output_dir"]) / "audit.jsonl"
+        if not p.exists():
+            return None
+        entries = [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
+        signed = bool(entries) and "sig" in entries[0]
+        bad = verify_chain(entries, self.s.audit_key_bytes if signed else None)
+        return {"ok": bad is None, "broken_at": bad, "entries": len(entries), "signed": signed,
+                "head": entries[-1]["hash"] if entries else None,
+                "allowed": sum(1 for e in entries if e.get("kind") == "stim"),
+                "denied": sum(1 for e in entries if e.get("kind") == "deny")}
+
+    def result_file(self, job_id: str, name: str) -> Path:
+        job = self.db.one("SELECT output_dir FROM jobs WHERE id=?", (job_id,))
+        if not job or not job["output_dir"]:
+            raise JobError(404, "this job has no result files")
+        base = Path(job["output_dir"]).resolve()
+        p = (base / name).resolve()
+        if p.parent != base or not p.is_file():
+            raise JobError(404, "no such file")
+        return p
+
+    # ======================= dashboard =======================
+    def overview(self) -> dict:
+        now = time.time()
+        day = now - 86400
+        counts = {r["state"]: r["n"] for r in self.db.all("SELECT state, COUNT(*) AS n FROM jobs GROUP BY state")}
+        rejected_today = self.db.all("SELECT code, COUNT(*) AS n FROM audit WHERE decision='deny' AND stage IN ('preflight','admit') "
+                                     "AND ts>=? GROUP BY code", (day,))
+        running = self.list(state="RUNNING", limit=5)
+        wait = sum(self.queue_estimate(d["id"])["wait_s"] for d in self.inv.devices())
+        cultures = []
+        for c in self.inv.cultures():
+            p = None
+            try:
+                dev = self.inv.device(c["device_id"])
+                layers = self.policies.layers(dev, None, None)
+                eff = layers[0].policy
+                for l in layers[1:]:
+                    eff = eff.intersect(l.policy)
+                p = eff.scaled(c["health"] if c["health"] is not None else 1.0).max_charge_per_culture_day_nc
+            except Exception:
+                pass
+            used = self.store.charge_on(c["id"], now)
+            cultures.append({**c, "budget": {"used_nc": round(used, 1), "cap_nc": p,
+                                             "pct": round(100 * used / p, 1) if p else None}})
+        last_reject = self.db.one("SELECT * FROM jobs WHERE state='REJECTED' AND created_at>=? ORDER BY created_at DESC LIMIT 1", (day,))
+        return {"counts": counts, "running": running, "queue": {"length": counts.get("QUEUED", 0), "wait_s": round(wait, 1)},
+                "rejected_today": {r["code"] or "?": r["n"] for r in rejected_today},
+                "cultures": cultures, "devices": self.inv.devices(), "recent": self.list(limit=8),
+                "last_rejected": self._view(last_reject) if last_reject else None}

@@ -1,0 +1,49 @@
+[project]
+name = "cellenv-server"
+version = "0.1.0"
+description = "Lab server for Cellenv: job queue, policy preflight, audit and the built-in console."
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+readme = "README.md"
+authors = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
+maintainers = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
+keywords = ["lab server", "biocomputing", "fastapi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+requires-python = ">=3.11"
+dependencies = [
+    "cellenv>=0.1,<0.2",
+    "cellenv-envelope>=0.1,<0.2",
+    "cellenv-protocol>=0.1,<0.2",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic-settings>=2",
+]
+
+[project.scripts]
+cellenv-server = "cellenv_server.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/SVAbel/cellenv"
+Source = "https://github.com/SVAbel/cellenv"
+Documentation = "https://github.com/SVAbel/cellenv/tree/main/docs"
+Issues = "https://github.com/SVAbel/cellenv/issues"
+Changelog = "https://github.com/SVAbel/cellenv/blob/main/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cellenv_server"]
+# The built console is copied here by `make package`; it is git-ignored, so list it explicitly.
+artifacts = ["src/cellenv_server/static/**"]

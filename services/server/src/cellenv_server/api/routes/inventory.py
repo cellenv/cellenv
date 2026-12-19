@@ -1,0 +1,77 @@
+from fastapi import APIRouter, Depends, HTTPException
+
+from ...schemas import CultureCreate, CultureStatus, DeviceCreate, DeviceUpdate, UserCreate
+from ...services.inventory import InventoryError
+from ..deps import LabDep, User, require
+
+router = APIRouter(tags=["devices", "cultures"])
+
+
+def _err(e: InventoryError) -> HTTPException:
+    return HTTPException(e.status, str(e))
+
+
+@router.get("/overview")
+def overview(lab: LabDep, user: User) -> dict:
+    """Dashboard: running, queue and wait, rejections today, devices, culture budgets, recent jobs."""
+    return {**lab.jobs.overview(), "chain": lab.audit.verify()}
+
+
+@router.get("/devices")
+def devices(lab: LabDep, user: User) -> list[dict]:
+    return [{**d, "queue": lab.jobs.queue_estimate(d["id"])} for d in lab.inventory.devices()]
+
+
+@router.post("/devices", status_code=201)
+def register_device(body: DeviceCreate, lab: LabDep, user: dict = Depends(require("device.manage"))) -> dict:
+    """Register a device agent. The token is shown once: give it to the agent (CELLENV_AGENT_TOKEN)."""
+    try:
+        dev, token = lab.inventory.register_device(body.name, body.kind)
+    except InventoryError as e:
+        raise _err(e) from None
+    return {**dev, "token": token}
+
+
+@router.patch("/devices/{device_id}")
+def update_device(device_id: str, body: DeviceUpdate, lab: LabDep, user: dict = Depends(require("device.manage"))) -> dict:
+    try:
+        return lab.inventory.set_enabled(device_id, body.enabled)
+    except InventoryError as e:
+        raise _err(e) from None
+
+
+@router.get("/cultures")
+def cultures(lab: LabDep, user: User, device: str | None = None, include_retired: bool = False) -> list[dict]:
+    out = []
+    ov = {c["id"]: c["budget"] for c in lab.jobs.overview()["cultures"]}
+    for c in lab.inventory.cultures(device, include_retired):
+        out.append({**c, "budget": ov.get(c["id"]), "history": lab.inventory.health_history(c["id"], 14)})
+    return out
+
+
+@router.post("/cultures", status_code=201)
+def add_culture(body: CultureCreate, lab: LabDep, user: dict = Depends(require("culture.manage"))) -> dict:
+    try:
+        return lab.inventory.add_culture(body.label, body.device, body.plated_at, body.notes)
+    except InventoryError as e:
+        raise _err(e) from None
+
+
+@router.patch("/cultures/{culture_id}")
+def set_culture_status(culture_id: str, body: CultureStatus, lab: LabDep,
+                       user: dict = Depends(require("culture.manage"))) -> dict:
+    try:
+        return lab.inventory.set_status(culture_id, body.status, user, body.note)
+    except InventoryError as e:
+        raise _err(e) from None
+
+
+@router.get("/users")
+def users(lab: LabDep, user: dict = Depends(require("user.manage"))) -> list[dict]:
+    return lab.users.list()
+
+
+@router.post("/users", status_code=201)
+def add_user(body: UserCreate, lab: LabDep, user: dict = Depends(require("user.manage"))) -> dict:
+    u, token = lab.users.create(body.name, body.role)
+    return {**u, "token": token}

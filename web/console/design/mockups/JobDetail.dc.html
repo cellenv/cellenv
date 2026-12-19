@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Cellenv · 작업 상세</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4FA8}a:hover{color:#16213A}
+button{font-family:inherit}
+
+</style>
+</helmet>
+<div style="min-height:100vh;background:#F7F6F2;color:#16213A;font-family:'Noto Sans KR',system-ui,sans-serif;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="주 메뉴" style="flex:1 1 220px;max-width:100%;box-sizing:border-box;background:#FFFFFF;border-right:1px solid #E3E1DA;padding:20px 14px;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 10px 18px"><div aria-hidden="true" style="width:28px;height:28px;border-radius:8px;background:#16213A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px">M</div><div><div style="font-weight:800;font-size:16px">Cellenv Console</div><div style="font-size:12px;color:#5B6473">연구실 A · 설치형</div></div></div>
+<a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h7V3H3zM14 21h7v-9h-7zM14 3v5h7V3zM3 21h7v-5H3z"/></svg>대시보드</a><a href="Compose.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>실험 작성</a><a href="JobDetail.dc.html" aria-current="page" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;background:#E8EEFB;color:#1F4FA8;font-weight:700"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>작업 상세</a><a href="Results.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>결과 뷰어</a><a href="Policy.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>안전 정책</a><a href="Audit.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>감사 로그</a>
+<div style="margin-top:auto;padding:14px 12px 4px;border-top:1px solid #E3E1DA;font-size:12px;color:#5B6473;line-height:1.6">정책 v3 · 체인 검증됨<br>cellenv-envelope/1</div>
+</nav>
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:28px 36px 48px;display:flex;flex-direction:column;gap:20px">
+<nav aria-label="위치" style="font-size:13px;color:#4A5568;margin-bottom:-8px"><a href="Main.dc.html">대시보드</a> / 작업 상세</nav>
+<header style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between">
+<div><h1 style="margin:0;font-size:26px;font-weight:800">job-0421 · stim_response v1.2</h1><p style="margin:6px 0 0;font-size:14px;color:#4A5568">CL1-A · 배양체 C-07 · 제출 15:42 · 제출자 예시 연구원</p></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#E8EEFB;color:#1F4FA8;padding:8px 14px;font-size:13px">실행 중</span><button type="button" style="min-height:44px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#FFFFFF;color:#9A3412;border:1px solid #C2410C" onClick="{{askAbort}}">즉시 중단</button></div></header>
+<sc-if value="{{confirming}}" hint-placeholder-val="{{false}}"><section role="alertdialog" aria-label="중단 확인" style="background:#FDEDE3;border:1px solid #F3C4A6;border-radius:12px;padding:16px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+<div style="font-size:14px;color:#7C2D12;line-height:1.6"><b>job-0421을 중단할까요?</b><br>자극을 바로 멈추고, 지금까지(반복 186회)의 데이터와 감사 기록은 남깁니다. 다시 시작하려면 새로 제출해야 합니다.</div>
+<div style="display:flex;gap:8px"><button type="button" onClick="{{cancelAbort}}" style="min-height:44px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#FFFFFF;color:#16213A;border:1px solid #C9C6BC">계속 실행</button><button type="button" onClick="{{cancelAbort}}" style="min-height:44px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#C2410C;color:#FFFFFF;border:1px solid #C2410C">중단 확정</button></div></section></sc-if>
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px" aria-label="진행 단계"><h2 style="margin:0;font-size:16px;font-weight:700;margin-bottom:16px">진행 단계</h2>
+<ol style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="6"><li style="border-radius:10px;padding:12px;border:1px solid {{s.bd}};background:{{s.bg}}">
+<div style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:22px;height:22px;border-radius:50%;background:{{s.dot}};color:#FFFFFF;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center">{{s.n}}</span><span style="font-size:13px;font-weight:700">{{s.name}}</span></div>
+<div style="font-size:12px;color:#3B4456;margin-top:6px;line-height:1.5">{{s.text}}</div></li></sc-for></ol></section>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px;flex:999 1 520px;min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:16px;font-weight:700">실시간 진행</h2><span style="font-size:13px;color:#3B4456">반복 186 / 300 · 남은 시간 약 28초</span></div>
+<div role="progressbar" aria-label="진행률" aria-valuemin="0" aria-valuemax="300" aria-valuenow="186" style="height:10px;border-radius:5px;background:#EEECE6;overflow:hidden;margin:12px 0 18px"><div style="width:62%;height:100%;background:#2F6FDB"></div></div>
+<div style="font-size:13px;font-weight:700;margin-bottom:8px">채널별 스파이크율 (최근 10초, 예시)</div>
+<div style="display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid #C9C6BC;padding-bottom:2px" aria-hidden="true">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="32"><div style="flex:1;height:{{b.h}};background:{{b.c}};border-radius:2px 2px 0 0"></div></sc-for></div>
+<div style="display:flex;justify-content:space-between;font-size:11px;color:#4A5568;margin-top:4px"><span>ch 0</span><span>ch 16</span><span>ch 31</span></div>
+<p style="margin:10px 0 0;font-size:12px;color:#3B4456">진한 파랑: 자극 채널 (10, 11, 18, 19). 32채널까지 표시, 전체는 결과 뷰어에서 봅니다.</p></section>
+<div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px"><h2 style="margin:0;font-size:16px;font-weight:700;margin-bottom:10px">장비 상태</h2>
+<sc-for list="{{health}}" as="h" hint-placeholder-count="4"><div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #EEECE6;font-size:13px"><span style="color:#3B4456">{{h.k}}</span><span style="font-weight:700">{{h.v}}</span></div></sc-for>
+<p style="margin:10px 0 0;font-size:12px;color:#3B4456">상태가 나빠지면 에이전트가 한도를 자동으로 낮추고 이 화면에 표시합니다.</p></section>
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px"><h2 style="margin:0;font-size:16px;font-weight:700;margin-bottom:10px">이벤트</h2>
+<sc-for list="{{events}}" as="e" hint-placeholder-count="5"><div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid #EEECE6;font-size:12px"><span style="color:#4A5568;font-variant-numeric:tabular-nums;min-width:56px">{{e.t}}</span><span><b>{{e.k}}</b> {{e.m}}</span></div></sc-for></section>
+</div></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+const D={done:['#F3F8F4','#B7DCC2','#15803D'],now:['#EEF3FD','#2F6FDB','#2F6FDB'],todo:['#FFFFFF','#E3E1DA','#8A93A3']};
+const st=(n,name,text,s)=>({n,name,text,bg:D[s][0],bd:D[s][1],dot:D[s][2]});
+const sel=[10,11,18,19];
+const bars=Array.from({length:32},(_,i)=>{const v=sel.includes(i)?70+((i*13)%25):12+((i*37)%45);return {h:v+'%',c:sel.includes(i)?'#1F4FA8':'#93B4EE'};});
+return {confirming:!!(this.state&&this.state.c),askAbort:()=>this.setState({c:true}),cancelAbort:()=>this.setState({c:false}),
+steps:[st(1,'제출','15:42:03 접수','done'),st(2,'사전 판정','게이트웨이 통과, 정책 v3','done'),st(3,'대기열','2분 10초 대기','done'),st(4,'장비 승인','CL1-A 에이전트 admit','done'),st(5,'실행','반복 186/300','now'),st(6,'결과 전달','manifest와 감사 기록','todo')],
+bars,
+health:[{k:'에이전트',v:'연결됨 · 지연 38 ms'},{k:'활성 채널',v:'60 / 64'},{k:'배양체 상태',v:'정상'},{k:'적용 한도',v:'진폭 8.0 µA'}],
+events:[{t:'15:44:21',k:'job.progress',m:'반복 186'},{t:'15:44:12',k:'agent.health',m:'정상'},{t:'15:44:00',k:'job.assign',m:'CL1-A에 배정'},{t:'15:43:58',k:'admit',m:'통과, 예산 +9%'},{t:'15:42:03',k:'preflight',m:'통과'}]};
+}
+}
+</script>
+</body>
+</html>

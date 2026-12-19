@@ -1,0 +1,39 @@
+# Changelog
+
+형식: [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/). 패키지별 SemVer.
+
+## [Unreleased]
+
+## [0.1.0]
+
+First public release. Packages: cellenv-envelope, cellenv, cellenv-protocol, cellenv-server (cellenv-cl follows once Cortical Labs confirms).
+
+### Added
+- CLI: `cellenv --version`, `-P key=value` (JSON values), `cellenv runs`, `cellenv show`, `cellenv doctor`, `cellenv run --policy/--health/--culture/--json`, readable errors with exit code 2 instead of tracebacks.
+- User templates without forking: `cellenv run -t my_template.py` and the `cellenv.templates` entry point (`cellenv.templates.register/get/load_template_file`).
+- Examples 01-04 (simulator quickstart, custom template, safety envelope, server client), run in CI.
+- English README and guides in `docs/` (getting started, concepts, CLI, safety envelope, writing templates, writing backends), `ROADMAP.md`. The Korean README is `README.ko.md`.
+- `make dist-smoke`: builds the wheels, installs them in a fresh venv and runs the quickstart, examples and a server. CI runs it on Python 3.11 and 3.14 (Linux) and 3.12 (macOS); the release workflow runs it on the files it publishes.
+- Issue templates (bug, feature, new device adapter) and a pull request checklist.
+- `make lint` (ruff, configured in `pyproject.toml`) in `make verify` and CI.
+- Release pipeline: tag `vX.Y.Z` → version check → verify → build → smoke test of the exact files → PyPI (Trusted Publishing) → GitHub Release with CHANGELOG notes → `ghcr.io/svabel/cellenv-server` image → Hugging Face. A manual run publishes to TestPyPI only. `cellenv-cl` is held back until `PUBLISH_CL` is set.
+- CI: CodeQL, DCO sign-off check, dependabot, weekly license re-check, Windows in the install smoke test, container readiness check.
+- Hugging Face (`hf/`): organization card, envelope playground Space (the real `cellenv-envelope` in the browser via Pyodide), `sim-runs` dataset (104 simulator runs, CC-BY-4.0, deterministic).
+- `scripts/check_versions.py` (`make versions`), `docs/release/publishing.md`.
+- `cellenv-server` 0.1.0: 설치형 로컬 서버 (FastAPI). 작업 제출·조회, 결과 manifest, 감사 체인 검증, 정책, 장비 API (`/api/v1`).
+- 작업 기록 SQLite 저장과 재시작 복구, 배양체 일일 예산 파일 저장.
+- JSON 로그와 요청 ID, `/health`·`/ready`, API 토큰 인증, 감사 기록 HMAC 서명 설정.
+- 콘솔 (Vite + React + TS): 대시보드, 실험 작성, 작업, 작업 상세, 안전 정책, 감사 로그.
+- 배포 묶음: 콘솔을 포함한 `cellenv-server` wheel, Dockerfile, compose.yaml.
+- `cellenv`: `LocalRunner.run_one(job)` 공개 API.
+
+- 공개 준비: LICENSE·NOTICE·제3자 고지, SECURITY·CONTRIBUTING·CODE_OF_CONDUCT·TRADEMARKS·CITATION, PyPI 메타데이터, 릴리스 워크플로, `make license-report`.
+
+### Changed
+- Built-in template titles are English; the console keeps Korean names through its i18n table.
+- `cellenv run` prints a readable summary; `--json` keeps the one-line JSON output.
+- 저장소를 `packages/` (라이브러리) + `services/server`, `web/console` (애플리케이션) 구조로 정리.
+- 연구실 정책 예시를 `examples/policies/lab-policy.example.json`으로 이동.
+
+## 프로토타입 v3 (2026-12-17)
+- `cellenv-envelope`, `cellenv`, `cellenv-cl` 첫 프로토타입.

@@ -1,0 +1,15 @@
+# Sections for "Generate release notes" on GitHub releases (the release workflow uses CHANGELOG.md).
+changelog:
+  exclude:
+    authors: [dependabot]
+  categories:
+    - title: Safety
+      labels: [safety]
+    - title: Contract changes
+      labels: [contract]
+    - title: New devices and templates
+      labels: [adapter, template]
+    - title: Fixes
+      labels: [bug]
+    - title: Other changes
+      labels: ["*"]

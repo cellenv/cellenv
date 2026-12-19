@@ -1,0 +1,69 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+class Settings(BaseSettings):
+    """Every setting comes from a CELLENV_* environment variable (or .env). See .env.example."""
+
+    model_config = SettingsConfigDict(env_prefix="CELLENV_", env_file=".env", extra="ignore")
+
+    # network
+    host: str = "127.0.0.1"
+    port: int = 8700
+    cors_origins: list[str] = ["http://localhost:5173"]   # Vite dev server
+    api_token: SecretStr | None = None                    # required when host is not loopback
+
+    # data: everything the server writes lives under data_dir, so backup = copy this folder
+    data_dir: Path = Path("cellenv-data")
+
+    # lab
+    lab_name: str = "연구실"                               # shown in the console header
+    builtin_sim: bool = True                              # a built-in simulator device (sim-01) for first runs
+    policy_file: Path | None = None                       # first lab policy (cellenv-envelope/1 JSON), imported once
+    audit_key: SecretStr | None = None                    # HMAC-signs audit entries when set
+
+    # scheduling and agents
+    heartbeat_s: float = 5.0
+    unreachable_after_s: float = 60.0
+    agent_lost_after_s: float = 1800.0
+    lease_factor: float = 1.2                             # lease = estimate x factor + rest
+    rest_s_hardware: float = 300.0                        # culture rest between runs on real devices
+    public_url: str | None = None                         # how agents reach this server, for upload URLs
+
+    # ops
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    log_format: Literal["json", "text"] = "json"
+    console_dist: Path | None = None                      # override; default is the console packaged in the wheel
+
+    @model_validator(mode="after")
+    def _exposed_needs_token(self):
+        if self.host not in LOOPBACK and self.api_token is None:
+            raise ValueError("CELLENV_API_TOKEN is required when CELLENV_HOST is not a loopback address")
+        return self
+
+    @property
+    def runs_dir(self) -> Path:
+        return self.data_dir / "runs"
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "cellenv.db"
+
+    @property
+    def culture_ledger(self) -> Path:
+        return self.data_dir / "culture-charge.jsonl"
+
+    @property
+    def audit_key_bytes(self) -> bytes | None:
+        return self.audit_key.get_secret_value().encode() if self.audit_key else None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

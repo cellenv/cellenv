@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Cellenv · 안전 정책</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4FA8}a:hover{color:#16213A}
+button{font-family:inherit}
+
+</style>
+</helmet>
+<div style="min-height:100vh;background:#F7F6F2;color:#16213A;font-family:'Noto Sans KR',system-ui,sans-serif;display:flex;flex-wrap:wrap;align-items:stretch">
+<nav aria-label="주 메뉴" style="flex:1 1 220px;max-width:100%;box-sizing:border-box;background:#FFFFFF;border-right:1px solid #E3E1DA;padding:20px 14px;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 10px 18px"><div aria-hidden="true" style="width:28px;height:28px;border-radius:8px;background:#16213A;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px">M</div><div><div style="font-weight:800;font-size:16px">Cellenv Console</div><div style="font-size:12px;color:#5B6473">연구실 A · 설치형</div></div></div>
+<a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h7V3H3zM14 21h7v-9h-7zM14 3v5h7V3zM3 21h7v-5H3z"/></svg>대시보드</a><a href="Compose.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>실험 작성</a><a href="JobDetail.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>작업 상세</a><a href="Results.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>결과 뷰어</a><a href="Policy.dc.html" aria-current="page" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;background:#E8EEFB;color:#1F4FA8;font-weight:700"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>안전 정책</a><a href="Audit.dc.html" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;color:#3B4456"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>감사 로그</a>
+<div style="margin-top:auto;padding:14px 12px 4px;border-top:1px solid #E3E1DA;font-size:12px;color:#5B6473;line-height:1.6">정책 v3 · 체인 검증됨<br>cellenv-envelope/1</div>
+</nav>
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:28px 36px 48px;display:flex;flex-direction:column;gap:20px">
+<header style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between">
+<div><h1 style="margin:0;font-size:26px;font-weight:800">안전 정책</h1><p style="margin:6px 0 0;font-size:14px;color:#4A5568">장비 기본값, 연구실 정책, 프로젝트 정책을 겹쳐서 가장 엄격한 값이 실제로 적용됩니다.</p></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" style="min-height:44px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#FFFFFF;color:#16213A;border:1px solid #C9C6BC">JSON 내보내기</button><button type="button" style="min-height:44px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#2F6FDB;color:#FFFFFF;border:1px solid #2F6FDB">변경 제안</button></div></header>
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px"><h2 style="margin:0;font-size:16px;font-weight:700;margin-bottom:14px">정책 계층</h2>
+<div style="display:flex;flex-wrap:wrap;align-items:stretch;gap:10px">
+<sc-for list="{{layers}}" as="l" hint-placeholder-count="4"><div style="flex:1 1 180px;border:1px solid {{l.bd}};background:{{l.bg}};border-radius:10px;padding:12px 14px">
+<div style="font-size:12px;color:#3B4456">{{l.kind}}</div><div style="font-size:15px;font-weight:800;margin-top:2px">{{l.name}}</div><div style="font-size:12px;color:#3B4456;margin-top:4px">{{l.who}}</div></div></sc-for></div>
+<p style="margin:12px 0 0;font-size:12px;color:#3B4456">교집합 규칙: 각 항목에서 가장 작은 한도를 고릅니다. 아래 계층은 위 계층보다 느슨해질 수 없습니다.</p></section>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px;flex:999 1 560px;min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:16px;font-weight:700">적용 한도</h2><span style="font-size:12px;color:#3B4456;font-family:ui-monospace,Menlo,monospace">digest 9f3a…c21</span></div>
+<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:14px;min-width:600px">
+<thead><tr><th style="padding:10px 8px;font-weight:700;font-size:12px;color:#4A5568;text-align:left">항목</th><th style="padding:10px 8px;font-weight:700;font-size:12px;color:#4A5568;text-align:left">CL1 기본값</th><th style="padding:10px 8px;font-weight:700;font-size:12px;color:#4A5568;text-align:left">연구실 A v3</th><th style="padding:10px 8px;font-weight:700;font-size:12px;color:#4A5568;text-align:left">프로젝트 Pong</th><th style="padding:10px 8px;font-weight:700;font-size:12px;color:#4A5568;text-align:left">적용값</th></tr></thead>
+<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="6"><tr><td style="padding:10px 8px;border-top:1px solid #EEECE6;font-weight:700">{{r.k}}</td><td style="padding:10px 8px;border-top:1px solid #EEECE6;color:#3B4456">{{r.a}}</td><td style="padding:10px 8px;border-top:1px solid #EEECE6;color:#3B4456">{{r.b}}</td><td style="padding:10px 8px;border-top:1px solid #EEECE6;color:#3B4456">{{r.c}}</td><td style="padding:10px 8px;border-top:1px solid #EEECE6"><b>{{r.e}}</b> <span style="font-size:11px;color:#4A5568">{{r.src}}</span></td></tr></sc-for></tbody></table></div></section>
+<section style="background:#FFFFFF;border:1px solid #E3E1DA;border-radius:12px;padding:20px;flex:1 1 320px;min-width:0"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:16px;font-weight:700">승인 대기</h2><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#FDEDE3;color:#9A3412">1건</span></div>
+<div style="margin-top:12px;font-size:13px;line-height:1.6"><b>연구실 A v3 → v4</b><br><span style="color:#3B4456">제안: 예시 연구원 · 사유: 고빈도 프로토콜 파일럿</span></div>
+<div style="margin-top:12px;border:1px solid #E3E1DA;border-radius:8px;overflow:hidden;font-size:13px;font-family:ui-monospace,Menlo,monospace">
+<div style="padding:8px 10px;background:#FDE8E8;color:#991B1B">- max_rate_hz: 10</div><div style="padding:8px 10px;background:#E6F4EA;color:#166534">+ max_rate_hz: 20</div>
+<div style="padding:8px 10px;background:#E6F4EA;color:#166534">+ culture_daily_budget: 0.8 (기존 1.0)</div></div>
+<p style="margin:10px 0 0;font-size:12px;color:#3B4456">영향: 대기 중인 작업 2건 재판정 필요. CL1 기본값 20 Hz 이내라 적용 가능.</p>
+<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" style="min-height:44px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#2F6FDB;color:#FFFFFF;border:1px solid #2F6FDB">승인</button><button type="button" style="min-height:44px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:#FFFFFF;color:#16213A;border:1px solid #C9C6BC">반려</button></div>
+<p style="margin:10px 0 0;font-size:12px;color:#3B4456">제안자 본인은 승인할 수 없습니다 (2인 확인).</p></section></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+const L=(kind,name,who,on)=>({kind,name,who,bg:on?'#EEF3FD':'#FFFFFF',bd:on?'#2F6FDB':'#E3E1DA'});
+return {layers:[L('1. 장비','CL1 기본값','장비 제조사 한도',false),L('2. 기관','연구실 A v3','관리자 승인 2026-12-02',false),L('3. 프로젝트','Pong 파일럿','PI 승인',false),L('적용 결과','실제 적용 한도','자동 계산',true)],
+rows:[{k:'진폭',a:'9.0 µA',b:'8.0 µA',c:'—',e:'8.0 µA',src:'연구실'},{k:'펄스 폭',a:'1000 µs',b:'400 µs',c:'300 µs',e:'300 µs',src:'프로젝트'},{k:'반복 주파수',a:'20 Hz',b:'10 Hz',c:'—',e:'10 Hz',src:'연구실'},{k:'동시 자극 채널',a:'64',b:'16',c:'8',e:'8',src:'프로젝트'},{k:'금지 채널',a:'—',b:'0, 7, 56, 63',c:'—',e:'0, 7, 56, 63',src:'연구실'},{k:'배양체 하루 예산',a:'—',b:'1.0',c:'0.8',e:'0.8',src:'프로젝트'}]};
+}
+}
+</script>
+</body>
+</html>

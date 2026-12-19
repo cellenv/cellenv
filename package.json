@@ -1,0 +1,15 @@
+{
+  "name": "cellenv",
+  "private": true,
+  "workspaces": [
+    "web/console"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @cellenv/console",
+    "build": "npm run build -w @cellenv/console",
+    "typecheck": "npm run typecheck -w @cellenv/console"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

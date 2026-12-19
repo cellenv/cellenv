@@ -1,0 +1,10 @@
+{
+ "spec": "cellenv-envelope/1",
+ "id": "example-lab",
+ "version": "2026-12",
+ "max_amplitude_ua": 2.5,
+ "max_charge_per_run_nc": 4000,
+ "max_charge_per_culture_day_nc": 20000,
+ "blocked_channels": [0, 7, 56, 63],
+ "health_tiers": [[0.0, 0.0], [0.5, 0.5], [0.8, 1.0]]
+}

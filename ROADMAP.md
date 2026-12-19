@@ -1,0 +1,46 @@
+# Roadmap
+
+Where Cellenv is going and what "done" means for each release. Dates are not promised; the order is.
+Discuss changes in an issue before large pull requests.
+
+## v0.1.0: first public release (in progress)
+
+Goal: a researcher who has never seen Cellenv reads only the README and, within five minutes, runs a
+template on the simulator, watches the envelope reject an unsafe job, and verifies an audit log.
+
+- [x] Packages: `cellenv-envelope`, `cellenv`, `cellenv-protocol`, `cellenv-server`, `cellenv-cl`, with PyPI
+      metadata, Apache-2.0 notices and Trusted Publishing
+- [x] Lab server and console; device agents over an outbound connection
+- [x] CLI for first use: `--version`, `-P key=value`, readable errors, `runs`, `show`, `doctor`, `--policy`
+- [x] Your own templates without forking: `--template-file` and the `cellenv.templates` entry point
+- [x] Examples that run in CI: quickstart, custom template, safety envelope, server client
+- [x] English README and guides: getting started, concepts, CLI, safety envelope, templates, backends
+- [x] `make dist-smoke`: wheels in a fresh venv run the quickstart and examples (Python 3.11 to 3.14)
+- [x] Lint in CI and in `make verify`
+- [ ] Public repository, `v0.1.0` tag, packages on PyPI (`cellenv-cl` after Cortical Labs confirms)
+
+## v0.2: community
+
+Goal: someone outside the project can build an adapter for their own device and contribute it.
+
+- [ ] Documentation site (MkDocs) with an API reference generated from docstrings
+- [ ] English console (the v0.1 console is Korean)
+- [ ] Hugging Face: an envelope playground Space and a dataset of simulator runs (CC-BY-4.0)
+- [ ] A closed-loop template
+- [ ] Notebook examples with plots of result packages
+- [ ] `cellenv init` to scaffold a template or adapter package
+
+## v1.0: stable
+
+Goal: the contracts are frozen and the system has run on real hardware.
+
+- [ ] Freeze `proto/v1`, the result format and the public Python API; publish a deprecation policy
+- [ ] Validation runs on a CL1, published with their result packages
+- [ ] A second hardware adapter
+- [ ] Fuzzing of policy evaluation, signed releases and an SBOM
+
+## Not planned
+
+- Clinical or in-vivo use. Cellenv is a research tool for in-vitro cultures and is not a medical device.
+- A hosted service in this repository. Hosting builds on these packages elsewhere; this repository never
+  depends on it.

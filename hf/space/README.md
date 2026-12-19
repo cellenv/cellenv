@@ -1,0 +1,28 @@
+---
+title: Cellenv envelope playground
+emoji: ⚡
+colorFrom: indigo
+colorTo: green
+sdk: static
+pinned: true
+license: apache-2.0
+short_description: Stack stimulation policies and see what a pulse plan may do
+tags:
+  - neuroscience
+  - organoid-intelligence
+  - biocomputing
+  - multi-electrode-array
+---
+
+# Cellenv envelope playground
+
+Stack a device, lab and project policy, set a culture's health score, and plan a stimulation. The page shows
+the limit in force for each item and which layer set it, every check the lab server would run before
+queueing, and then each pulse going through the guard into a hash-chained audit log, which you can tamper
+with to watch verification fail.
+
+It runs the real [`cellenv-envelope`](https://github.com/SVAbel/cellenv/tree/main/packages/cellenv-envelope)
+Python package in your browser with [Pyodide](https://pyodide.org): nothing is sent to a server.
+
+The numbers are format examples, not validated safety limits. Cellenv is not a medical device.
+Source: [github.com/SVAbel/cellenv](https://github.com/SVAbel/cellenv) (`hf/space`). Apache-2.0.

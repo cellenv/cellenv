@@ -1,0 +1,60 @@
+# Concepts
+
+```
+ console / CLI / cellenv.Client
+            │  HTTP
+            ▼
+     cellenv-server ── preflight (envelope) ── queue ── audit chain
+            │  WebSocket, opened by the agent
+            ▼
+     device agent ── envelope again, per pulse ── Backend → Device (simulator, CL1, ...)
+```
+
+Locally, `LocalRunner` stands in for the server and agent: `cellenv run` uses it.
+
+## Template
+
+A versioned experiment: an `id`, a `version`, a pydantic `Config` (the parameters and their limits), an
+optional `plan`, and `run(ctx)`. Inside `run` a template only talks to the `RunContext`:
+
+| Call | Does |
+| --- | --- |
+| `ctx.stim(channels, Pulse(width_us, amplitude_ua))` | Asks the guard, then the device, to deliver one pulse |
+| `ctx.observe(seconds)` | Blocks and returns a `SpikeWindow` (per-channel counts plus raw events) |
+| `ctx.emit(kind, **data)`, `ctx.progress(done, total)` | Events, streamed to the console and saved to `events.jsonl` |
+| `ctx.config` | The validated parameters |
+
+The template's return value is its summary. Built in: `baseline`, `stim_response`, `reservoir_features`.
+
+## Backend and device
+
+A `Backend` opens a `Device` with seven calls: `now`, `stim`, `observe`, `start_recording`, `stop_recording`,
+`info`, `close`. Backends are found by name through the `cellenv.backends` entry point. `sim` ships with
+`cellenv`; `cl` comes with `cellenv-cl`.
+
+## Policy, guard and envelope
+
+A policy (`cellenv-envelope/1`) is a set of limits: amplitude, width and its step, channels per pulse,
+pulses per channel per second, charge per run, charge per culture per day, blocked channels, and health tiers
+that scale amplitude and charge with the culture's health score. Policies combine by intersection. The
+**guard** holds the effective policy for one run and admits or denies each pulse with a reason code
+(`CHANNELS`, `AMPLITUDE`, `WIDTH`, `RATE`, `RUN_BUDGET`, `CULTURE_BUDGET`, `HEALTH`).
+
+Checks happen twice. At submit, the guard dry-runs the template's `plan` (when it has one), so an unsafe job
+never enters the queue. At run time, every `ctx.stim` goes through the guard before the device. A denied pulse
+raises, the run fails with `SAFETY_ENVELOPE`, and the denial is in the audit log.
+
+## Result package and audit log
+
+Every run, completed or not, writes a folder with `manifest.json` (`cellenv-result/1`) and the files it lists
+with their SHA-256. `audit.jsonl` is a hash chain: each entry carries the hash of the previous one, so an edit,
+deletion or reordering breaks it; with a key, each entry is also HMAC-signed. `cellenv show` and
+`cellenv-envelope verify` check it.
+
+## Server, agents and roles
+
+`cellenv-server` adds what a lab shares: devices, cultures with health scores and rest periods, users with
+roles (researcher, approver, operator, admin), lab and project policies with two-person approval, a job queue,
+and a lab-wide audit chain. Device agents (`cellenv-agent`, `cellenv-agent-cl`) connect out over WebSocket,
+re-check every assignment against their own device limits, and stop by themselves if their lease runs out.
+The messages are in [proto/v1/messages.md](../proto/v1/messages.md).
