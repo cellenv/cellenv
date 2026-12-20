@@ -52,6 +52,13 @@ with their SHA-256. `audit.jsonl` is a hash chain: each entry carries the hash o
 deletion or reordering breaks it; with a key, each entry is also HMAC-signed. `cellenv show` and
 `cellenv-envelope verify` check it.
 
+Two more files make the package checkable on its own. `policy.json` is the policy that actually applied --
+the stack of lab, device and template limits, which exists nowhere else as a file -- so the digest in the
+manifest can be verified without hunting for the policy it was taken from. `environment.json` is the
+software the run was carried out under, with its digest in the manifest; `cellenv env --against <run>` says
+what has moved since, and the same digest is what a device agent reports and what the SBOM of a release
+carries.
+
 ## Server, agents and roles
 
 `cellenv-server` adds what a lab shares: devices, cultures with health scores and rest periods, users with

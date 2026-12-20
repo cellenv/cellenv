@@ -53,6 +53,7 @@ PUBLIC_MODULES = (
     "cellenv.runner",
     "cellenv.client",
     "cellenv.backends",
+    "cellenv.provenance",
     "cellenv_protocol.limits",
 )
 

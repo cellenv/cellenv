@@ -80,7 +80,25 @@ class Inventory:
         self.db.update("devices", "id", device_id, last_seen=time.time(), agent_version=msg["agent_version"],
                        limits=msg["limits"], templates=msg["templates"],
                        info={"backend": msg["backend"], "device_kind": msg["device_kind"],
-                             "channel_count": msg["channel_count"], "protocol": msg["protocol"]})
+                             "channel_count": msg["channel_count"], "protocol": msg["protocol"],
+                             # An agent from before this existed sends nothing here, and still connects.
+                             "environment": msg.get("environment")})
+
+    def environments(self) -> list[dict]:
+        """What software each device is running, as its agent reported at handshake.
+
+        A device that has never connected, or whose agent predates `cellenv-environment/1`, is listed with
+        a null digest rather than left out: "we do not know what that one is running" is the answer an
+        operator needs, and dropping the row would read as "there is no such device".
+        """
+        out = []
+        for d in self.devices():
+            info = d.get("info") or {}
+            env = info.get("environment") or {}
+            out.append({"id": d["id"], "name": d["name"], "status": d.get("status"),
+                        "agent_version": d.get("agent_version"), "digest": env.get("digest"),
+                        "python": env.get("python"), "cellenv": env.get("cellenv")})
+        return out
 
     def seen(self, device_id: str) -> None:
         self.db.update("devices", "id", device_id, last_seen=time.time())
