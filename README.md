@@ -39,8 +39,9 @@ multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophy
   [`cellenv-envelope/1`](spec/cellenv-envelope-1/SPEC.md) is specified, not just shipped, with a
   [conformance suite](packages/cellenv-envelope/src/cellenv_envelope/conformance) of 54 cases, so the same envelope can be written
   in another language and checked: `cellenv-envelope conformance`.
-- **Provenance.** Each run writes a result package with a manifest, the parameters, the policy digest and a
-  hash-chained audit log of every admitted and denied pulse.
+- **Provenance.** Each run writes a result package with a manifest, the parameters, the policy that
+  applied, a hash-chained audit log of every admitted and denied pulse, and the software it was carried out
+  under. `cellenv env --against <run>` says what has moved since, package by package.
 - **Lab server and console.** `cellenv-server` queues jobs across devices and people, with roles, policy
   approvals and a web console. Device agents connect out to it, so devices need no open ports.
 

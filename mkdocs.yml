@@ -87,6 +87,7 @@ nav:
       - Verification (Korean): vnv.md
       - Release (Korean): release/publishing.md
       - Verifying a release: release/verifying.md
+      - A lab on your machine: lab-stack.md
 
 extra:
   social:

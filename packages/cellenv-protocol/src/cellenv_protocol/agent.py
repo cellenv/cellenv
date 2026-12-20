@@ -25,7 +25,7 @@ from pathlib import Path
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
-from cellenv import JobState, LocalRunner, load_backend
+from cellenv import JobState, LocalRunner, load_backend, provenance
 from cellenv.envelope import CultureStore, Policy
 from cellenv.templates import REGISTRY
 
@@ -47,6 +47,20 @@ class AgentConfig:
     work_dir: Path = Path("agent-data")
     audit_key: bytes | None = None
     reconnect_max_s: float = 30.0
+
+    def __post_init__(self) -> None:
+        """Refuse a gateway address this agent cannot finish a job with.
+
+        The address is used twice: converted to ws:// for the control socket, and as given to upload the
+        result package over HTTP. A `ws://` address passes the first use and fails the second, so the agent
+        would connect, accept a job, stimulate a culture, and only then find it cannot deliver what it
+        recorded. That is the wrong order to discover a typo in, so it is checked at startup instead.
+        """
+        scheme = urllib.parse.urlparse(self.gateway).scheme
+        if scheme not in ("http", "https"):
+            hint = f" (use http{'s' if scheme == 'wss' else ''}://...; the agent converts it for the socket)" \
+                if scheme in ("ws", "wss") else ""
+            raise ValueError(f"gateway must be an http or https address, got {self.gateway!r}{hint}")
 
     @property
     def ws_url(self) -> str:
@@ -96,6 +110,7 @@ class Agent:
         return make("hello", protocol=PROTOCOL, agent_version=__version__, backend=self.cfg.backend,
                     device_kind=self.cfg.device_kind, channel_count=p.channel_count, limits=p.to_dict(),
                     templates={t.id: t.version for t in REGISTRY.values()},
+                    environment=provenance.environment(full=False),
                     running=self._current["run_id"] if self._current else None)
 
     def run_forever(self) -> None:

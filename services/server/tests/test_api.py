@@ -251,3 +251,17 @@ def test_errors_share_one_shape(client):
     assert r.status_code in (200, 422)
     r = client.post("/api/v1/jobs", json={"nonsense": 1}, headers={"Idempotency-Key": "x"})
     assert r.status_code == 422 and r.json()["detail"]["code"] == "SPEC_INVALID" and r.json()["detail"]["message"]
+
+
+def test_environment_reports_the_gateway_and_its_devices(client):
+    """What software is enforcing the limits, asked of the gateway rather than of the machine it runs on."""
+    env = client.get("/api/v1/environment").json()
+    assert env["spec"] == "cellenv-environment/1"
+    assert len(env["digest"]) == 64
+    assert env["cellenv"]["cellenv-server"] == env["server_version"]
+    assert env["component_count"] == len(env["components"])
+    # Every registered device is listed, including one whose agent has never connected: "we do not know
+    # what that one is running" is an answer, and leaving the row out would read as "no such device".
+    devices = {d["id"]: d for d in env["devices"]}
+    assert devices, "a fresh lab registers its simulator"
+    assert all("digest" in d for d in devices.values())

@@ -52,6 +52,38 @@
     "device": {
       "type": "object"
     },
+    "environment": {
+      "type": "object",
+      "required": [
+        "spec",
+        "digest"
+      ],
+      "properties": {
+        "spec": {
+          "const": "cellenv-environment/1"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "python": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "implementation": {
+          "type": "string"
+        },
+        "cellenv": {
+          "type": "object"
+        },
+        "component_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "simulated": {
       "type": "boolean"
     },

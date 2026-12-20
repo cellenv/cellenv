@@ -45,6 +45,15 @@ RESULT = {
         "template": {"type": "object", "required": ["id", "version"],
                      "properties": {"id": {"type": "string"}, "version": {"type": "string"}}},
         "params": {"type": "object"}, "cellenv_core": {"type": "string"}, "device": {"type": "object"},
+        # Which software carried the run out, beside which policy limited it. Optional: a result written
+        # before this existed is still a valid cellenv-result/1, and reading those stays supported.
+        "environment": {"type": "object", "required": ["spec", "digest"],
+                        "properties": {"spec": {"const": "cellenv-environment/1"},
+                                       "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                                       "python": {"type": "string"}, "platform": {"type": "string"},
+                                       "implementation": {"type": "string"},
+                                       "cellenv": {"type": "object"},
+                                       "component_count": {"type": "integer", "minimum": 0}}},
         "simulated": {"type": "boolean"}, "started_at": {"type": "number"}, "ended_at": {"type": "number"},
         "total_charge_nc": {"type": "number", "minimum": 0},
         "safety": {"type": "object", "required": ["policy", "culture", "audit_head"],

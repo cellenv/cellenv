@@ -27,13 +27,14 @@ No hardware is needed for any page here: the simulator ships with the package.
 | [The specification](spec.md) | `cellenv-envelope/1` as a published format, and its conformance suite |
 | [Compatibility](compatibility.md) | What is frozen, what counts as breaking, and the notice period |
 | [Verifying a release](release/verifying.md) | Checking a signature and reading the SBOM, before installing |
+| [A lab on your machine](lab-stack.md) | Gateway, device agent and a checked end-to-end run, in Docker |
 | [Writing templates](writing-templates.md) | Your own experiments, tested and packaged |
 | [Writing backends](writing-backends.md) | Connecting new hardware, in its own package |
 | [CLI reference](cli.md) | Every command and option |
 | [API reference](api/cellenv-envelope.md) | Generated from the code: the envelope, the SDK, the protocol |
 | [Example notebooks](https://github.com/cellenv/cellenv/blob/main/examples/notebooks/) | Plotting a result package, and a closed loop with the limits around it |
 | [Architecture](architecture.md) (Korean) | Repository layout and design decisions |
-| [Operations](ops/operations.md) (Korean) | Running the lab server: config, data, backups, upgrades, security |
+| [Operations](ops/operations.md) (Korean) | Running the lab server: config, data, backups, upgrades, security, and which software a run was carried out under |
 | [V&V](vnv.md) (Korean) | How the project is verified |
 | [Release](release/publishing.md) (Korean) | How a release is published: PyPI, GitHub, containers, Hugging Face |
 

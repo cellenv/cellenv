@@ -1,0 +1,143 @@
+# A whole lab on one machine: gateway, a simulated device agent, and optionally a notebook.
+#
+#   make lab-up        bring it up and wait until it is ready
+#   make lab-check     prove it works end to end (scripts/stack_check.py)
+#   make lab-down      stop it, keeping the data volume
+#
+# compose.yaml next to this file runs the gateway alone, the way a lab would deploy it. This file is for
+# research and development: it adds the device agent the gateway talks to, so a run goes the whole way --
+# submitted to the gateway, assigned to an agent, carried out against the simulator, uploaded as a result
+# package -- without any hardware and without hand-assembling tokens.
+#
+# The tokens live in a named volume that the containers share. That is fine here and nowhere else: this
+# stack binds to 127.0.0.1, seeds a fixed API token, and is not a deployment. deploy/compose/compose.yaml
+# is the one to copy for a real lab.
+name: cellenv-lab
+
+x-image: &image
+  build:
+    context: ../..
+    dockerfile: deploy/compose/Dockerfile
+  image: cellenv-server:local
+
+services:
+  gateway:
+    <<: *image
+    environment:
+      CELLENV_HOST: 0.0.0.0
+      CELLENV_API_TOKEN: ${CELLENV_API_TOKEN:-dev-token}
+      CELLENV_DATA_DIR: /data
+      CELLENV_POLICY_FILE: /config/lab-policy.json
+      CELLENV_LOG_FORMAT: text
+    ports: ["127.0.0.1:8700:8700"]
+    volumes:
+      - lab-data:/data
+      - ../../examples/policies/lab-policy.example.json:/config/lab-policy.json:ro
+    stop_grace_period: 40s          # lets a running job finish and write its result
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8700/api/v1/ready').status!=200)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  # One shot: register a device, keep its token for the agent. Idempotent -- a token already in the volume
+  # means the device is already registered, and registering again would leave an orphan in the inventory.
+  bootstrap:
+    <<: *image
+    depends_on:
+      gateway: { condition: service_healthy }
+    environment:
+      # It never listens -- it writes to the database and exits -- but the settings are validated either
+      # way, and the image defaults to 0.0.0.0, which requires a token. Say loopback instead of handing a
+      # one-shot container an API token it has no use for.
+      CELLENV_HOST: 127.0.0.1
+      CELLENV_DATA_DIR: /data
+      CELLENV_POLICY_FILE: /config/lab-policy.json
+    # Root only for this one-shot step: a fresh named volume belongs to root, and the long-running
+    # containers are the ones that matter -- they stay as the unprivileged user the image creates.
+    user: "0:0"
+    volumes:
+      - lab-data:/data
+      - lab-secrets:/secrets
+      - lab-work:/work
+      - ../../examples/policies/lab-policy.example.json:/config/lab-policy.json:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        chown 10001:10001 /secrets /work
+        if [ -s /secrets/agent-token ]; then
+          echo "bootstrap: device already registered, keeping its token"
+          exit 0
+        fi
+        cellenv-server device add lab-sim --kind sim | tail -1 > /secrets/agent-token
+        chown 10001:10001 /secrets/agent-token
+        chmod 600 /secrets/agent-token
+        # A device with no culture cannot be sent a job, and the error says so a long way from here.
+        cellenv-server culture add LAB-SIM-01 --device lab-sim
+        echo "bootstrap: registered lab-sim with a culture"
+    restart: "no"
+
+  agent:
+    <<: *image
+    depends_on:
+      gateway: { condition: service_healthy }
+      bootstrap: { condition: service_completed_successfully }
+    environment:
+      # http, not ws: the agent converts it for the control socket and uses it as given to upload results.
+      CELLENV_AGENT_GATEWAY: http://gateway:8700
+      CELLENV_AGENT_BACKEND: sim
+      CELLENV_AGENT_DEVICE_KIND: sim
+      CELLENV_AGENT_WORK_DIR: /work
+      CELLENV_AGENT_SEED: "7"        # a fixed seed, so a demo run is the same run tomorrow
+    volumes:
+      - lab-secrets:/secrets:ro
+      - lab-work:/work
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["exec cellenv-agent --token \"$$(cat /secrets/agent-token)\""]
+    restart: unless-stopped
+    stop_grace_period: 40s
+    # The image's health probe asks the gateway's readiness endpoint, and an agent serves no HTTP: it
+    # holds a websocket out to the gateway. Whether it is doing its job is a question for the gateway --
+    # `make lab-check` waits for the device to show as online there, which is the real answer.
+    healthcheck:
+      # python, not pgrep: the slim image has no procps, and a health probe that cannot run reports
+      # unhealthy, which is a lie about the agent rather than a fact about the image.
+      test: ["CMD", "python", "-c", "import os,sys; sys.exit(0 if any(p.isdigit() and 'cellenv-agent' in open(f'/proc/{p}/cmdline').read() for p in os.listdir('/proc')) else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # Opt in: `docker compose --profile notebook up -d`, or `make lab-notebook`.
+  # The notebooks in research/ against the running gateway, on http://127.0.0.1:8888.
+  notebook:
+    <<: *image
+    profiles: ["notebook"]
+    depends_on:
+      gateway: { condition: service_healthy }
+    environment:
+      CELLENV_URL: http://gateway:8700
+      CELLENV_TOKEN: ${CELLENV_API_TOKEN:-dev-token}
+    ports: ["127.0.0.1:8888:8888"]
+    volumes:
+      - ../../research:/home/cellenv/research
+      - lab-work:/work
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        uv pip install --system --no-cache jupyterlab matplotlib >/dev/null
+        exec jupyter lab --ip 0.0.0.0 --port 8888 --no-browser \
+          --ServerApp.token='' --ServerApp.password='' --notebook-dir /home/cellenv
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8888/api').status!=200)"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  lab-data:
+  lab-secrets:
+  lab-work:

@@ -268,6 +268,69 @@ def cmd_show(a) -> int:
     return EXIT_OK if bad is None else EXIT_FAILED
 
 
+def cmd_env(a) -> int:
+    """What software is here, and what changed since a recorded environment.
+
+    The reason this exists: a result package records the digest of the environment its run was carried out
+    under, and the question that follows months later is whether the machine in front of you is still that
+    environment. `--against` answers it with the component that moved, not just a different hash.
+    """
+    from . import provenance
+    env = provenance.environment()
+
+    recorded = None
+    if a.against:
+        src = Path(a.against)
+        if src.is_dir():                       # a run directory: take the environment it recorded
+            for name in ("environment.json", "manifest.json"):
+                if (src / name).is_file():
+                    doc = json.loads((src / name).read_text())
+                    recorded = doc.get("environment", doc)
+                    break
+            if recorded is None:
+                print(f"cellenv: {src} has no environment record", file=sys.stderr)
+                return EXIT_FAILED
+        elif src.is_file():
+            doc = json.loads(src.read_text())
+            recorded = doc.get("environment", doc)
+        else:
+            print(f"cellenv: no such run or file: {src}", file=sys.stderr)
+            return EXIT_FAILED
+
+    diff = provenance.compare(recorded, env) if recorded is not None else None
+
+    if a.save:
+        Path(a.save).write_text(json.dumps(env, indent=1) + "\n")
+        print(f"wrote {a.save}")
+
+    if a.json:
+        print(json.dumps({"environment": env, "compared_with": recorded and recorded.get("digest"),
+                          "difference": diff}, indent=1))
+        return EXIT_OK if diff is None or diff["same"] else EXIT_FAILED
+
+    print(f"digest    {env['digest']}")
+    print(f"python    {env['python']} ({env['implementation']}) on {env['platform']}")
+    print("cellenv   " + ", ".join(f"{k} {v}" for k, v in sorted(env["cellenv"].items())))
+    print(f"installed {env['component_count']} components")
+    if diff is None:
+        return EXIT_OK
+    if diff["same"]:
+        print("same      this is the environment that was recorded")
+        return EXIT_OK
+    print(f"CHANGED   recorded {diff['recorded_digest'][:12]} -> here {diff['current_digest'][:12]}")
+    if diff["python"]["recorded"] != diff["python"]["current"]:
+        print(f"  python  {diff['python']['recorded']} -> {diff['python']['current']}")
+    for c in diff["changed"]:
+        print(f"  changed {c['name']} {c['from']} -> {c['to']}")
+    for c in diff["added"]:
+        print(f"  added   {c['name']} {c['version']}")
+    for c in diff["removed"]:
+        print(f"  removed {c['name']} {c['version']}")
+    if diff.get("note"):
+        print(f"  note    {diff['note']}")
+    return EXIT_FAILED
+
+
 def cmd_doctor(a) -> int:
     import platform
     from importlib.metadata import PackageNotFoundError, entry_points, version
@@ -287,6 +350,9 @@ def cmd_doctor(a) -> int:
             line(None, dist, "not installed" + ("" if dist in ("cellenv", "cellenv-envelope") else " (optional)"))
     backends = ["sim"] + [ep.name for ep in entry_points(group="cellenv.backends") if ep.name != "sim"]
     line(True, "backends", ", ".join(backends))
+    from . import provenance
+    env = provenance.environment(full=False)
+    line(True, "environment", f"{env['digest'][:12]} ({env['component_count']} components) - cellenv env")
     try:
         reg = _templates(None).REGISTRY
         line(True, "templates", ", ".join(sorted(reg)))
@@ -409,6 +475,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dir", default=".", help="where to create it (default: here)")
     s.add_argument("--force", action="store_true", help="write into a folder that already exists")
     s.set_defaults(fn=cmd_init)
+    s = sub.add_parser("env", parents=[js], help="what software is installed here, and what changed since a run")
+    s.add_argument("--against", metavar="RUN_OR_FILE",
+                   help="a run directory or an environment/manifest JSON to compare with")
+    s.add_argument("--save", metavar="PATH", help="write this environment to a file, as a baseline")
+    s.set_defaults(fn=cmd_env)
     s = sub.add_parser("doctor", help="check the installation, backends, templates and server login")
     s.set_defaults(fn=cmd_doctor)
 

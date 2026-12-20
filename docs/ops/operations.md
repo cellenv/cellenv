@@ -44,8 +44,34 @@ cellenv-data/
 | --- | --- | --- |
 | `GET /api/v1/health` | 프로세스가 살아 있음 (liveness) | 재시작 |
 | `GET /api/v1/ready` | DB, 작업 스레드, 데이터 폴더 쓰기 가능 (readiness) | 503. 트래픽을 보내지 않고 원인 확인 |
+| `GET /api/v1/environment` | 이 게이트웨이와 붙어 있는 장비들이 어떤 소프트웨어로 돌고 있는지 | 다이제스트가 바뀌었다면 무엇이 바뀐 건지 확인 |
 
-두 경로는 토큰 없이 열려 있다. 컨테이너 HEALTHCHECK는 `/ready`를 본다.
+앞의 두 경로는 토큰 없이 열려 있다. 컨테이너 HEALTHCHECK는 `/ready`를 본다. `/environment`는 토큰이 필요하다.
+설치된 구성요소 목록은 liveness 프로브가 알려 줄 성질의 정보가 아니다.
+
+## 어떤 소프트웨어로 돌았는가
+
+실행 기록은 어떤 정책이 적용됐는지를 다이제스트로 남긴다. 몇 달 뒤에 받는 질문은 보통 하나 더 있다.
+**그 한계를 집행한 소프트웨어가 무엇이었나.** 환경 다이제스트가 그 답이고, 같은 값이 네 군데에 나온다.
+
+- 결과 패키지의 `manifest.json`의 `environment`, 전체 구성요소 목록은 같은 폴더의 `environment.json`
+- 장비 에이전트가 접속할 때 보고하는 값 (`GET /api/v1/devices`, `GET /api/v1/environment`)
+- 게이트웨이 자신의 값 (`GET /api/v1/environment`)
+- 릴리스와 함께 공개되는 SBOM의 `cellenv:environment-digest` 속성
+
+```bash
+cellenv env                                  # 여기에 무엇이 설치돼 있는지
+cellenv env --against cellenv-runs/<run>     # 그 실행 때와 무엇이 달라졌는지
+cellenv env --save baseline.json             # 기준으로 저장해 두기
+```
+
+`--against`는 다이제스트가 다르다고만 말하지 않는다. 어떤 패키지가 어느 버전에서 어느 버전으로 움직였는지,
+무엇이 새로 생기고 무엇이 사라졌는지까지 말한다. 재현이 안 되는 실행을 들여다볼 때 필요한 건 해시가 아니라
+그 목록이다.
+
+다이제스트는 설치된 패키지 이름·버전과 파이썬 버전만으로 만든다. 호스트 이름이나 시각은 들어가지 않는다.
+같은 소프트웨어를 깐 두 기계는 같은 값을 답한다. "환경이 바뀌었다"가 장소가 아니라 소프트웨어에 대한
+이야기가 되도록 하기 위해서다.
 
 ## 로그
 
@@ -86,11 +112,14 @@ cellenv-data/
 uv run cellenv-server user add 김연구 --role researcher     # 토큰은 한 번만 출력, 서버에는 해시만 저장
 uv run cellenv-server user add 박PI --role approver          # 정책 변경 승인 (제안자 본인은 승인 불가)
 uv run cellenv-server device add MEA-A --kind mea             # 장비 에이전트 토큰 (kind는 랩이 정하는 이름)
+uv run cellenv-server culture add MEA-A-01 --device MEA-A     # 배양체가 없는 장비에는 작업을 보낼 수 없다
 ```
 
 - 역할: 연구원(제출), 승인자(정책 승인), 운영자(배양체·장비 관리, 남의 작업 취소), 관리자(전부).
 - `CELLENV_API_TOKEN`은 첫 관리자용 부트스트랩 토큰이다. 사용자를 만든 뒤에는 각자 토큰을 쓴다.
-- 장비 쪽: `CELLENV_AGENT_TOKEN=… cellenv-agent-cl --gateway http://<서버>:8700`. 에이전트는 나가는 연결만 쓴다.
+- 장비 쪽: `CELLENV_AGENT_TOKEN=… cellenv-agent-cl --gateway http://<서버>:8700`. 주소는 `http`로 준다.
+  에이전트가 제어 소켓용으로 알아서 `ws`로 바꾼다. `ws://`로 주면 시작할 때 거절한다. 예전에는 접속까지는
+  되고 결과를 올릴 때 실패했는데, 그때는 이미 배양체를 자극한 뒤다. 에이전트는 나가는 연결만 쓴다.
   끊겨도 실행은 끝까지 가고, 결과는 `CELLENV_AGENT_WORK_DIR/outbox`에 남아 다시 연결되면 보낸다.
 - 장비가 60초 넘게 조용하면 새 작업을 받지 않고, 시작 전이던 작업은 대기열로 돌아간다. 30분이 지나면 실행 중이던 작업은 `FAILED (AGENT_LOST)`.
 - 실기기 실행 뒤 배양체는 `CELLENV_REST_S_HARDWARE`(기본 5분) 동안 쉰다. 대기 시간 예상에 포함된다.

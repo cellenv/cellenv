@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import provenance
 from .device import Backend
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .template import Cancelled, RunContext, Template, firing_stats
@@ -123,6 +124,14 @@ class LocalRunner:
         files = {
             "cellenv_result.json": {"state": job.state.value, "error": job.error, "summary": summary},
             "baseline_pre.json": pre, "baseline_post.json": post,
+            # Which software carried the run out, in the same spirit as the policy digest beside it: the
+            # full component list here, its digest in the manifest, so the manifest stays readable.
+            "environment.json": provenance.environment(),
+            # The limits that actually applied, not only their digest. A result that records a digest and
+            # nothing else cannot be re-examined without the file it was taken from, and the policy in
+            # force on a device is the stack -- lab, device and template intersected -- which exists
+            # nowhere as a file. Recording it makes the digest checkable from the package alone.
+            "policy.json": guard.base_policy.to_dict(),
         }
         for name, data in files.items():
             (out / name).write_text(json.dumps(data, indent=1))
@@ -134,6 +143,7 @@ class LocalRunner:
             "format": "cellenv-result/1", "job_id": job.id, "state": job.state.value,
             "template": {"id": tpl.id, "version": tpl.version}, "params": cfg.model_dump(),
             "cellenv_core": __version__, "device": device.info(), "simulated": device.is_simulated,
+            "environment": provenance.environment(full=False),
             "started_at": started, "ended_at": time.time(),
             "total_charge_nc": round(ctx.ledger.total_charge_nc, 4),
             "safety": {"policy": {"id": guard.base_policy.id, "version": guard.base_policy.version,

@@ -20,6 +20,21 @@ def ready(lab: LabDep):
     return JSONResponse(r, status_code=200 if r["ok"] else 503)
 
 
+@router.get("/environment")
+def environment(user: User, lab: LabDep) -> dict:
+    """What software this gateway is running, as one digest and the components behind it.
+
+    The question a lab is asked when a run has to be defended months later is which software enforced the
+    limits. A run records that digest; this is how you ask the gateway what it answers today, so the two
+    can be compared without logging into the machine. Behind a token: the component list says what is
+    installed, which is more than a liveness probe should give away.
+    """
+    from cellenv import provenance
+    env = provenance.environment()
+    return {**env, "lab": lab.settings.lab_name, "server_version": __version__,
+            "devices": lab.inventory.environments()}
+
+
 @router.get("/me")
 def me(user: User, lab: LabDep) -> dict:
     from ...services.users import PERMISSIONS

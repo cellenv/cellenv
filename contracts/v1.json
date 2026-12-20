@@ -122,6 +122,9 @@
      "ended_at": {
       "type": "number"
      },
+     "environment": {
+      "type": "object"
+     },
      "files": {
       "type": "array"
      },
@@ -1025,6 +1028,42 @@
      "Backend",
      "Device",
      "SpikeWindow"
+    ]
+   },
+   "cellenv.provenance": {
+    "members": {
+     "compare": {
+      "kind": "function",
+      "params": [
+       "recorded",
+       "current?"
+      ]
+     },
+     "components": {
+      "kind": "function",
+      "params": []
+     },
+     "digest": {
+      "kind": "function",
+      "params": [
+       "comps?",
+       "python_version?"
+      ]
+     },
+     "environment": {
+      "kind": "function",
+      "params": [
+       "full?"
+      ]
+     }
+    },
+    "names": [
+     "OURS",
+     "SPEC",
+     "compare",
+     "components",
+     "digest",
+     "environment"
     ]
    },
    "cellenv.runner": {

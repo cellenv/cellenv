@@ -6,6 +6,39 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
+- **Which software a run was carried out under, as one identity asked in four places.** A result package
+  already recorded which policy was in force, down to a digest, because "what limited this stimulation?"
+  has to be answerable months later. "What enforced it?" had no answer beyond the version of one package.
+  `cellenv.provenance` gives the environment the same treatment: a SHA-256 over the installed packages and
+  the Python version, and over nothing else, so two machines running the same software agree on it.
+  The same digest now appears in a run's `manifest.json` (with the full component list in
+  `environment.json` beside it), in what a device agent reports at handshake, in `GET /api/v1/environment`
+  for the gateway and every device attached to it, and as a property on the CycloneDX SBOM published with
+  a release.
+- `cellenv env` for the operations side of that: what is installed here, and `--against <run>` for what has
+  moved since a run was carried out -- the package and the versions it moved between, not only a different
+  hash, because a hash is not what you need when a result will not reproduce. `--save` records a baseline,
+  and `cellenv doctor` now prints the digest so the first command an operator runs already names it.
+- `policy.json` in every result package: the policy that actually applied. The policy in force on a device
+  is the stack of lab, device and template limits, which exists nowhere else as a file, so a package that
+  recorded only its digest could not be re-examined without hunting for the inputs. The digest in the
+  manifest is now checkable from the package alone.
+- **A whole lab on one machine**, in `deploy/compose/compose.lab.yaml`: a gateway, a device agent against
+  the simulator, the registration a device needs before it can be sent work, and optionally JupyterLab
+  against the running gateway. `make lab-up`, `make lab-notebook`, `make lab-logs`, `make lab-down`.
+  `deploy/compose/compose.yaml` still runs the gateway the way a lab deploys it; this is the one that makes
+  the whole path real for research and development. [docs/lab-stack.md](docs/lab-stack.md).
+- **`make lab-check`**, which proves the running stack works and that what it produced holds together:
+  the gateway is ready, an agent is online and reports its software, a real `stim_response` job goes to the
+  device it asked for and completes, the manifest validates against `proto/v1/result.schema.json`, every
+  file is present at the size and digest it claims, the audit chain verifies and its head is the recorded
+  one, the recorded policy is the one its digest names, what applied is no more permissive than the lab
+  policy, the run actually stimulated, and the environment it ran under is the one the agent reports.
+  Sixteen checks, each against something the stack itself says. Confirmed to bite by breaking two of them.
+- `cellenv-server culture add LABEL --device ID`. Registering a device was not enough to run anything -- a
+  job needs an active culture on it -- and the error when there is none is a long way from the command that
+  fixes it. Found by bringing the stack up for the first time.
+
 - **Property-based tests over generated policies**, in
   `packages/cellenv-envelope/tests/test_properties.py`: twenty invariants taken from the specification --
   stacking is never more permissive and does not depend on the order or grouping of the layers, health
@@ -65,6 +98,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   `make ui-smoke` with `CELLENV_UI_LANG=en` fails on any Korean text left on a screen.
 
 ### Changed
+
+- **A device agent now refuses a gateway address it cannot finish a job with.** The address is used twice:
+  converted to `ws://` for the control socket, and as given to upload the result package over HTTP. A
+  `ws://` address passed the first use and failed the second, so the agent connected, accepted a job,
+  stimulated a culture, and only then found it could not deliver what it had recorded. That is the wrong
+  order in which to discover a typo, so the address is checked at startup. Found while bringing up the
+  local stack, where it did exactly that.
+- `GET /api/v1/devices` and the device list served by the inventory report `status`, which is what they
+  always meant; an `online` key was never populated. Anything reading `online` was reading `null`.
 
 - **A malformed policy is now refused when it is constructed, not when it reaches a pulse.** Writing the
   properties above turned up three defects, all in policies a format check would have let through:

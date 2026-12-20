@@ -1,4 +1,4 @@
-.PHONY: docs docs-serve notebooks verify contracts properties sbom examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
+.PHONY: docs docs-serve notebooks verify contracts properties sbom lab-up lab-check lab-notebook lab-logs lab-down examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -80,6 +80,17 @@ versions:  ## all package versions agree (bump: python3 scripts/check_versions.p
 	python3 scripts/check_versions.py
 contracts: ## the frozen surface still holds (docs/compatibility.md; --update records an addition)
 	uv run python scripts/check_contracts.py
+lab-up:    ## bring up the local research stack: gateway + simulated device agent (docs/lab-stack.md)
+	docker compose -f deploy/compose/compose.lab.yaml up -d --build --wait
+	@echo "lab: gateway on http://127.0.0.1:8700 (token dev-token). Next: make lab-check"
+lab-check: ## prove the running stack works end to end and the result holds together
+	uv run python scripts/stack_check.py
+lab-notebook: ## add JupyterLab on http://127.0.0.1:8888, against the running gateway
+	docker compose -f deploy/compose/compose.lab.yaml --profile notebook up -d --build --wait notebook
+lab-logs:  ## follow the stack's logs
+	docker compose -f deploy/compose/compose.lab.yaml logs -f
+lab-down:  ## stop the stack, keeping its data (add CLEAN=1 to delete the volumes too)
+	docker compose -f deploy/compose/compose.lab.yaml --profile notebook down $(if $(CLEAN),-v,)
 properties: ## the envelope's invariants over thousands of generated policies (docs/vnv.md)
 	HYPOTHESIS_PROFILE=thorough uv run pytest -q packages/cellenv-envelope/tests/test_properties.py
 sbom:      ## CycloneDX SBOM of the installed runtime, into dist/ (docs/release/verifying.md)

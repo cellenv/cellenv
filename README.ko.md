@@ -38,7 +38,9 @@ Cellenv는 다전극 어레이(MEA) 위에서 자라는 살아 있는 신경 배
   거절에는 사유 코드가 붙습니다. [`cellenv-envelope/1`](spec/cellenv-envelope-1/SPEC.md)은 패키지로만 두지 않고
   규격으로 적었고, [적합성 테스트](packages/cellenv-envelope/src/cellenv_envelope/conformance) 54건이 따라옵니다. 다른 언어로 구현해도
   같은 테스트로 검증할 수 있습니다: `cellenv-envelope conformance`.
-- **출처 기록.** 실행마다 manifest, 파라미터, 정책 digest, 허용·거절된 모든 펄스의 해시 체인 감사 기록이 담긴 결과 패키지를 남깁니다.
+- **출처 기록.** 실행마다 manifest, 파라미터, 실제로 적용된 정책, 허용·거절된 모든 펄스의 해시 체인 감사 기록,
+  그리고 그 실행을 수행한 소프트웨어까지 담긴 결과 패키지를 남깁니다. `cellenv env --against <run>`은 그 뒤로
+  어떤 패키지가 어떻게 바뀌었는지를 알려 줍니다.
 - **연구실 서버와 콘솔.** `cellenv-server`가 여러 장비와 사람의 작업을 대기열로 관리하고, 역할, 정책 승인, 웹 콘솔을 제공합니다.
   장비 에이전트가 서버로 나가는 연결을 맺기 때문에 장비 쪽에 열린 포트가 필요 없습니다.
 
