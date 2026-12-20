@@ -121,6 +121,21 @@ Environment도 새로 만들어야 한다. 이 저장소는 이름을 더 늘릴
 | 같은 메시지인데 다른 이름은 성공했다 | 둘 다 아직 PyPI에 없는 이름이고, 등록 조건이 같아서 구별이 안 된다 | 위의 "pending publisher는 한 번에 하나만 건다"를 따른다 |
 | 프로젝트가 이미 PyPI에 있다 | pending publisher는 **프로젝트를 만들 때 한 번만** 쓰인다 | 그 프로젝트의 Settings → Publishing에서 publisher를 등록한다 |
 
+## 2-1. 컨테이너 이미지 (GHCR)
+
+`image` 잡이 `ghcr.io/cellenv/cellenv-server`를 올린다. 토큰은 따로 없고 워크플로의 `GITHUB_TOKEN`을 쓴다
+(`permissions: packages: write`).
+
+**레이어는 올라갔는데 끝에서 `error from registry: denied`가 나면** 권한이 아니라 **패키지 쪽 연결** 문제다.
+GHCR 패키지는 저장소에 연결되어 있고, 다른 저장소에서 만들어진 패키지는 이 저장소의 토큰을 받아 주지 않는다.
+
+1. 조직 → **Packages**에 `cellenv-server`가 이미 있는지 본다
+2. 있으면 그 패키지 → **Package settings** → **Manage Actions access** → `cellenv/cellenv`를 **Write**로 추가
+3. 없으면 조직 → Settings → **Packages**에서 Actions가 패키지를 만들 수 있는지, 저장소 → Settings → Actions →
+   General에서 Workflow permissions가 **Read and write**인지 본다
+
+고친 뒤에는 **그 잡만 다시 돌리면 된다.** 이미지는 잡 안에서 다시 빌드하고, PyPI 업로드는 건드리지 않는다.
+
 ## 3. 리허설 (선택, 권장)
 
 Actions → release → **Run workflow**. 끝나면 test.pypi.org에 `PYPI_PROJECTS`에 적힌 것들이 올라가 있다. 확인:
