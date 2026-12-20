@@ -57,24 +57,31 @@ pypi.org → Account settings → Publishing → **Add a new pending publisher**
 
 test.pypi.org에서도 같은 값으로, Environment만 `testpypi`. PyPI 계정에 2FA가 켜져 있어야 한다.
 
-### 한 번에 다 못 걸 때
+### 올릴 이름은 워크플로가 들고 있다
 
-PyPI는 **한 계정이 동시에 들고 있을 수 있는 pending publisher 수를 제한한다**. 제한에 걸리면 네 개를 한 번에
-등록할 수 없고, 등록된 이름부터 먼저 릴리스해야 한다. 릴리스되는 순간 그 이름은 정식 프로젝트가 되고
-pending 목록에서 빠지므로, 남은 이름을 그때 등록하면 된다.
+릴리스 워크플로는 **PyPI에 올릴 이름을 명시적으로 들고 있다**. `release.yml`의 `pypi` 잡 matrix가
+그 목록이고, **이름 하나당 잡 하나**가 돈다. 목록에 없는 패키지는 빌드되어 GitHub Release에만 붙는다.
 
-그래서 릴리스 워크플로는 **PyPI에 올릴 이름을 명시적으로 들고 있다**. `release.yml`의 `pypi` 잡에 있는
-`PYPI_PROJECTS`가 그 목록이다. publisher가 없는 이름을 올리면 그 업로드가 거절되고 **잡 전체가 실패해서
-준비된 이름까지 못 올라가기 때문에**, 목록에 없는 패키지는 빌드되고 GitHub Release에만 붙는다.
+한 번에 다 올리지 않는 건 **Trusted Publishing 토큰이 프로젝트 단위로 범위가 잡히기 때문**이다. 두 프로젝트의
+파일을 한 번에 올리면 토큰 하나로 검사되고, 범위 밖 프로젝트의 파일은 이렇게 거절된다.
 
-| PyPI 이름 | 배포 파일 접두어 | 상태 |
-| --- | --- | --- |
-| `cellenv-envelope` | `cellenv_envelope-` | 등록됨, 올라간다 |
-| `cellenv` | `cellenv-` | 등록됨, 올라간다 |
-| `cellenv-protocol` | `cellenv_protocol-` | publisher 등록 후 `PYPI_PROJECTS`에 추가 |
-| `cellenv-server` | `cellenv_server-` | publisher 등록 후 `PYPI_PROJECTS`에 추가 |
+```
+Invalid API Token: OIDC scoped token is not valid for project 'cellenv'
+HTTPError: 403 Forbidden from https://upload.pypi.org/legacy/
+```
 
-이름을 추가할 때 **배포 파일 접두어**를 쓴다 (`-`가 아니라 `_`). 이름에 해당하는 휠이나 sdist가 없으면 그
+v0.1.0 두 번째 시도가 이것 때문에 실패했다. 이름마다 따로 올리면 **에러도 이름마다 따로 난다.** 어떤
+publisher가 안 맞는지 그 이름으로 바로 보이고, 한 이름 때문에 다른 이름이 같이 죽지 않는다
+(`fail-fast: false`).
+
+| PyPI 이름 | matrix의 `project` |
+| --- | --- |
+| `cellenv-envelope` | `cellenv_envelope` |
+| `cellenv` | `cellenv` |
+| `cellenv-protocol` | `cellenv_protocol` |
+| `cellenv-server` | `cellenv_server` |
+
+이름을 추가할 때는 matrix의 `project`에 **배포 파일 접두어**로 적는다 (`-`가 아니라 `_`). 이름에 해당하는 휠이나 sdist가 없으면 그
 단계에서 먼저 실패하니, 오타는 업로드 전에 걸린다.
 
 `dist/`에는 배포물만 있는 게 아니다. SBOM도 같이 들어가고 그 이름이 프로젝트 이름으로 시작한다
@@ -83,6 +90,14 @@ pending 목록에서 빠지므로, 남은 이름을 그때 등록하면 된다.
 실패했다. 업로드는 한 건도 일어나지 않았다.
 
 저장소 소유자가 바뀌면 pending publisher는 따라오지 않는다. Owner가 예전 소유자로 등록된 항목은 지우고 같은 값으로 다시 만든다. 이미 릴리스된 프로젝트라면 pending publisher가 아니라 프로젝트의 Settings → Publishing에서 기존 publisher를 바꾼다.
+
+### 403이 났을 때
+
+| 메시지 | 뜻 | 할 일 |
+| --- | --- | --- |
+| `OIDC scoped token is not valid for project 'X'` | 그 이름에 맞는 publisher를 PyPI가 못 찾았다 | X의 Publishing 설정에서 Owner, Repository, Workflow (`release.yml`, 경로 아님), Environment (`pypi`)가 워크플로와 같은지 확인한다 |
+| 같은 메시지인데 다른 이름은 성공했다 | 그 이름만 등록이 안 맞는다 | pending publisher를 지우고 같은 값으로 다시 만든다 |
+| 프로젝트가 이미 PyPI에 있다 | pending publisher는 **프로젝트를 만들 때 한 번만** 쓰인다 | 그 프로젝트의 Settings → Publishing에서 publisher를 등록한다 |
 
 ## 3. 리허설 (선택, 권장)
 

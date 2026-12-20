@@ -59,10 +59,10 @@ Cellenv는 다전극 어레이(MEA) 위에서 자라는 살아 있는 신경 배
 
 ## 빠른 시작 (시뮬레이터, 약 1분)
 
-> **`v0.1.0`부터 PyPI에 있는 건 `cellenv`와 `cellenv-envelope`입니다.** 연구실 서버와 장비 에이전트
-> (`cellenv-server`, `cellenv-protocol`)는 릴리스마다 빌드되어 첨부되지만 아직 PyPI에는 없습니다. 그 둘은
-> 체크아웃에서 쓰세요. `git clone https://github.com/cellenv/cellenv && cd cellenv && uv sync --all-packages`
-> 후 명령 앞에 `uv run`을 붙이면 됩니다.
+> **`v0.1.0`부터 네 패키지 모두 PyPI에 있습니다.** `cellenv-envelope`, `cellenv`, `cellenv-protocol`,
+> `cellenv-server`입니다. Cellenv 자체를 고칠 때는 체크아웃에서 쓰세요.
+> `git clone https://github.com/cellenv/cellenv && cd cellenv && uv sync --all-packages` 후 명령 앞에
+> `uv run`을 붙이면 됩니다.
 
 ```bash
 pip install cellenv          # Python 3.11 이상
@@ -127,7 +127,7 @@ cellenv run burst -t burst.py -P 'channels=[5]'
 ## 연구실 서버와 콘솔
 
 ```bash
-uv run cellenv-server                        # 체크아웃에서. 아직 PyPI에 없습니다
+pip install cellenv-server                   # 체크아웃에서는 `uv run cellenv-server`
 cellenv-server                               # http://127.0.0.1:8700 에 API와 콘솔, 시뮬레이터 sim-01 포함
 cellenv login http://127.0.0.1:8700
 cellenv check stim_response -P 'channels=[27,28]' -P amplitude_ua=3    # 모든 검사, 한도를 정한 계층, 고치는 방법

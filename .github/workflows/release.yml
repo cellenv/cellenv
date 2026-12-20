@@ -60,19 +60,20 @@ jobs:
     environment: testpypi
     permissions:
       id-token: write
-    env:
-      PYPI_PROJECTS: "cellenv_envelope cellenv"   # the same names as the pypi job; see that job's comment
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:                                  # the same names as the pypi job; see that job's comment
+        project: [cellenv_envelope, cellenv, cellenv_protocol, cellenv_server]
     steps:
       - uses: actions/download-artifact@v8
         with: { name: dist }
-      - name: stage only what TestPyPI will accept
+      - name: stage ${{ matrix.project }} only
         run: |
           mkdir -p dist-pypi
-          for name in $PYPI_PROJECTS; do
-            found=$(find dist -maxdepth 1 \( -name "$name-*.whl" -o -name "$name-*.tar.gz" \) -print)
-            [ -n "$found" ] || { echo "no wheel or sdist built for $name"; exit 1; }
-            echo "$found" | xargs -I{} cp {} dist-pypi/
-          done
+          found=$(find dist -maxdepth 1 \( -name "${{ matrix.project }}-*.whl" -o -name "${{ matrix.project }}-*.tar.gz" \) -print)
+          [ -n "$found" ] || { echo "no wheel or sdist built for ${{ matrix.project }}"; exit 1; }
+          echo "$found" | xargs -I{} cp {} dist-pypi/
           echo "to TestPyPI:"; ls dist-pypi
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
@@ -80,6 +81,15 @@ jobs:
           repository-url: https://test.pypi.org/legacy/
           skip-existing: true
 
+  # One job per PyPI project, because a trusted-publishing token is scoped to the project its publisher is
+  # registered for. An upload carrying two projects' files is checked against one token, and the files of
+  # the other project come back as "OIDC scoped token is not valid for project '<name>'" -- which is how the
+  # first v0.1.0 attempt failed. One project per upload also means one project per error, so a publisher
+  # that does not match says so by name instead of taking the other project down with it.
+  #
+  # The matrix is the list of names PyPI has a publisher for; all four are registered. A name whose
+  # publisher does not match fails its own job and leaves the rest alone (fail-fast is off), so a release can
+  # be finished by re-running that one job. docs/release/publishing.md holds the registration values.
   pypi:
     if: github.ref_type == 'tag'
     needs: build
@@ -87,27 +97,24 @@ jobs:
     environment: pypi             # add a required reviewer to this environment to approve each release
     permissions:
       id-token: write
-    env:
-      # Only the project names PyPI has a publisher for. An upload of a name with no publisher is rejected,
-      # and one rejection fails the whole job, so a name that is not ready here would block the names that
-      # are. Add a name the moment its publisher exists; docs/release/publishing.md holds the list and why.
-      PYPI_PROJECTS: "cellenv_envelope cellenv"
+    strategy:
+      fail-fast: false
+      max-parallel: 1             # an approved environment prompts once per job; keep that in one order
+      matrix:
+        project: [cellenv_envelope, cellenv, cellenv_protocol, cellenv_server]
     steps:
       - uses: actions/download-artifact@v8
         with: { name: dist }
       - uses: astral-sh/setup-uv@v10.4.2
-      - name: stage only what PyPI will accept
+      - name: stage ${{ matrix.project }} only
         run: |
           mkdir -p dist-pypi
-          for name in $PYPI_PROJECTS; do
-            # Distributions only. dist/ also holds the SBOM, whose name begins with a project name
-            # ("cellenv-0.1.0-sbom.cdx.json"), and PyPI rejects anything that is not a wheel or an sdist.
-            found=$(find dist -maxdepth 1 \( -name "$name-*.whl" -o -name "$name-*.tar.gz" \) -print)
-            [ -n "$found" ] || { echo "no wheel or sdist built for $name"; exit 1; }
-            echo "$found" | xargs -I{} cp {} dist-pypi/
-          done
+          # Distributions only. dist/ also holds the SBOM, whose name begins with a project name
+          # ("cellenv-0.1.0-sbom.cdx.json"), and PyPI rejects anything that is not a wheel or an sdist.
+          found=$(find dist -maxdepth 1 \( -name "${{ matrix.project }}-*.whl" -o -name "${{ matrix.project }}-*.tar.gz" \) -print)
+          [ -n "$found" ] || { echo "no wheel or sdist built for ${{ matrix.project }}"; exit 1; }
+          echo "$found" | xargs -I{} cp {} dist-pypi/
           echo "to PyPI:"; ls dist-pypi
-          echo "held back:"; comm -13 <(ls dist-pypi | sort) <(ls dist | sort)
       # The publish action checks these too, and a file it refuses fails the job there, after the
       # environment's approval has been spent. Refuse it here instead, where the message names the file.
       - run: uv run --with twine twine check --strict dist-pypi/*
