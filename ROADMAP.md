@@ -17,7 +17,10 @@ template on the simulator, watches the envelope reject an unsafe job, and verifi
 - [x] English README and guides: getting started, concepts, CLI, safety envelope, templates, backends
 - [x] `make dist-smoke`: wheels in a fresh venv run the quickstart and examples (Python 3.11 to 3.14)
 - [x] Lint in CI and in `make verify`
-- [ ] Public repository, `v0.1.0` tag, packages on PyPI
+- [ ] `v0.1.0` tag, and `cellenv-envelope` and `cellenv` on PyPI. The other two names go up once
+      PyPI has a publisher for them, which it will not take while these two are still pending
+      ([docs/release/publishing.md](docs/release/publishing.md))
+- [ ] Public repository
 
 ## v0.2: community
 

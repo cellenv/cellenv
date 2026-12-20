@@ -60,11 +60,23 @@ jobs:
     environment: testpypi
     permissions:
       id-token: write
+    env:
+      PYPI_PROJECTS: "cellenv_envelope cellenv"   # the same names as the pypi job; see that job's comment
     steps:
       - uses: actions/download-artifact@v8
         with: { name: dist }
+      - name: stage only what TestPyPI will accept
+        run: |
+          mkdir -p dist-pypi
+          for name in $PYPI_PROJECTS; do
+            found=$(find dist -maxdepth 1 -name "$name-*" -print -quit)
+            [ -n "$found" ] || { echo "no distribution built for $name"; exit 1; }
+            cp dist/"$name"-* dist-pypi/
+          done
+          echo "to TestPyPI:"; ls dist-pypi
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
+          packages-dir: dist-pypi
           repository-url: https://test.pypi.org/legacy/
           skip-existing: true
 
@@ -75,10 +87,27 @@ jobs:
     environment: pypi             # add a required reviewer to this environment to approve each release
     permissions:
       id-token: write
+    env:
+      # Only the project names PyPI has a publisher for. An upload of a name with no publisher is rejected,
+      # and one rejection fails the whole job, so a name that is not ready here would block the names that
+      # are. Add a name the moment its publisher exists; docs/release/publishing.md holds the list and why.
+      PYPI_PROJECTS: "cellenv_envelope cellenv"
     steps:
       - uses: actions/download-artifact@v8
         with: { name: dist }
+      - name: stage only what PyPI will accept
+        run: |
+          mkdir -p dist-pypi
+          for name in $PYPI_PROJECTS; do
+            found=$(find dist -maxdepth 1 -name "$name-*" -print -quit)
+            [ -n "$found" ] || { echo "no distribution built for $name"; exit 1; }
+            cp dist/"$name"-* dist-pypi/
+          done
+          echo "to PyPI:"; ls dist-pypi
+          echo "held back:"; comm -13 <(ls dist-pypi | sort) <(ls dist | sort)
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-pypi
 
   github-release:
     needs: [build, pypi]

@@ -71,6 +71,7 @@ start: build  ## installed-style run: one process serves API + console on :8700
 
 # ---------- release ----------
 package: build  ## wheels in dist/: cellenv-server wheel carries the built console
+	rm -rf dist    # a stale file here would be smoke-tested and published alongside the real ones
 	find services/server/src/cellenv_server/static -mindepth 1 ! -name .gitkeep -delete
 	cp -R web/console/dist/. services/server/src/cellenv_server/static/
 	for p in packages/cellenv-envelope packages/cellenv-core packages/cellenv-protocol services/server; do uv build --out-dir dist $$p || exit 1; done
