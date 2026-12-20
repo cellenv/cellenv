@@ -3,37 +3,151 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Cellenv envelope playground</title>
 <style>
-  :root { --bg:#fbfbfa; --fg:#1d1d1b; --muted:#6b6b66; --line:#e3e2dd; --ok:#1f7a4d; --no:#b42318; --accent:#3b4fd8; --panel:#fff; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --fg:#ecebe6; --muted:#9c9b95; --line:#2f2f2c; --ok:#5ccf93; --no:#ff8a7a; --accent:#8b9bff; --panel:#1d1d1b; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
-  header { padding:28px 32px 8px; max-width:1240px; margin:auto; }
-  h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-  header p { margin:4px 0; color:var(--muted); max-width:780px; }
-  main { display:grid; grid-template-columns: minmax(320px, 420px) 1fr; gap:20px; padding:16px 32px 40px; max-width:1240px; margin:auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
-  textarea, input[type=text], input[type=number] { width:100%; font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; }
-  textarea { min-height:112px; resize:vertical; }
-  .row { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
-  input[type=range] { width:100%; }
-  button { font:inherit; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
-  button.ghost { background:transparent; color:var(--accent); }
-  button:disabled { opacity:.5; cursor:wait; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:500; }
-  td.num { font-variant-numeric: tabular-nums; }
-  .ok { color:var(--ok); } .no { color:var(--no); }
-  .src { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--line); margin-right:4px; }
-  .verdict { font-size:18px; font-weight:600; margin:0 0 8px; }
-  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
-  #status { color:var(--muted); font-size:13px; }
-  footer { max-width:1240px; margin:auto; padding:0 32px 40px; color:var(--muted); font-size:13px; }
+  :root {
+    --bg:#f6f6f3; --panel:#fff; --sunken:#f9f9f7; --fg:#1d1d1b; --muted:#6b6b66; --faint:#9a9993; --line:#e4e3de; --line-strong:#d3d2cc;
+    --ok:#1a7f4b; --ok-bg:#e7f6ee; --no:#b42318; --no-bg:#fdecea; --accent:#3b4fd8; --accent-bg:#eceffd;
+    --device:#2563a8; --device-bg:#e6f0fa; --lab:#a15c07; --lab-bg:#fcf0dc; --project:#7a3fc1; --project-bg:#f1e9fb;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+    --t-xs:11px; --t-sm:12.5px; --t-md:14px; --t-lg:17px; --t-xl:26px;
+    --r-sm:6px; --r-md:10px; --r-lg:14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --shadow: 0 1px 2px rgba(20,20,10,.04), 0 1px 1px rgba(20,20,10,.03);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#121211; --panel:#1b1b19; --sunken:#151514; --fg:#ecebe6; --muted:#a3a29b; --faint:#76756f; --line:#2c2c29; --line-strong:#3a3a36;
+      --ok:#5fd398; --ok-bg:#15301f; --no:#ff8f80; --no-bg:#3a1a16; --accent:#8b9bff; --accent-bg:#232a4d;
+      --device:#7db4f0; --device-bg:#16283b; --lab:#f0b35c; --lab-bg:#33250f; --project:#c39cf3; --project-bg:#2a1d3b;
+      --shadow: none;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:var(--t-md)/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased; }
+  code, .mono { font-family:var(--mono); }
+  code { font-size:.9em; background:var(--accent-bg); padding:1px 5px; border-radius:4px; }
   a { color:var(--accent); }
+
+  header, main, footer { max-width:1240px; margin:auto; padding-left:var(--s6); padding-right:var(--s6); }
+  header { padding-top:var(--s6); padding-bottom:var(--s2); }
+  h1 { font-size:var(--t-xl); line-height:1.2; margin:0 0 var(--s2); letter-spacing:-.01em; }
+  header p { margin:0 0 var(--s2); color:var(--muted); max-width:760px; }
+  .meta { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s3); margin-top:var(--s3); }
+  .note { font-size:var(--t-sm); font-weight:600; color:var(--lab); background:var(--lab-bg); padding:3px 10px; border-radius:99px; }
+  #status { color:var(--muted); font-size:var(--t-sm); }
+  #status:empty { display:none; }
+
+  main { display:grid; grid-template-columns:minmax(300px, 400px) minmax(0, 1fr); gap:var(--s5); padding-top:var(--s4); padding-bottom:var(--s6); align-items:start; }
+  main > div { display:flex; flex-direction:column; gap:var(--s4); min-width:0; }
+  @media (max-width: 900px) { main { grid-template-columns:minmax(0, 1fr); } }
+  @media (max-width: 560px) { header, main, footer { padding-left:var(--s4); padding-right:var(--s4); } section { padding:var(--s4); } }
+
+  section { background:var(--panel); border:1px solid var(--line); border-radius:var(--r-lg); padding:var(--s4) var(--s5) var(--s5); box-shadow:var(--shadow); min-width:0; }
+  h2 { font-size:var(--t-lg); font-weight:600; margin:0 0 var(--s1); letter-spacing:-.005em; }
+  .lede { margin:0 0 var(--s4); color:var(--muted); font-size:var(--t-sm); }
+  label, .label { display:block; font-size:var(--t-sm); font-weight:500; color:var(--muted); margin:var(--s3) 0 var(--s1); }
+
+  textarea, input[type=text], input[type=number] {
+    width:100%; font:12.5px/1.55 var(--mono); background:var(--sunken); color:var(--fg);
+    border:1px solid var(--line-strong); border-radius:var(--r-sm); padding:var(--s2) var(--s3); transition:border-color .12s, box-shadow .12s;
+  }
+  textarea { resize:vertical; min-height:72px; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:2; }
+  textarea:focus, input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-bg); }
+  textarea.invalid { border-color:var(--no); box-shadow:0 0 0 3px var(--no-bg); }
+  .err { color:var(--no); font-size:var(--t-xs); font-family:var(--mono); margin-top:var(--s1); }
+  .err:empty { display:none; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:0 var(--s3); }
+  @media (max-width: 380px) { .row { grid-template-columns:1fr; } }
+
+  /* policy layers */
+  details.layer { border:1px solid var(--line); border-radius:var(--r-md); margin-top:var(--s3); background:var(--panel); }
+  details.layer > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:var(--s2); padding:var(--s2) var(--s3); user-select:none; }
+  details.layer > summary::-webkit-details-marker { display:none; }
+  details.layer > summary::before { content:""; width:6px; height:6px; border-right:1.5px solid var(--faint); border-bottom:1.5px solid var(--faint); transform:rotate(-45deg); transition:transform .15s; margin-right:2px; }
+  details.layer[open] > summary::before { transform:rotate(45deg); }
+  details.layer > summary .sum { color:var(--muted); font-size:var(--t-xs); margin-left:auto; text-align:right; }
+  details.layer > summary .sum.bad { color:var(--no); }
+  details.layer .body { padding:0 var(--s3) var(--s3); }
+  details.layer .body label { margin-top:0; }
+  textarea { overflow-y:auto; }
+
+  /* layer chips */
+  .src { display:inline-flex; align-items:center; gap:5px; font-size:var(--t-xs); font-weight:500; line-height:1; padding:4px 8px; border-radius:99px;
+         background:var(--sunken); color:var(--muted); border:1px solid var(--line); white-space:nowrap; }
+  .src::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.85; }
+  .src.device { color:var(--device); background:var(--device-bg); border-color:transparent; }
+  .src.lab { color:var(--lab); background:var(--lab-bg); border-color:transparent; }
+  .src.project { color:var(--project); background:var(--project-bg); border-color:transparent; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; }
+
+  /* slider */
+  .health-head { display:flex; justify-content:space-between; align-items:baseline; margin:var(--s4) 0 var(--s1); }
+  .health-head label { margin:0; }
+  #healthv { font:600 var(--t-sm)/1 var(--mono); color:var(--fg); background:var(--sunken); border:1px solid var(--line); padding:3px 7px; border-radius:var(--r-sm); }
+  input[type=range] { --pct:90%; width:100%; height:22px; margin:0; background:transparent; -webkit-appearance:none; appearance:none; cursor:pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height:6px; border-radius:99px; background:linear-gradient(to right, var(--accent) var(--pct), var(--line-strong) var(--pct)); }
+  input[type=range]::-moz-range-track { height:6px; border-radius:99px; background:var(--line-strong); }
+  input[type=range]::-moz-range-progress { height:6px; border-radius:99px; background:var(--accent); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; margin-top:-6px; border-radius:50%; background:var(--panel); border:2px solid var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.2); }
+  input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:var(--panel); border:2px solid var(--accent); }
+  input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 4px var(--accent-bg); }
+  .ticks { display:flex; justify-content:space-between; font-size:var(--t-xs); color:var(--faint); font-family:var(--mono); }
+
+  /* buttons */
+  button { font:500 var(--t-md)/1 inherit; font-family:inherit; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:var(--r-sm); padding:10px 18px; cursor:pointer; transition:filter .12s, background .12s; }
+  @media (prefers-color-scheme: dark) { button { color:#0f1230; } }
+  button:hover:not(:disabled) { filter:brightness(1.08); }
+  button.ghost { background:transparent; color:var(--accent); padding:7px 12px; font-size:var(--t-sm); }
+  button.ghost:hover:not(:disabled) { background:var(--accent-bg); filter:none; }
+  button.link { background:none; border:none; color:var(--accent); padding:0; font-size:var(--t-sm); }
+  button:disabled { opacity:.5; cursor:wait; }
+  #go { width:100%; margin-top:var(--s5); }
+
+  /* tables */
+  .table-wrap { overflow-x:auto; margin:0 calc(-1 * var(--s2)); -webkit-overflow-scrolling:touch; }
+  #checks table, #stack table { min-width:600px; }
+  #audit table { min-width:480px; }
+  .audit-scroll.all table { min-width:480px; }
+  table { width:100%; border-collapse:collapse; font-size:var(--t-sm); }
+  th, td { text-align:left; padding:7px var(--s2); border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:last-child td { border-bottom:none; }
+  th { color:var(--muted); font-weight:500; font-size:var(--t-xs); text-transform:uppercase; letter-spacing:.05em; background:var(--panel); white-space:nowrap; }
+  th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td .chips { flex-wrap:nowrap; }
+  td.num { font-family:var(--mono); font-size:12px; }
+  td.dim, .unit { color:var(--faint); }
+  td.force { font-weight:700; color:var(--fg); background:var(--accent-bg); }
+  th.force { color:var(--accent); }
+  .ok { color:var(--ok); } .no { color:var(--no); }
+  tr.no td { color:var(--no); background:var(--no-bg); }
+
+  /* result card */
+  .verdict { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s3); margin:0 0 var(--s4); font-size:var(--t-md); color:var(--muted); }
+  .badge { display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:var(--t-md); padding:6px 12px 6px 10px; border-radius:99px; }
+  .badge.ok { color:var(--ok); background:var(--ok-bg); }
+  .badge.no { color:var(--no); background:var(--no-bg); }
+  .badge svg { width:16px; height:16px; }
+  .icon { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; font-size:12px; font-weight:700; }
+  .icon.ok { background:var(--ok-bg); color:var(--ok); } .icon.no { background:var(--no-bg); color:var(--no); }
+  td.check-name { font-weight:600; white-space:nowrap; }
+  pre.mono { white-space:pre-wrap; font-size:12px; color:var(--no); background:var(--no-bg); padding:var(--s3); border-radius:var(--r-sm); margin:0; }
+
+  /* audit log */
+  .audit-scroll { max-height:none; }
+  .audit-scroll.all { max-height:460px; overflow:auto; border:1px solid var(--line); border-radius:var(--r-md); margin:0; }
+  .audit-scroll.all table th { position:sticky; top:0; z-index:1; box-shadow:inset 0 -1px 0 var(--line); }
+  td.hash { font-family:var(--mono); font-size:11.5px; color:var(--faint); letter-spacing:.02em; }
+  td.seq { color:var(--faint); width:3em; }
+  tr.gap td { text-align:center; color:var(--faint); font-size:var(--t-xs); background:var(--sunken); padding:5px; }
+  .audit-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--s3); margin-top:var(--s3); }
+  .chain-state { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s3); }
+  #chain .ok, #chain .no { display:inline-flex; align-items:center; gap:6px; font-size:var(--t-sm); font-weight:600; font-family:system-ui, sans-serif; }
+
+  footer { padding-bottom:var(--s6); color:var(--muted); font-size:var(--t-sm); }
+  footer a { color:var(--muted); }
+  footer code { background:none; padding:0; }
 </style>
 </head>
 <body>
@@ -41,25 +155,40 @@
   <h1>Cellenv envelope playground</h1>
   <p>Stack policies, plan a stimulation, and see what the safety envelope allows, which layer set each limit, and the
      audit log it writes. This runs the real <code>cellenv-envelope</code> package in your browser.</p>
-  <p><strong>Format examples only, not validated safety limits.</strong> <span id="status">Loading Python…</span></p>
+  <div class="meta"><span class="note">Format examples only, not validated safety limits.</span> <span id="status">Loading Python…</span></div>
 </header>
 <main>
   <div>
     <section>
       <h2>Policies</h2>
-      <label for="device">Device (hardware limits)</label>
-      <textarea id="device">{"id": "device", "max_amplitude_ua": 3.0, "max_width_us": 400, "max_pulses_per_channel_per_s": 20}</textarea>
-      <label for="lab">Lab</label>
-      <textarea id="lab">{"id": "lab", "version": "2026-12", "max_amplitude_ua": 2.5, "max_charge_per_run_nc": 40,
+      <p class="lede">Three layers, stacked: the strictest value wins.</p>
+      <details class="layer" open>
+        <summary><span class="src device">device</span><span class="sum" data-for="device"></span></summary>
+        <div class="body"><label for="device">Hardware limits (JSON)</label>
+      <textarea id="device" spellcheck="false">{"id": "device", "max_amplitude_ua": 3.0, "max_width_us": 400, "max_pulses_per_channel_per_s": 20}</textarea>
+        <div class="err" data-err="device"></div></div>
+      </details>
+      <details class="layer" open>
+        <summary><span class="src lab">lab</span><span class="sum" data-for="lab"></span></summary>
+        <div class="body"><label for="lab">Lab policy (JSON)</label>
+      <textarea id="lab" spellcheck="false">{"id": "lab", "version": "2026-12", "max_amplitude_ua": 2.5, "max_charge_per_run_nc": 40,
  "max_charge_per_culture_day_nc": 400, "blocked_channels": [0, 7, 56, 63],
  "health_tiers": [[0.0, 0.0], [0.5, 0.5], [0.8, 1.0]]}</textarea>
-      <label for="project">Project</label>
-      <textarea id="project">{"id": "project-a", "max_amplitude_ua": 2.0, "max_pulses_per_channel_per_s": 5}</textarea>
-      <label for="health">Culture health: <span id="healthv">0.90</span></label>
+        <div class="err" data-err="lab"></div></div>
+      </details>
+      <details class="layer" open>
+        <summary><span class="src project">project</span><span class="sum" data-for="project"></span></summary>
+        <div class="body"><label for="project">Project policy (JSON)</label>
+      <textarea id="project" spellcheck="false">{"id": "project-a", "max_amplitude_ua": 2.0, "max_pulses_per_channel_per_s": 5}</textarea>
+        <div class="err" data-err="project"></div></div>
+      </details>
+      <div class="health-head"><label for="health">Culture health</label><span id="healthv">0.90</span></div>
       <input id="health" type="range" min="0" max="1" step="0.05" value="0.9">
+      <div class="ticks"><span>0</span><span>0.5</span><span>1</span></div>
     </section>
     <section>
       <h2>Plan</h2>
+      <p class="lede">One pulse shape, repeated on every listed channel.</p>
       <label for="channels">Channels</label>
       <input id="channels" type="text" value="27, 28">
       <div class="row">
@@ -68,24 +197,28 @@
         <div><label for="pulses">Pulses</label><input id="pulses" type="number" min="1" max="500" value="20"></div>
         <div><label for="rate">Rate (Hz per channel)</label><input id="rate" type="number" step="0.5" value="2"></div>
       </div>
-      <p style="margin:14px 0 0"><button id="go" disabled>Check</button></p>
+      <button id="go" disabled>Check</button>
     </section>
   </div>
   <div>
     <section>
-      <p class="verdict" id="verdict">–</p>
+      <div class="verdict" id="verdict">–</div>
       <div id="checks"></div>
     </section>
     <section>
       <h2>Limit stack: who set what</h2>
+      <p class="lede">Each layer's value, and the one in force after stacking.</p>
       <div id="stack"></div>
     </section>
     <section>
       <h2>Run through the guard</h2>
-      <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Each pulse is admitted or denied in order; a denial would stop the run on a
+      <p class="lede">Each pulse is admitted or denied in order; a denial would stop the run on a
         device. Every decision is appended to a hash chain.</p>
       <div id="audit"></div>
-      <p style="margin:12px 0 0"><button class="ghost" id="tamper" disabled>Tamper with entry 1, then verify</button> <span id="chain" class="mono"></span></p>
+      <div class="audit-foot">
+        <span id="more"></span>
+        <span class="chain-state"><span id="chain" class="mono"></span><button class="ghost" id="tamper" disabled>Tamper with entry 1, then verify</button></span>
+      </div>
     </section>
   </div>
 </main>
@@ -145,33 +278,100 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const LABEL = { max_amplitude_ua: "Amplitude", max_width_us: "Width", max_pulses_per_channel_per_s: "Rate per channel",
   max_channels_per_stim: "Channels per pulse", blocked_channels: "Blocked channels", max_charge_per_run_nc: "Charge per run",
   max_charge_per_culture_day_nc: "Charge per culture per day" };
-let py;
+const LAYERS = ["device", "lab", "project"];
+const AUDIT_HEAD = 8;                     // collapsed audit log: the first rows, then the last one
+let py, showAll = false, lastAudit = null;
 
 function fmt(v) { return Array.isArray(v) ? (v.length ? v.join(", ") : "–") : (v === null || v === undefined ? "–" : (typeof v === "number" ? +v.toFixed(4) : v)); }
+const chip = (s) => `<span class="src ${LAYERS.includes(s) ? s : ""}">${esc(s)}</span>`;
+const chips = (list) => `<div class="chips">${(list || []).map(chip).join("")}</div>`;
+const human = (code) => { const s = String(code).replace(/_/g, " ").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
+const ICON_OK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+const ICON_NO = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+
+// Re-indent JSON text without re-serialising it, so number literals such as 3.0 stay as typed:
+// one top-level key per line, nested values kept on one line.
+function pretty(text) {
+  let out = "", depth = 0, inStr = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) { out += c; if (c === "\\") out += text[++i] ?? ""; else if (c === '"') inStr = false; continue; }
+    if (/\s/.test(c)) continue;
+    if (c === '"') { inStr = true; out += c; }
+    else if (c === "{" || c === "[") { depth++; out += c; if (depth === 1 && c === "{" && text.slice(i + 1).trim()[0] !== "}") out += "\n  "; }
+    else if (c === "}" || c === "]") { depth--; if (depth === 0 && c === "}" && !out.endsWith("{")) out += "\n"; out += c; }
+    else if (c === ",") out += depth === 1 ? ",\n  " : ", ";
+    else if (c === ":") out += ": ";
+    else out += c;
+  }
+  return out;
+}
+
+// Grow a textarea to its content (wrapped lines included), up to a cap; the user can still resize it.
+function fit(ta) {
+  if (!ta.offsetParent) return;                      // inside a closed <details>: nothing to measure
+  ta.style.height = "auto";
+  ta.style.height = Math.min(ta.scrollHeight + 2, 300) + "px";
+}
+
+function summarise(obj) {
+  const limits = Object.keys(obj).filter((k) => k !== "id" && k !== "version" && k !== "spec").length;
+  return [obj.id && !LAYERS.includes(obj.id) && esc(obj.id), obj.version && `v${esc(obj.version)}`, `${limits} limit${limits === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+}
+
+// Validate one policy textarea: inline error state, summary in the layer header; pretty-print when asked.
+function validate(name, reformat) {
+  const ta = $(name), err = document.querySelector(`[data-err="${name}"]`), sum = document.querySelector(`[data-for="${name}"]`);
+  try {
+    const obj = JSON.parse(ta.value);
+    if (obj === null || typeof obj !== "object" || Array.isArray(obj)) throw new Error("expected a JSON object { … }");
+    if (reformat) { const p = pretty(ta.value); if (p !== ta.value) ta.value = p; }
+    ta.classList.remove("invalid"); err.textContent = ""; sum.className = "sum"; sum.innerHTML = summarise(obj);
+    fit(ta);
+    return true;
+  } catch (e) {
+    ta.classList.add("invalid"); err.textContent = "Invalid JSON: " + (e.message || e);
+    sum.className = "sum bad"; sum.textContent = "invalid JSON";
+    ta.closest("details").open = true;
+    return false;
+  }
+}
 
 function render(out) {
   const r = out.report;
-  $("verdict").innerHTML = r.allowed ? '<span class="ok">Allowed</span>: the server would queue this job'
-    : `<span class="no">Rejected</span>: ${esc(r.denied.join(", "))}`;
-  $("checks").innerHTML = "<table><tr><th></th><th>Check</th><th>Result</th><th>Set by</th></tr>" + r.checks.map((c) =>
-    `<tr><td class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"}</td><td class="mono">${esc(c.code)}</td><td>${esc(c.message)}</td>` +
-    `<td>${(c.source || []).map((s) => `<span class="src">${esc(s)}</span>`).join("")}</td></tr>`).join("") + "</table>";
-  $("stack").innerHTML = "<table><tr><th>Limit</th><th>Device</th><th>Lab</th><th>Project</th><th>In force</th><th>Set by</th></tr>" +
-    out.stack.map((row) => `<tr><td>${esc(LABEL[row.item] || row.item)}${row.unit ? ` (${esc(row.unit)})` : ""}</td>` +
-      row.layers.map((v) => `<td class="num">${esc(fmt(v))}</td>`).join("") +
-      `<td class="num"><strong>${esc(fmt(row.effective))}</strong></td><td>${row.source.map((s) => `<span class="src">${esc(s)}</span>`).join("")}</td></tr>`).join("") + "</table>";
+  $("verdict").innerHTML = r.allowed
+    ? `<span class="badge ok">${ICON_OK}Allowed</span><span>the server would queue this job</span>`
+    : `<span class="badge no">${ICON_NO}Rejected</span><span>${esc(r.denied.map(human).join(", "))}</span>`;
+  $("checks").innerHTML = '<div class="table-wrap"><table><thead><tr><th></th><th>Check</th><th>Result</th><th>Set by</th></tr></thead><tbody>' + r.checks.map((c) =>
+    `<tr><td><span class="icon ${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"}</span></td><td class="check-name" title="${esc(c.code)}">${esc(human(c.code))}</td>` +
+    `<td${c.ok ? "" : ' class="no"'}>${esc(c.message)}</td><td>${chips(c.source)}</td></tr>`).join("") + "</tbody></table></div>";
+  $("stack").innerHTML = '<div class="table-wrap"><table><thead><tr><th>Limit</th>' + LAYERS.map((l) => `<th class="num">${human(l)}</th>`).join("") +
+    '<th class="num force">In force</th><th>Set by</th></tr></thead><tbody>' +
+    out.stack.map((row) => `<tr><td>${esc(LABEL[row.item] || row.item)}${row.unit ? ` <span class="unit">(${esc(row.unit)})</span>` : ""}</td>` +
+      row.layers.map((v) => `<td class="num${fmt(v) === "–" ? " dim" : ""}">${esc(fmt(v))}</td>`).join("") +
+      `<td class="num force">${esc(fmt(row.effective))}</td><td>${chips(row.source)}</td></tr>`).join("") + "</tbody></table></div>";
   renderAudit(out.audit, out.intact ? null : 0);
 }
 
+function auditRow(e, bad) {
+  const what = e.kind === "open" ? `open, policy ${esc(e.policy.id)}` : e.kind === "stim"
+    ? `stim ch ${esc(e.channels.join(","))} ${esc(e.amplitude_ua)} µA, ${esc(e.charge_nc)} nC` : `<span class="no">deny ${esc(e.code)}</span>: ${esc(e.reason)}`;
+  return `<tr${bad !== null && e.seq >= bad ? ' class="no"' : ""}><td class="num seq">${e.seq}</td><td class="num">${e.t_s ?? ""}</td><td>${what}</td><td class="hash">${esc(e.hash.slice(0, 12))}</td></tr>`;
+}
+
 function renderAudit(entries, bad) {
-  const rows = entries.slice(0, 40).map((e) => {
-    const what = e.kind === "open" ? `open, policy ${esc(e.policy.id)}` : e.kind === "stim"
-      ? `stim ch ${esc(e.channels.join(","))} ${esc(e.amplitude_ua)} µA, ${esc(e.charge_nc)} nC` : `<span class="no">deny ${esc(e.code)}</span>: ${esc(e.reason)}`;
-    return `<tr${bad !== null && e.seq >= bad ? ' class="no"' : ""}><td class="num">${e.seq}</td><td class="num">${e.t_s ?? ""}</td><td>${what}</td><td class="mono">${esc(e.hash.slice(0, 12))}</td></tr>`;
-  }).join("");
-  const more = entries.length > 40 ? `<tr><td colspan="4">… ${entries.length - 40} more</td></tr>` : "";
-  $("audit").innerHTML = `<table><tr><th>#</th><th>t (s)</th><th>Entry</th><th>Hash</th></tr>${rows}${more}</table>`;
-  $("chain").innerHTML = bad === null ? '<span class="ok">chain intact</span>' : `<span class="no">chain broken at entry ${bad}</span>`;
+  lastAudit = { entries, bad };
+  const n = entries.length, collapse = !showAll && n > AUDIT_HEAD + 2;
+  let body;
+  if (collapse) {
+    body = entries.slice(0, AUDIT_HEAD).map((e) => auditRow(e, bad)).join("") +
+      `<tr class="gap"><td colspan="4">⋯ ${n - AUDIT_HEAD - 1} more entries ⋯</td></tr>` + auditRow(entries[n - 1], bad);
+  } else body = entries.map((e) => auditRow(e, bad)).join("");
+  $("audit").innerHTML = `<div class="audit-scroll${showAll && n > AUDIT_HEAD + 2 ? " all" : " table-wrap"}"><table><thead><tr><th class="num">#</th><th class="num">t (s)</th><th>Entry</th><th>Hash</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  $("more").innerHTML = n > AUDIT_HEAD + 2 ? `<button class="link" id="toggle">${showAll ? "Show fewer" : `Show all ${n} entries`}</button>` : "";
+  if ($("toggle")) $("toggle").onclick = () => { showAll = !showAll; renderAudit(lastAudit.entries, lastAudit.bad); };
+  $("chain").innerHTML = bad === null ? `<span class="ok">${ICON_OK.replace("<svg", '<svg width="14" height="14"')}chain intact</span>`
+    : `<span class="no">${ICON_NO.replace("<svg", '<svg width="14" height="14"')}chain broken at entry ${bad}</span>`;
 }
 
 function args() {
@@ -181,12 +381,13 @@ function args() {
 }
 
 function check() {
+  LAYERS.forEach((l) => validate(l, true));
   try {
     render(JSON.parse(py.globals.get("run")(args())));
     $("tamper").disabled = false;
     $("status").textContent = "";
   } catch (e) {
-    $("verdict").innerHTML = `<span class="no">Input error</span>`;
+    $("verdict").innerHTML = `<span class="badge no">${ICON_NO}Input error</span>`;
     $("checks").innerHTML = `<pre class="mono">${esc(String(e.message || e).split("\n").slice(-3).join("\n"))}</pre>`;
   }
 }
@@ -201,10 +402,23 @@ async function main() {
   check();
 }
 
+function syncHealth() {
+  const v = +$("health").value;
+  $("healthv").textContent = v.toFixed(2);
+  $("health").style.setProperty("--pct", `${v * 100}%`);
+}
+
+LAYERS.forEach((l) => {
+  $(l).addEventListener("input", () => validate(l, false));
+  $(l).addEventListener("blur", () => validate(l, true));
+  $(l).closest("details").addEventListener("toggle", () => fit($(l)));
+  validate(l, true);
+});
 $("go").onclick = check;
-$("health").oninput = () => { $("healthv").textContent = (+$("health").value).toFixed(2); };
+$("health").oninput = syncHealth;
 $("health").onchange = check;
 $("tamper").onclick = () => { const o = JSON.parse(py.globals.get("tamper")()); renderAudit(o.audit, o.bad); };
+syncHealth();
 main().catch((e) => { $("status").textContent = "Could not load Python: " + e; });
 </script>
 </body>
