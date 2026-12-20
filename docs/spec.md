@@ -23,7 +23,7 @@ under `cellenv-envelope/1`" is, and it survives a version bump of anything else.
 ## Running the suite
 
 ```bash
-cellenv-envelope conformance            # 48 cases against this implementation
+cellenv-envelope conformance            # 54 cases against this implementation
 cellenv-envelope conformance --list     # what each case is for
 cellenv-envelope conformance --suite path/to/cases
 ```

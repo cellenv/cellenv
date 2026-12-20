@@ -40,6 +40,10 @@ jobs:
       - run: make package          # wheels + sdists in dist/, console bundled into cellenv-server
       - run: uv run --with twine twine check --strict dist/*
       - run: uv run python scripts/dist_smoke.py --dist dist   # the exact files about to be published
+      - name: SBOM of the installed runtime (no dev or docs groups)
+        run: |
+          UV_PROJECT_ENVIRONMENT=.sbom-venv uv sync --all-packages --no-dev
+          UV_PROJECT_ENVIRONMENT=.sbom-venv uv run python scripts/sbom.py
       - name: release notes from CHANGELOG.md
         run: python3 scripts/release_notes.py "${{ steps.version.outputs.version }}" > release-notes.md
       - uses: actions/upload-artifact@v7
@@ -81,9 +85,16 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write           # Sigstore signs with this workflow's own identity; no key is stored
     steps:
       - uses: actions/download-artifact@v8
         with: { name: dist }
+      # Keyless signatures: the bundle records which repository, workflow and tag produced each file, so a
+      # download can be traced to this pipeline rather than to a key somebody holds. Verification:
+      # docs/release/verifying.md. PyPI adds its own PEP 740 attestations when the pypi job publishes.
+      - uses: sigstore/gh-action-sigstore-python@v3.0.0
+        with:
+          inputs: dist/*.whl dist/*.tar.gz dist/*-sbom.cdx.json
       - uses: softprops/action-gh-release@v3
         with:
           body_path: release-notes.md

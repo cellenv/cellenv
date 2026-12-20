@@ -39,7 +39,10 @@ Goal: the contracts are frozen and the system has run on real hardware.
       [contracts/v1.json](contracts/v1.json))
 - [ ] Validation runs on real hardware, published with their result packages (the adapter is held back until its vendor confirms redistribution in writing, so this is reported, not shipped, from here)
 - [ ] A second hardware adapter
-- [ ] Fuzzing of policy evaluation, signed releases and an SBOM
+- [x] Fuzzing of policy evaluation, signed releases and an SBOM
+      (property-based tests over generated policies in `packages/cellenv-envelope/tests/test_properties.py`;
+      keyless Sigstore signatures and a CycloneDX SBOM on each release,
+      [docs/release/verifying.md](docs/release/verifying.md))
 
 ## Not planned
 

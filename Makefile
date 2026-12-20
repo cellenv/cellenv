@@ -1,4 +1,4 @@
-.PHONY: docs docs-serve notebooks verify contracts examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
+.PHONY: docs docs-serve notebooks verify contracts properties sbom examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -80,6 +80,10 @@ versions:  ## all package versions agree (bump: python3 scripts/check_versions.p
 	python3 scripts/check_versions.py
 contracts: ## the frozen surface still holds (docs/compatibility.md; --update records an addition)
 	uv run python scripts/check_contracts.py
+properties: ## the envelope's invariants over thousands of generated policies (docs/vnv.md)
+	HYPOTHESIS_PROFILE=thorough uv run pytest -q packages/cellenv-envelope/tests/test_properties.py
+sbom:      ## CycloneDX SBOM of the installed runtime, into dist/ (docs/release/verifying.md)
+	uv run python scripts/sbom.py
 
 hf:        ## Hugging Face Space + dataset into hf/out (upload: uv run --with huggingface_hub python hf/publish.py)
 	uv run python hf/build_space.py

@@ -37,7 +37,7 @@ multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophy
   wins) and narrow as a culture's health score drops. Every pulse is checked twice: when the job is submitted
   and again just before the device is touched. Denials carry a reason code.
   [`cellenv-envelope/1`](spec/cellenv-envelope-1/SPEC.md) is specified, not just shipped, with a
-  [conformance suite](packages/cellenv-envelope/src/cellenv_envelope/conformance) of 48 cases, so the same envelope can be written
+  [conformance suite](packages/cellenv-envelope/src/cellenv_envelope/conformance) of 54 cases, so the same envelope can be written
   in another language and checked: `cellenv-envelope conformance`.
 - **Provenance.** Each run writes a result package with a manifest, the parameters, the policy digest and a
   hash-chained audit log of every admitted and denied pulse.
