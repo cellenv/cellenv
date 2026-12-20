@@ -2,6 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages share one version ([GOVERNANCE.md](GOVERNANCE.md)).
 
+## [Unreleased]
+
+### Fixed
+
+- The release job staged the SBOM for PyPI. `dist/` holds the SBOM as well as the distributions, and its
+  name begins with a project name (`cellenv-0.1.0-sbom.cdx.json`), so the filter that picks "files for this
+  project" picked it up too; PyPI accepts only wheels and sdists, and the publish action refused the whole
+  upload. The first `v0.1.0` attempt failed there, with nothing uploaded. The step now takes `.whl` and
+  `.tar.gz` only, and runs `twine check --strict` over what it staged, so a file PyPI would refuse fails the
+  job where the message names it rather than inside the publish action. The build job's own check stopped
+  globbing `dist/*` for the same reason.
+
 ## [0.1.0] - 2026-12-20
 
 First release. On PyPI: **cellenv-envelope** and **cellenv**. `cellenv-protocol` and

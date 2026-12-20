@@ -74,8 +74,13 @@ pending 목록에서 빠지므로, 남은 이름을 그때 등록하면 된다.
 | `cellenv-protocol` | `cellenv_protocol-` | publisher 등록 후 `PYPI_PROJECTS`에 추가 |
 | `cellenv-server` | `cellenv_server-` | publisher 등록 후 `PYPI_PROJECTS`에 추가 |
 
-이름을 추가할 때 **배포 파일 접두어**를 쓴다 (`-`가 아니라 `_`). 이름에 해당하는 파일이 빌드되지 않았으면
-그 단계에서 먼저 실패하니, 오타는 업로드 전에 걸린다.
+이름을 추가할 때 **배포 파일 접두어**를 쓴다 (`-`가 아니라 `_`). 이름에 해당하는 휠이나 sdist가 없으면 그
+단계에서 먼저 실패하니, 오타는 업로드 전에 걸린다.
+
+`dist/`에는 배포물만 있는 게 아니다. SBOM도 같이 들어가고 그 이름이 프로젝트 이름으로 시작한다
+(`cellenv-0.1.0-sbom.cdx.json`). PyPI는 휠과 sdist가 아닌 파일을 거절하므로 이 단계는 `.whl`과 `.tar.gz`만
+고르고, 고른 것들을 `twine check --strict`로 한 번 더 확인한 뒤 업로드한다. v0.1.0 첫 시도가 이것 때문에
+실패했다. 업로드는 한 건도 일어나지 않았다.
 
 저장소 소유자가 바뀌면 pending publisher는 따라오지 않는다. Owner가 예전 소유자로 등록된 항목은 지우고 같은 값으로 다시 만든다. 이미 릴리스된 프로젝트라면 pending publisher가 아니라 프로젝트의 Settings → Publishing에서 기존 publisher를 바꾼다.
 

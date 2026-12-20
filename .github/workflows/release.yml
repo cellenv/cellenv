@@ -38,7 +38,7 @@ jobs:
       - run: make setup
       - run: make verify
       - run: make package          # wheels + sdists in dist/, console bundled into cellenv-server
-      - run: uv run --with twine twine check --strict dist/*
+      - run: uv run --with twine twine check --strict dist/*.whl dist/*.tar.gz
       - run: uv run python scripts/dist_smoke.py --dist dist   # the exact files about to be published
       - name: SBOM of the installed runtime (no dev or docs groups)
         run: |
@@ -69,9 +69,9 @@ jobs:
         run: |
           mkdir -p dist-pypi
           for name in $PYPI_PROJECTS; do
-            found=$(find dist -maxdepth 1 -name "$name-*" -print -quit)
-            [ -n "$found" ] || { echo "no distribution built for $name"; exit 1; }
-            cp dist/"$name"-* dist-pypi/
+            found=$(find dist -maxdepth 1 \( -name "$name-*.whl" -o -name "$name-*.tar.gz" \) -print)
+            [ -n "$found" ] || { echo "no wheel or sdist built for $name"; exit 1; }
+            echo "$found" | xargs -I{} cp {} dist-pypi/
           done
           echo "to TestPyPI:"; ls dist-pypi
       - uses: pypa/gh-action-pypi-publish@release/v1
@@ -95,16 +95,22 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: { name: dist }
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: stage only what PyPI will accept
         run: |
           mkdir -p dist-pypi
           for name in $PYPI_PROJECTS; do
-            found=$(find dist -maxdepth 1 -name "$name-*" -print -quit)
-            [ -n "$found" ] || { echo "no distribution built for $name"; exit 1; }
-            cp dist/"$name"-* dist-pypi/
+            # Distributions only. dist/ also holds the SBOM, whose name begins with a project name
+            # ("cellenv-0.1.0-sbom.cdx.json"), and PyPI rejects anything that is not a wheel or an sdist.
+            found=$(find dist -maxdepth 1 \( -name "$name-*.whl" -o -name "$name-*.tar.gz" \) -print)
+            [ -n "$found" ] || { echo "no wheel or sdist built for $name"; exit 1; }
+            echo "$found" | xargs -I{} cp {} dist-pypi/
           done
           echo "to PyPI:"; ls dist-pypi
           echo "held back:"; comm -13 <(ls dist-pypi | sort) <(ls dist | sort)
+      # The publish action checks these too, and a file it refuses fails the job there, after the
+      # environment's approval has been spent. Refuse it here instead, where the message names the file.
+      - run: uv run --with twine twine check --strict dist-pypi/*
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist-pypi
