@@ -57,13 +57,9 @@ pypi.org → Account settings → Publishing → **Add a new pending publisher**
 
 test.pypi.org에서도 같은 값으로, Environment만 `testpypi`. PyPI 계정에 2FA가 켜져 있어야 한다.
 
-### 한 번에 다 못 걸 때
+### 올릴 이름은 워크플로가 들고 있다
 
-PyPI는 **한 계정이 동시에 들고 있을 수 있는 pending publisher 수를 제한한다**. 제한에 걸리면 네 개를 한 번에
-등록할 수 없고, 등록된 이름부터 먼저 릴리스해야 한다. 릴리스되는 순간 그 이름은 정식 프로젝트가 되고
-pending 목록에서 빠지므로, 남은 이름을 그때 등록하면 된다.
-
-그래서 릴리스 워크플로는 **PyPI에 올릴 이름을 명시적으로 들고 있다**. `release.yml`의 `pypi` 잡 matrix가
+릴리스 워크플로는 **PyPI에 올릴 이름을 명시적으로 들고 있다**. `release.yml`의 `pypi` 잡 matrix가
 그 목록이고, **이름 하나당 잡 하나**가 돈다. 목록에 없는 패키지는 빌드되어 GitHub Release에만 붙는다.
 
 한 번에 다 올리지 않는 건 **Trusted Publishing 토큰이 프로젝트 단위로 범위가 잡히기 때문**이다. 두 프로젝트의
@@ -78,12 +74,12 @@ v0.1.0 두 번째 시도가 이것 때문에 실패했다. 이름마다 따로 �
 publisher가 안 맞는지 그 이름으로 바로 보이고, 한 이름 때문에 다른 이름이 같이 죽지 않는다
 (`fail-fast: false`).
 
-| PyPI 이름 | 배포 파일 접두어 | 상태 |
-| --- | --- | --- |
-| `cellenv-envelope` | `cellenv_envelope-` | 등록됨, 올라간다 |
-| `cellenv` | `cellenv-` | 등록됨, 올라간다 |
-| `cellenv-protocol` | `cellenv_protocol-` | publisher 등록 후 `PYPI_PROJECTS`에 추가 |
-| `cellenv-server` | `cellenv_server-` | publisher 등록 후 `PYPI_PROJECTS`에 추가 |
+| PyPI 이름 | matrix의 `project` |
+| --- | --- |
+| `cellenv-envelope` | `cellenv_envelope` |
+| `cellenv` | `cellenv` |
+| `cellenv-protocol` | `cellenv_protocol` |
+| `cellenv-server` | `cellenv_server` |
 
 이름을 추가할 때는 matrix의 `project`에 **배포 파일 접두어**로 적는다 (`-`가 아니라 `_`). 이름에 해당하는 휠이나 sdist가 없으면 그
 단계에서 먼저 실패하니, 오타는 업로드 전에 걸린다.

@@ -5,9 +5,8 @@ limits in force before it reaches a culture, and every run leaves a record that 
 The same experiment runs on the built-in simulator, on hardware through an adapter you write
 ([writing-backends.md](writing-backends.md)), and through a lab server.
 
-`cellenv` and `cellenv-envelope` are on PyPI from `v0.1.0`. The lab server and the device-agent runtime
-(`cellenv-server`, `cellenv-protocol`) are not yet, so work from a checkout for those:
-`git clone https://github.com/cellenv/cellenv && cd cellenv && uv sync --all-packages`, then prefix their
+All four packages are on PyPI from `v0.1.0`. To work on Cellenv itself, use a checkout:
+`git clone https://github.com/cellenv/cellenv && cd cellenv && uv sync --all-packages`, then prefix the
 commands with `uv run`.
 
 ```bash

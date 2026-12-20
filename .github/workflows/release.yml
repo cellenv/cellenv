@@ -64,7 +64,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:                                  # the same names as the pypi job; see that job's comment
-        project: [cellenv_envelope, cellenv]
+        project: [cellenv_envelope, cellenv, cellenv_protocol, cellenv_server]
     steps:
       - uses: actions/download-artifact@v8
         with: { name: dist }
@@ -87,9 +87,9 @@ jobs:
   # first v0.1.0 attempt failed. One project per upload also means one project per error, so a publisher
   # that does not match says so by name instead of taking the other project down with it.
   #
-  # The matrix is the list of names PyPI has a publisher for. A name with no publisher fails its own job
-  # and leaves the rest alone (fail-fast is off), but keep the list honest anyway:
-  # docs/release/publishing.md says who is registered and who is waiting.
+  # The matrix is the list of names PyPI has a publisher for; all four are registered. A name whose
+  # publisher does not match fails its own job and leaves the rest alone (fail-fast is off), so a release can
+  # be finished by re-running that one job. docs/release/publishing.md holds the registration values.
   pypi:
     if: github.ref_type == 'tag'
     needs: build
@@ -101,7 +101,7 @@ jobs:
       fail-fast: false
       max-parallel: 1             # an approved environment prompts once per job; keep that in one order
       matrix:
-        project: [cellenv_envelope, cellenv]
+        project: [cellenv_envelope, cellenv, cellenv_protocol, cellenv_server]
     steps:
       - uses: actions/download-artifact@v8
         with: { name: dist }
