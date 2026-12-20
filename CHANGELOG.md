@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Fixed
 
+- The release job uploaded both projects in one go. A trusted-publishing token is scoped to the project its
+  publisher is registered for, so an upload carrying two projects' files is checked against one token and the
+  other project's files come back as `OIDC scoped token is not valid for project 'cellenv'`, a 403 that fails
+  the whole upload. The second `v0.1.0` attempt failed there, again with nothing uploaded. PyPI is now one
+  job per project name, so each upload carries one project and each refusal names the project whose publisher
+  does not match, instead of taking the other one down with it.
 - The release job staged the SBOM for PyPI. `dist/` holds the SBOM as well as the distributions, and its
   name begins with a project name (`cellenv-0.1.0-sbom.cdx.json`), so the filter that picks "files for this
   project" picked it up too; PyPI accepts only wheels and sdists, and the publish action refused the whole
