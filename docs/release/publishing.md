@@ -57,11 +57,31 @@ pypi.org → Account settings → Publishing → **Add a new pending publisher**
 
 test.pypi.org에서도 같은 값으로, Environment만 `testpypi`. PyPI 계정에 2FA가 켜져 있어야 한다.
 
+### 한 번에 다 못 걸 때
+
+PyPI는 **한 계정이 동시에 들고 있을 수 있는 pending publisher 수를 제한한다**. 제한에 걸리면 네 개를 한 번에
+등록할 수 없고, 등록된 이름부터 먼저 릴리스해야 한다. 릴리스되는 순간 그 이름은 정식 프로젝트가 되고
+pending 목록에서 빠지므로, 남은 이름을 그때 등록하면 된다.
+
+그래서 릴리스 워크플로는 **PyPI에 올릴 이름을 명시적으로 들고 있다**. `release.yml`의 `pypi` 잡에 있는
+`PYPI_PROJECTS`가 그 목록이다. publisher가 없는 이름을 올리면 그 업로드가 거절되고 **잡 전체가 실패해서
+준비된 이름까지 못 올라가기 때문에**, 목록에 없는 패키지는 빌드되고 GitHub Release에만 붙는다.
+
+| PyPI 이름 | 배포 파일 접두어 | 상태 |
+| --- | --- | --- |
+| `cellenv-envelope` | `cellenv_envelope-` | 등록됨, 올라간다 |
+| `cellenv` | `cellenv-` | 등록됨, 올라간다 |
+| `cellenv-protocol` | `cellenv_protocol-` | publisher 등록 후 `PYPI_PROJECTS`에 추가 |
+| `cellenv-server` | `cellenv_server-` | publisher 등록 후 `PYPI_PROJECTS`에 추가 |
+
+이름을 추가할 때 **배포 파일 접두어**를 쓴다 (`-`가 아니라 `_`). 이름에 해당하는 파일이 빌드되지 않았으면
+그 단계에서 먼저 실패하니, 오타는 업로드 전에 걸린다.
+
 저장소 소유자가 바뀌면 pending publisher는 따라오지 않는다. Owner가 예전 소유자로 등록된 항목은 지우고 같은 값으로 다시 만든다. 이미 릴리스된 프로젝트라면 pending publisher가 아니라 프로젝트의 Settings → Publishing에서 기존 publisher를 바꾼다.
 
 ## 3. 리허설 (선택, 권장)
 
-Actions → release → **Run workflow**. 끝나면 test.pypi.org에 4개가 올라가 있다. 확인:
+Actions → release → **Run workflow**. 끝나면 test.pypi.org에 `PYPI_PROJECTS`에 적힌 것들이 올라가 있다. 확인:
 
 ```bash
 uv venv /tmp/t && uv pip install --python /tmp/t -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ cellenv

@@ -5,12 +5,13 @@ limits in force before it reaches a culture, and every run leaves a record that 
 The same experiment runs on the built-in simulator, on hardware through an adapter you write
 ([writing-backends.md](writing-backends.md)), and through a lab server.
 
-`v0.1.0` is not released yet, so the packages are not on PyPI. Work from a checkout until they are:
-`git clone https://github.com/cellenv/cellenv && cd cellenv && uv sync --all-packages`, then prefix the
+`cellenv` and `cellenv-envelope` are on PyPI from `v0.1.0`. The lab server and the device-agent runtime
+(`cellenv-server`, `cellenv-protocol`) are not yet, so work from a checkout for those:
+`git clone https://github.com/cellenv/cellenv && cd cellenv && uv sync --all-packages`, then prefix their
 commands with `uv run`.
 
 ```bash
-pip install cellenv           # once v0.1.0 is out
+pip install cellenv
 cellenv run stim_response -P 'channels=[27,28]' -P trials=20 --seed 1
 cellenv show <run id>      # summary, the policy in force, the charge spent, and the audit chain
 ```

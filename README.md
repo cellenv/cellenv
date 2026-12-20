@@ -61,13 +61,13 @@ Every image is real output, regenerated with `scripts/docs/screenshots.py`.
 
 ## Quickstart (simulator, about a minute)
 
-> **Not on PyPI yet.** `v0.1.0` has not been released, so `pip install cellenv` does not work today.
-> Until it does, install from a checkout: `git clone https://github.com/cellenv/cellenv && cd cellenv && uv
-> sync --all-packages`, then put `uv run` in front of the commands below. [ROADMAP.md](ROADMAP.md) tracks
-> what is left before the release.
+> **On PyPI from `v0.1.0`:** `cellenv` and `cellenv-envelope`. The lab server and the device-agent runtime
+> (`cellenv-server`, `cellenv-protocol`) are built and attached to each release, but are not on PyPI yet, so
+> install those from a checkout: `git clone https://github.com/cellenv/cellenv && cd cellenv && uv sync
+> --all-packages`, and put `uv run` in front of their commands.
 
 ```bash
-pip install cellenv          # Python 3.11+, once v0.1.0 is out
+pip install cellenv          # Python 3.11+
 cellenv doctor               # checks Python, the simulator and installed templates
 cellenv templates
 cellenv run stim_response -P 'channels=[27,28]' -P trials=20 --seed 1
@@ -129,7 +129,7 @@ cellenv run burst -t burst.py -P 'channels=[5]'
 ## Lab server and console
 
 ```bash
-pip install cellenv-server                   # or `uv run cellenv-server` from a checkout
+uv run cellenv-server                        # from a checkout; not on PyPI yet
 cellenv-server                               # API and console on http://127.0.0.1:8700, simulator sim-01 included
 cellenv login http://127.0.0.1:8700
 cellenv check stim_response -P 'channels=[27,28]' -P amplitude_ua=3    # every check, the layer behind it, and a fix
