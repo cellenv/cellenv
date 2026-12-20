@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages share one version ([GOVERNANCE.md](GOVERNANCE.md)).
 
+## [Unreleased]
+
+### Changed
+
+- The `image` job asks the GitHub API about the package before it pushes, and pushes one tag per step. GHCR
+  answers "denied" to a push for several unrelated reasons and the push itself does not say which, so the log
+  now names the state: whether the package exists at all, and whether it is linked to a repository -- the
+  thing that decides whether any repository's Actions token may write to it.
+- [docs/release/publishing.md](docs/release/publishing.md) says how to create more than one new PyPI name
+  from one repository: one at a time. Four pending publishers registered with the same owner, repository,
+  workflow and environment cannot be told apart, and PyPI refuses the uploads it cannot match. That is how
+  `v0.1.0` published `cellenv-envelope` and `cellenv-protocol` and refused the other two.
+
 ## [0.1.0] - 2026-12-20
 
 First release. On PyPI: **cellenv-envelope**, **cellenv**, **cellenv-protocol** and **cellenv-server**.

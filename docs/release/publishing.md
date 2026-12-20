@@ -91,13 +91,50 @@ publisher가 안 맞는지 그 이름으로 바로 보이고, 한 이름 때문�
 
 저장소 소유자가 바뀌면 pending publisher는 따라오지 않는다. Owner가 예전 소유자로 등록된 항목은 지우고 같은 값으로 다시 만든다. 이미 릴리스된 프로젝트라면 pending publisher가 아니라 프로젝트의 Settings → Publishing에서 기존 publisher를 바꾼다.
 
+### pending publisher는 한 번에 하나만 건다
+
+**아직 PyPI에 없는 이름이 여러 개면, 그 이름들을 한 릴리스에 같이 올리지 않는다.** pending publisher 네 개를
+Owner, Repository, Workflow, Environment를 전부 같은 값으로 걸어 두면 PyPI가 어느 이름을 위한 토큰인지
+가려내지 못한다. v0.1.0에서 실제로 그랬다. 네 잡이 같은 조건으로 돌았는데 `cellenv-envelope`와
+`cellenv-protocol`만 올라가고 `cellenv`와 `cellenv-server`는 `OIDC scoped token is not valid for project`로
+거절됐다.
+
+그래서 **새 이름은 하나씩 만든다.**
+
+1. 만들려는 이름 하나만 pending publisher로 남기고, 아직 없는 다른 이름의 pending publisher는 지운다
+2. 릴리스를 돌린다 (실패한 잡만 다시 돌려도 된다). 그 이름의 프로젝트가 생긴다
+3. 다음 이름을 pending publisher로 걸고 2를 되풀이한다
+
+한 번 만들어진 프로젝트는 pending이 아니라 **그 프로젝트의 publisher**가 되므로 이 문제에서 빠진다. 그래서
+이 절차는 이름을 처음 만들 때만 필요하고, 그다음부터는 네 패키지가 한 릴리스에 같이 올라간다.
+
+패키지마다 GitHub Environment를 따로 두는 방법도 있다 (`pypi-cellenv` 식). 조건이 달라지니 PyPI가 구별할 수
+있다. 다만 이미 만들어진 프로젝트의 publisher까지 전부 새 Environment로 고쳐야 하고, 승인자를 걸어 둔
+Environment도 새로 만들어야 한다. 이 저장소는 이름을 더 늘릴 계획이 없으므로 (장비 어댑터는 각자의 저장소에서
+릴리스한다) 하나씩 만드는 쪽을 쓴다.
+
 ### 403이 났을 때
 
 | 메시지 | 뜻 | 할 일 |
 | --- | --- | --- |
 | `OIDC scoped token is not valid for project 'X'` | 그 이름에 맞는 publisher를 PyPI가 못 찾았다 | X의 Publishing 설정에서 Owner, Repository, Workflow (`release.yml`, 경로 아님), Environment (`pypi`)가 워크플로와 같은지 확인한다 |
-| 같은 메시지인데 다른 이름은 성공했다 | 그 이름만 등록이 안 맞는다 | pending publisher를 지우고 같은 값으로 다시 만든다 |
+| 같은 메시지인데 다른 이름은 성공했다 | 둘 다 아직 PyPI에 없는 이름이고, 등록 조건이 같아서 구별이 안 된다 | 위의 "pending publisher는 한 번에 하나만 건다"를 따른다 |
 | 프로젝트가 이미 PyPI에 있다 | pending publisher는 **프로젝트를 만들 때 한 번만** 쓰인다 | 그 프로젝트의 Settings → Publishing에서 publisher를 등록한다 |
+
+## 2-1. 컨테이너 이미지 (GHCR)
+
+`image` 잡이 `ghcr.io/cellenv/cellenv-server`를 올린다. 토큰은 따로 없고 워크플로의 `GITHUB_TOKEN`을 쓴다
+(`permissions: packages: write`).
+
+**레이어는 올라갔는데 끝에서 `error from registry: denied`가 나면** 권한이 아니라 **패키지 쪽 연결** 문제다.
+GHCR 패키지는 저장소에 연결되어 있고, 다른 저장소에서 만들어진 패키지는 이 저장소의 토큰을 받아 주지 않는다.
+
+1. 조직 → **Packages**에 `cellenv-server`가 이미 있는지 본다
+2. 있으면 그 패키지 → **Package settings** → **Manage Actions access** → `cellenv/cellenv`를 **Write**로 추가
+3. 없으면 조직 → Settings → **Packages**에서 Actions가 패키지를 만들 수 있는지, 저장소 → Settings → Actions →
+   General에서 Workflow permissions가 **Read and write**인지 본다
+
+고친 뒤에는 **그 잡만 다시 돌리면 된다.** 이미지는 잡 안에서 다시 빌드하고, PyPI 업로드는 건드리지 않는다.
 
 ## 3. 리허설 (선택, 권장)
 

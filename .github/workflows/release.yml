@@ -151,20 +151,45 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
-      - name: build and push ghcr.io/${{ github.repository_owner }}/cellenv-server
+      # GHCR answers "denied" to a push for several different reasons, and the push itself does not say
+      # which. Ask the API with the same token first, so the log names the state instead of the symptom:
+      #   404 on both paths -> the package does not exist, and this token may not create one. Whether
+      #                        Actions may create packages is an organization setting.
+      #   200, repository null -> the package exists but is not linked to a repository, so no repository's
+      #                        Actions token can write to it. Package settings -> Manage Actions access.
+      #   200, repository cellenv/cellenv -> linked, so a denied push is about neither of those.
+      - name: what GHCR already knows about this package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          for path in "orgs/$owner/packages/container/cellenv-server" \
+                      "users/$owner/packages/container/cellenv-server"; do
+            code=$(curl -sS -o pkg.json -w '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/$path")
+            echo "GET /$path -> $code"
+            if [ "$code" = 200 ]; then
+              jq -r '"   visibility: \(.visibility) | linked repository: \(.repository.full_name // "(none)")"' pkg.json
+            fi
+          done
+          rm -f pkg.json
+      - name: build ghcr.io/${{ github.repository_owner }}/cellenv-server
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
-          image="ghcr.io/${owner}/cellenv-server"
+          echo "image=ghcr.io/${owner}/cellenv-server" >> "$GITHUB_ENV"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
           docker build -f deploy/compose/Dockerfile \
             --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
             --label org.opencontainers.image.licenses=Apache-2.0 \
             --label org.opencontainers.image.version="$VERSION" \
-            -t "$image:$VERSION" -t "$image:latest" .
-          docker push "$image:$VERSION"
-          docker push "$image:latest"
+            -t "ghcr.io/${owner}/cellenv-server:$VERSION" -t "ghcr.io/${owner}/cellenv-server:latest" .
+      # One tag per step, so a failure says which push it was: the first one creates the package, the
+      # second only moves a tag, and they can fail for different reasons.
+      - run: docker push "$image:${{ needs.build.outputs.version }}"
+      - run: docker push "$image:latest"
 
   huggingface:
     needs: [build, pypi]
