@@ -44,8 +44,12 @@ Cellenv는 다전극 어레이(MEA) 위에서 자라는 살아 있는 신경 배
 - **연구실 서버와 콘솔.** `cellenv-server`가 여러 장비와 사람의 작업을 대기열로 관리하고, 역할, 정책 승인, 웹 콘솔을 제공합니다.
   장비 에이전트가 서버로 나가는 연결을 맺기 때문에 장비 쪽에 열린 포트가 필요 없습니다.
 
-> **의료기기가 아닙니다.** Cellenv는 소속 기관의 윤리 승인, 장비 회사의 자체 한도, 연구자의 판단을 대신하지 않습니다.
-> `examples/`의 정책 수치는 형식 예시이며 검증된 안전 기준이 아닙니다.
+> **이 프로젝트는 무엇이고, 무엇이 아닌가.** Cellenv는 독립적으로 개발한 연구·소프트웨어 프로젝트이며,
+> 시뮬레이터에서만 검증했습니다. 실제 하드웨어와의 호환성, 정확성, 신뢰성, 생물학적 안전성은 확인되지
+> 않았습니다. 임상적 사용이나 질병의 진단·치료·예방을 목적으로 하지 않습니다. `examples/`의 정책 수치는
+> 형식 예시이며 검증된 안전 기준이 아니고, envelope은 소속 기관의 윤리 승인이나 장비 회사의 자체 한도,
+> 연구자의 판단을 대신하지 않습니다. 하드웨어나 생물학적 시료와 함께 쓰기 전에
+> [DISCLAIMER.ko.md](DISCLAIMER.ko.md)를 읽어 주세요.
 
 ## 스크린샷
 
@@ -179,7 +183,8 @@ make start        # 콘솔을 빌드하고 http://127.0.0.1:8700 에서 API와 �
 
 ## 라이선스
 
-Apache-2.0입니다. [LICENSE](LICENSE), [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 보세요.
+Apache-2.0입니다. "있는 그대로" 제공되며 어떠한 보증도 하지 않습니다. [LICENSE](LICENSE), [NOTICE](NOTICE),
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [DISCLAIMER.ko.md](DISCLAIMER.ko.md)를 보세요.
 "Cellenv"라는 이름은 코드와 함께 라이선스되지 않습니다. [TRADEMARKS.md](TRADEMARKS.md)를 보세요.
 장비 어댑터는 벤더의 약관을 따르는 별도 패키지이며, 이 저장소에서는 어느 것도 재배포하지 않습니다
 ([docs/writing-backends.md](docs/writing-backends.md)).

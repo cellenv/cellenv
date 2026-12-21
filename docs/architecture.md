@@ -39,10 +39,10 @@ cellenv/
 │  └─ design/mockups/           화면 시안 (*.dc.html)
 ├─ deploy/compose/              Dockerfile, compose.yaml
 ├─ research/                    연구 트랙 코드 (rqN-*/). 패키지는 여기를 import하지 않는다
-├─ examples/                    정책 예시 (검증된 안전 기준 아님), cl 예제 앱
+├─ examples/                    실행되는 예제 넷, 정책 예시 (검증된 안전 기준 아님), 노트북
 ├─ scripts/                     license_check.py, gen_proto.py
 ├─ docs/                        architecture.md, ops/operations.md, adr/, protocol/, templates/
-└─ .github/workflows/           core-ci, agents-ci (cl-sdk 시뮬레이터, 주 1회), license-check
+└─ .github/workflows/           core-ci, license-check, codeql, dco, docs, release, huggingface
 ```
 
 ## 실행 경로
