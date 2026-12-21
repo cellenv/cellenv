@@ -45,9 +45,13 @@ multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophy
 - **Lab server and console.** `cellenv-server` queues jobs across devices and people, with roles, policy
   approvals and a web console. Device agents connect out to it, so devices need no open ports.
 
-> **Not a medical device.** Cellenv does not replace your institution's ethics approval, the hardware
-> vendor's own limits, or a researcher's judgement. The policy numbers in `examples/` are format examples,
-> not validated safety limits.
+> **What this is, and what it is not.** Cellenv is an independently developed research and software project,
+> validated on its simulator only: compatibility with physical hardware, accuracy, reliability and biological
+> safety are not established. It is not for clinical use or for diagnosing, treating or preventing disease.
+> The policy numbers in `examples/` are format examples, not validated safety limits, and the envelope does
+> not replace your institution's ethics approval, the hardware vendor's own limits, or a researcher's
+> judgement. Please read [DISCLAIMER.md](DISCLAIMER.md) before using this with hardware or biological
+> material.
 
 ## Screenshots
 
@@ -180,7 +184,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (DCO sign-off; safety changes need a fail
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Apache-2.0, "AS IS" and without warranties of any kind. See [LICENSE](LICENSE), [NOTICE](NOTICE),
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [DISCLAIMER.md](DISCLAIMER.md).
 The name "Cellenv" is not licensed with the code: see [TRADEMARKS.md](TRADEMARKS.md).
 Device adapters are separate packages under their vendor's own terms; none is redistributed here
 ([docs/writing-backends.md](docs/writing-backends.md)).

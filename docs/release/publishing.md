@@ -8,10 +8,10 @@
 | 워크플로 | 언제 | 하는 일 |
 | --- | --- | --- |
 | `core-ci` | push, PR | lint, 테스트, 예제, e2e, proto, 버전 일치, wheel 설치 검증(Linux 3.11·3.14, macOS, Windows), 콘솔 빌드, 컨테이너 기동 |
-| `agents-ci` | agents·packages 변경, 매주 | CL 어댑터를 cl-sdk 시뮬레이터로 |
 | `license-check` | push, PR, 매주 | `cl` import 경계, 런타임 의존성 라이선스 허용 목록 |
 | `codeql` | push, PR, 매주 | Python, TypeScript, Actions 정적 분석 |
 | `dco` | PR | 모든 커밋에 `Signed-off-by` |
+| `docs` | push, PR | MkDocs 빌드와 링크 |
 | `release` | 태그 `v*` | 버전=태그 확인 → `make verify` → 빌드 → `twine check` → 배포 파일로 설치 검증 → PyPI → GitHub Release(CHANGELOG 본문, 배포 파일 첨부) → GHCR 이미지 → Hugging Face |
 | `release` (수동 실행) | Actions 탭 | 같은 빌드를 TestPyPI에만 올림 (리허설) |
 | `huggingface` | release 뒤, 수동 | 조직 카드, envelope-playground Space, sim-runs 데이터셋 |

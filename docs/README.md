@@ -50,3 +50,9 @@ The limits in this documentation and in `examples/` are **format examples, not v
 limits come from an ethics board, the device vendor, or a researcher's judgement. A way around any check in
 the envelope is a security issue: report it as
 [SECURITY.md](https://github.com/cellenv/cellenv/blob/main/SECURITY.md) says, not as a public issue.
+
+Cellenv has been validated on its simulator only: compatibility with physical hardware, accuracy, reliability
+and biological safety are not established, and it is not for clinical use. Before using it with hardware or
+biological material, read
+[DISCLAIMER.md](https://github.com/cellenv/cellenv/blob/main/DISCLAIMER.md)
+([한국어](https://github.com/cellenv/cellenv/blob/main/DISCLAIMER.ko.md)).

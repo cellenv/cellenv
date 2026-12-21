@@ -14,6 +14,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   from one repository: one at a time. Four pending publishers registered with the same owner, repository,
   workflow and environment cannot be told apart, and PyPI refuses the uploads it cannot match. That is how
   `v0.1.0` published `cellenv-envelope` and `cellenv-protocol` and refused the other two.
+- [DISCLAIMER.md](DISCLAIMER.md) and [DISCLAIMER.ko.md](DISCLAIMER.ko.md) state in one place what has been
+  established and what has not: this is an independent research and software project, validated on the
+  simulator only, not for clinical use, with example policy values that are not validated biological safety
+  limits, and no affiliation with any hardware vendor. The READMEs, the documentation home and the Hugging
+  Face cards say it in a line and link there, in place of asserting a regulatory classification.
+- The architecture and release documents described an `agents-ci` workflow and a vendor example app that
+  were removed with the adapter. A description of this repository that does not match it is the kind of
+  claim the disclaimer above exists to avoid, so both were corrected.
 
 ## [0.1.0] - 2026-12-20
 

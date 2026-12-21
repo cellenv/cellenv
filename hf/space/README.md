@@ -30,5 +30,5 @@ What the page runs is a format, not just a package: `cellenv-envelope/1` is
 [specified](https://github.com/cellenv/cellenv/blob/main/spec/cellenv-envelope-1/SPEC.md), with a
 conformance suite of 54 cases that decides whether an implementation in any language conforms.
 
-The numbers are format examples, not validated safety limits. Cellenv is not a medical device.
+The numbers are format examples, not validated safety limits. Cellenv is a research and software project, validated on its simulator only, and is not for clinical use: [DISCLAIMER.md](https://github.com/cellenv/cellenv/blob/main/DISCLAIMER.md).
 Source: [github.com/cellenv/cellenv](https://github.com/cellenv/cellenv) (`hf/space`). Apache-2.0.
