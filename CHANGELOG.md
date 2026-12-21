@@ -55,6 +55,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   cut from the end of a log. `cellenv show` and the lab server now compare with the manifest's `audit_head`.
 - `Policy.warnings()`, shown when a policy file is loaded and recorded when one is proposed on a server: health
   tiers whose scale falls as health rises. They stay valid, as the specification says.
+- Tests for the device agent's runtime, the part that stands next to a culture and holds the only copy of a
+  result until the gateway has it. They check the three promises its module docstring makes: its own safety
+  check is final however permissive the policy the gateway sent, a finished run survives the connection
+  going away and is offered again after reconnecting, and the lease ends a run without the gateway saying so
+  ([packages/cellenv-protocol/tests/test_agent_runtime.py](packages/cellenv-protocol/tests/test_agent_runtime.py)).
 
 ### Fixed
 
