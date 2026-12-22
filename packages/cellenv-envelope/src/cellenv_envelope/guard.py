@@ -3,8 +3,10 @@ device agent (admit). Stateless limits come from the Policy; stateful ones (rate
 culture budget) from the Guard and the CultureStore."""
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable, Iterable
+from numbers import Integral
 
 from .audit import AuditLog
 from .decision import Decision, EnvelopeViolation
@@ -12,10 +14,17 @@ from .policy import Policy, Pulse, scale_for
 from .store import CultureStore
 
 
+def _finite(x: float | None) -> float | None:
+    """A number the audit log can hold as JSON; NaN and infinity are not."""
+    return x if x is not None and math.isfinite(x) else None
+
+
 class Guard:
     def __init__(self, policy: Policy, culture_id: str = "unassigned", health: float = 1.0,
                  store: CultureStore | None = None, audit: AuditLog | None = None,
                  clock: Callable[[], float] = time.time):
+        if not 0.0 <= health <= 1.0:            # 50 meant as a percentage would read as perfect health
+            raise ValueError(f"health must be between 0 and 1, got {health}")
         self.base_policy, self.culture_id, self.health = policy, culture_id, health
         self.policy = policy.scaled(health)
         self.store = store if store is not None else CultureStore()
@@ -25,6 +34,8 @@ class Guard:
         self._last_stim_s: dict[int, float] = {}
         self.denied = 0
         self.failed = 0                 # admitted, but the device raised
+        self.delivered = 0              # admitted, and the device returned
+        self.delivered_charge_nc = 0.0
         self.audit.append({"kind": "open", "culture": culture_id, "health": health,
                            "policy": {"id": policy.id, "version": policy.version, "digest": policy.digest}})
 
@@ -33,9 +44,17 @@ class Guard:
         p = self.policy
         if scale_for(self.base_policy.health_tiers, self.health) <= 0:
             return Decision.deny("HEALTH", f"culture {self.culture_id} health {self.health:.2f} is below every tier of policy {self.base_policy.id}")
+        odd = [c for c in channels if not isinstance(c, Integral)]
+        if odd:                                 # 5.5 is in range, and would slip past a block on 5
+            return Decision.deny("CHANNELS", f"channels must be whole numbers: {odd}")
         d = p.check(channels, pulse)
         if not d.allowed:
             return d
+        if not math.isfinite(t_s):              # every comparison with NaN is false, so no gap would be too short
+            return Decision.deny("RATE", f"the device clock reads {t_s}, so the time since the last pulse is unknown")
+        twice = sorted({c for c in channels if channels.count(c) > 1})
+        if twice:
+            return Decision.deny("RATE", f"channels listed more than once in one pulse: {twice}")
         gap = 1.0 / p.max_pulses_per_channel_per_s
         for c in channels:
             last = self._last_stim_s.get(c)
@@ -58,8 +77,9 @@ class Guard:
     def admit(self, t_s: float, channels: list[int], pulse: Pulse) -> dict:
         channels = list(channels)
         d = self.check(t_s, channels, pulse)
-        rec = {"t_s": round(t_s, 6), "channels": channels, "width_us": pulse.width_us,
-               "amplitude_ua": pulse.amplitude_ua}
+        rec = {"t_s": _finite(round(t_s, 6)),
+               "channels": [int(c) if isinstance(c, Integral) else str(c) for c in channels],
+               "width_us": _finite(pulse.width_us), "amplitude_ua": _finite(pulse.amplitude_ua)}
         added = pulse.charge_nc * len(channels)
         if d.allowed:
             # check() read the culture's budget; another process may have spent it since, so the store decides
@@ -75,6 +95,22 @@ class Guard:
             self._last_stim_s[c] = t_s
         self.total_charge_nc += added
         return self.audit.append({"kind": "stim", "charge_nc": round(added, 4), **rec})
+
+    def stim_delivered(self, entry: dict, t_s: float | None = None) -> dict:
+        """Record that the device returned from an admitted pulse, and when it says it delivered it.
+
+        `stim` says a pulse was allowed; this says it happened. A `stim` with neither this nor `stim_failed`
+        after it is one nobody can vouch for: the process stopped while the device had it. A pulse delivered
+        later than it was admitted also moves the rate limit's clock, which counts from the culture's side."""
+        t = _finite(float(t_s)) if t_s is not None else None
+        if t is not None:
+            for c in entry["channels"]:
+                self._last_stim_s[c] = max(t, self._last_stim_s.get(c, t))
+        done = self.audit.append({"kind": "stim_delivered", "stim_seq": entry["seq"],
+                                  "t_s": round(t, 6) if t is not None else None})
+        self.delivered += 1
+        self.delivered_charge_nc += entry["charge_nc"]
+        return done
 
     def stim_failed(self, entry: dict, error: BaseException) -> dict:
         """Record that the device raised on an admitted pulse (`entry` is what `admit` returned).

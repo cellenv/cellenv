@@ -1,3 +1,4 @@
+import json
 import time
 import uuid
 from pathlib import Path
@@ -218,6 +219,28 @@ def test_restart_keeps_jobs_and_marks_interrupted_runs(tmp_path):
         job = c.get(f"/api/v1/jobs/{done['id']}").json()
         assert job["state"] == "FAILED" and job["code"] == "INTERRUPTED"
         assert c.get("/api/v1/audit/verify").json()["ok"]
+
+
+def test_a_run_cut_off_by_a_restart_keeps_what_it_had_recorded(tmp_path):
+    """The run folder of a dead process becomes the job's result: pulses, charge and an intact chain."""
+    s = settings(tmp_path)
+    with TestClient(create_app(s)) as c:
+        done = wait(c, submit(c, SR).json()["id"])
+    out = s.runs_dir / f"stim_response-{done['id']}"
+    manifest = json.loads((out / "manifest.json").read_text())
+    (out / "run.json").write_text(json.dumps(manifest))            # back to how a run in progress looks
+    (out / "manifest.json").unlink()
+    (out / "audit.jsonl").write_text("".join((out / "audit.jsonl").read_text().splitlines(True)[:4]))
+    from cellenv_server.db import Database
+    db = Database(s.db_path)
+    db.update("jobs", "id", done["id"], state="RUNNING", manifest=None, output_dir=None, charge_nc=None)
+    db.close()
+    with TestClient(create_app(s)) as c:
+        job = c.get(f"/api/v1/jobs/{done['id']}").json()
+        assert job["state"] == "FAILED" and job["code"] == "INTERRUPTED"
+        assert job["manifest"]["safety"]["unconfirmed"] == 1        # open, stim, delivered, stim
+        chain = c.get(f"/api/v1/audit/jobs/{done['id']}/verify").json()
+        assert chain["ok"] and chain["allowed"] == 2
 
 
 def test_signed_audit(tmp_path):

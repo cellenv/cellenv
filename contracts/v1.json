@@ -697,6 +697,10 @@
        }
       }
      },
+     "RunInProgress": {
+      "kind": "class",
+      "members": {}
+     },
      "SpikeWindow": {
       "kind": "class",
       "members": {
@@ -775,6 +779,18 @@
        "name",
        "**kwargs"
       ]
+     },
+     "recover_run": {
+      "kind": "function",
+      "params": [
+       "folder"
+      ]
+     },
+     "unfinished_runs": {
+      "kind": "function",
+      "params": [
+       "root"
+      ]
      }
     },
     "names": [
@@ -790,11 +806,14 @@
      "LocalRunner",
      "Pulse",
      "RunContext",
+     "RunInProgress",
      "SpikeWindow",
      "Template",
      "TemplateConfig",
      "__version__",
-     "load_backend"
+     "load_backend",
+     "recover_run",
+     "unfinished_runs"
     ]
    },
    "cellenv.backends": {
@@ -1178,12 +1197,31 @@
         ]
        }
       }
+     },
+     "RunInProgress": {
+      "kind": "class",
+      "members": {}
+     },
+     "recover_run": {
+      "kind": "function",
+      "params": [
+       "folder"
+      ]
+     },
+     "unfinished_runs": {
+      "kind": "function",
+      "params": [
+       "root"
+      ]
      }
     },
     "names": [
      "Job",
      "JobState",
-     "LocalRunner"
+     "LocalRunner",
+     "RunInProgress",
+     "recover_run",
+     "unfinished_runs"
     ]
    },
    "cellenv.template": {
@@ -1356,7 +1394,8 @@
        "__init__": {
         "kind": "method",
         "params": [
-         "key?"
+         "key?",
+         "path?"
         ]
        },
        "append": {
@@ -1364,6 +1403,10 @@
         "params": [
          "record"
         ]
+       },
+       "close": {
+        "kind": "method",
+        "params": []
        },
        "head": {
         "kind": "property",
@@ -1498,6 +1541,13 @@
         "kind": "method",
         "params": [
          "schedule"
+        ]
+       },
+       "stim_delivered": {
+        "kind": "method",
+        "params": [
+         "entry",
+         "t_s?"
         ]
        },
        "stim_failed": {
@@ -1765,7 +1815,8 @@
        "__init__": {
         "kind": "method",
         "params": [
-         "key?"
+         "key?",
+         "path?"
         ]
        },
        "append": {
@@ -1773,6 +1824,10 @@
         "params": [
          "record"
         ]
+       },
+       "close": {
+        "kind": "method",
+        "params": []
        },
        "head": {
         "kind": "property",
@@ -1957,6 +2012,13 @@
         "kind": "method",
         "params": [
          "schedule"
+        ]
+       },
+       "stim_delivered": {
+        "kind": "method",
+        "params": [
+         "entry",
+         "t_s?"
         ]
        },
        "stim_failed": {

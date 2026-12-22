@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
+from pathlib import Path
 
 GENESIS = "0" * 64
 
@@ -14,9 +16,17 @@ def _canon(d: dict) -> bytes:
 
 
 class AuditLog:
-    def __init__(self, key: bytes | None = None):
+    """With a `path`, every entry is in the file before `append` returns. The guard records before the device is
+    touched, so a process that dies in the middle of a run leaves a record of every pulse it let through.
+
+    Each entry is handed to the operating system, which outlives the process but not a power cut: that can lose
+    the last moments. The file is synced to disk when the log is closed."""
+
+    def __init__(self, key: bytes | None = None, path: str | Path | None = None):
         self.key = key
         self.entries: list[dict] = []
+        self._broken: OSError | None = None
+        self._file = open(path, "x", encoding="utf-8") if path is not None else None   # never onto another log  # noqa: SIM115
 
     def append(self, record: dict) -> dict:
         prev = self.entries[-1]["hash"] if self.entries else GENESIS
@@ -24,8 +34,34 @@ class AuditLog:
         entry = {**body, "hash": hashlib.sha256(_canon(body)).hexdigest()}
         if self.key:
             entry["sig"] = hmac.new(self.key, entry["hash"].encode(), hashlib.sha256).hexdigest()
+        if self._file is not None:
+            self._write(entry)
         self.entries.append(entry)
         return entry
+
+    def _write(self, entry: dict) -> None:
+        """Raises if the entry cannot be written, and keeps raising: part of a line may be in the file, and
+        nothing may be admitted on a log that no longer records it."""
+        if self._broken is not None:
+            raise OSError(f"the audit log stopped being writable: {self._broken}")
+        try:
+            self._file.write(json.dumps(entry) + "\n")
+            self._file.flush()
+        except OSError as e:
+            self._broken = e
+            raise
+
+    def close(self) -> None:
+        """Sync the file to disk and close it. The entries stay readable; nothing more can be appended to a
+        file. Does nothing for a log kept in memory."""
+        if self._file is None or self._file.closed:
+            return
+        try:
+            self._file.flush()
+            os.fsync(self._file.fileno())
+        finally:
+            self._broken = self._broken or OSError("the log is closed")
+            self._file.close()
 
     @property
     def head(self) -> str:

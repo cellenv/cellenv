@@ -15,8 +15,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   it had read at start, so two could each spend the whole budget. `CultureStore.spend` checks and records under
   a file lock (a `.lock` file beside the ledger).
 
+- **A device clock that reads NaN or infinity is denied with `RATE`.** Every comparison with NaN is false, so it
+  switched the rate limit off, for that pulse and for the next one on the channel.
+- **A channel listed twice in one pulse is denied with `RATE`, and one that is not a whole number with
+  `CHANNELS`.** Channel 5.5 was in range and was not caught by a block on channel 5.
+- **A channel the open device does not have is denied.** The runner used only the policy's `channel_count`, so a
+  32-channel device under the default policy was sent channel 60. The device's own count is now one more layer,
+  and the policy recorded with the run names it.
+- **A health score outside 0 to 1 is refused.** `--health 50`, meant as a percentage, counted as perfect health.
+- **`cellenv run --culture NAME` keeps the culture's daily charge across runs**, in `culture-charge.jsonl` in the
+  runs folder. Each run used to start from zero, so `max_charge_per_culture_day_nc` never held from one command
+  to the next. Without `--culture` there is no culture to keep a total for, and a policy with a daily cap says so.
+- **A pulse the device reports delivering late moves the rate limit's clock** to the delivery.
+
 ### Added
 
+- **A run leaves a record however it ends.** The audit log and events are written as they happen, each audit entry
+  before the pulse it admits. A device that fails to open, close or stop recording, a summary that is not JSON,
+  and Ctrl-C now end in a result package instead of an exception and an unexplained folder.
+- `cellenv recover`, `recover_run` and `unfinished_runs`: close a run whose process died, as FAILED with
+  `INTERRUPTED`, from what it had written. A device agent does this when it starts and sends the result; the lab
+  server does it for its in-process runs.
+- A `stim_delivered` audit entry with the device's delivery time, and `safety.delivered_charge_nc` and
+  `safety.unconfirmed` in the manifest. `total_charge_nc` is still what was admitted, which is what budgets count.
 - A `stim_failed` audit entry, and `safety.failed` in the manifest, when the device raises on an admitted
   pulse. The charge stays counted.
 - `verify_chain(..., head=)`, `chain_is_intact(..., head=)` and `cellenv-envelope verify --head`: catch entries
@@ -24,8 +45,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - `Policy.warnings()`, shown when a policy file is loaded and recorded when one is proposed on a server: health
   tiers whose scale falls as health rises. They stay valid, as the specification says.
 
+### Fixed
+
+- A device agent assigned the same `run_id` again (its answer was lost on the way) offers the result it has, or
+  repeats its `ack`, instead of stimulating the culture a second time. Two assignments arriving together can no
+  longer both start.
+
 ### Changed
 
+- A run whose device cannot be closed, or whose recording cannot be stopped, is FAILED and not COMPLETED, because
+  nobody has confirmed the state the device was left in. Its summary is kept.
+- `LocalRunner.run_one` refuses a job whose folder already holds a run, instead of writing over it.
 - The `image` job asks the GitHub API about the package before it pushes, and pushes one tag per step. GHCR
   answers "denied" to a push for several unrelated reasons and the push itself does not say which, so the log
   now names the state: whether the package exists at all, and whether it is linked to a repository -- the

@@ -60,6 +60,20 @@
 | 감사 로그 끝이 잘리면 `audit_head`와 대조해 발견 | `verify_chain(head=)` | `test_entries_missing_from_the_end_are_caught_with_the_head`, `test_show_reports_an_audit_log_cut_short` | ✅ |
 | 건강이 나쁠수록 상한이 높아지는 정책은 경고 | `Policy.warnings` | `test_tiers_that_fall_as_health_rises_are_accepted_with_a_warning` | ✅ |
 
+### 실행 기록 (어떻게 끝나든 남는 기록)
+
+| 요구사항 | 구현 | 검증 | 상태 |
+| --- | --- | --- | --- |
+| 자극이 장비에 가기 전에 감사 기록이 파일에 있음, 기록할 수 없으면 자극하지 않음 | `AuditLog(path=)` | `test_an_entry_is_on_disk_before_append_returns`, `test_a_log_that_cannot_be_written_stops_stimulation` | ✅ |
+| 강제 종료된 실행을 남은 기록으로 마무리 | `recover_run` | `test_a_killed_run_is_recovered_with_every_pulse_it_let_through`, `test_a_last_line_cut_short_is_dropped`, `test_a_run_that_is_still_going_is_not_recovered` | ✅ (전원 차단은 시험하지 않음) |
+| 장비 열기·닫기·녹화 종료 실패, Ctrl-C도 결과 패키지를 남김 | `LocalRunner.run_one` | `test_run_record.py` | ✅ |
+| 허용, 전달 확인, 실패, 미확인을 구분 | `Guard.stim_delivered` | `test_admitted_and_delivered_are_counted_apart` | ✅ (장비 소프트웨어의 보고 기준) |
+| 에이전트와 서버가 재시작 후 끊긴 실행을 보고 | `Agent.recover`, `Jobs.recover` | `test_agent_recovery.py`, `test_a_run_cut_off_by_a_restart_keeps_what_it_had_recorded` | ✅ |
+| 같은 `run_id`는 두 번 실행하지 않음 | `Agent._handle` | `test_an_assignment_that_comes_again_is_answered_and_not_run`, `test_a_second_assignment_cannot_slip_in_before_the_first_starts` | ✅ |
+| 숫자가 아닌 시각, 채널 중복, 정수가 아닌 채널, 장비에 없는 채널, 0~1 밖의 건강 점수 거부 | `Guard`, `LocalRunner` | `test_a_clock_that_is_not_a_number_is_denied`, `test_a_channel_twice_in_one_pulse_is_denied`, `test_a_channel_the_open_device_does_not_have_is_denied` 외 | ✅ |
+| CLI에서도 배양체 하루 예산이 실행을 넘어 합산 | `cellenv run --culture` | `test_cli_daily_cap_holds_from_one_run_to_the_next` | ✅ |
+| 정지 요청은 다음 자극 전에 반영. 진행 중인 관찰은 끝까지 기다림 | `RunContext` | `test_cancel_stops_at_next_boundary_and_keeps_records` | 🟡 정지까지 걸리는 시간의 상한은 없음 |
+
 ### 연구실 서버 (Part A 중 한 연구실 범위)
 
 | 요구사항 | 구현 | 검증 | 상태 |

@@ -3,7 +3,7 @@ from .backends import load_backend
 from .client import CellenvError, Client
 from .device import Backend, Device, SpikeWindow
 from .envelope import Envelope, EnvelopeViolation, Pulse
-from .runner import Job, JobState, LocalRunner
+from .runner import Job, JobState, LocalRunner, RunInProgress, recover_run, unfinished_runs
 from .template import Cancelled, RunContext, Template, TemplateConfig
 
 __version__ = "0.1.0"
@@ -20,9 +20,12 @@ __all__ = [
            "LocalRunner",
            "Pulse",
            "RunContext",
+           "RunInProgress",
            "SpikeWindow",
            "Template",
            "TemplateConfig",
            "__version__",
            "load_backend",
+           "recover_run",
+           "unfinished_runs",
 ]

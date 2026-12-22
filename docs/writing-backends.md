@@ -34,6 +34,10 @@ class Device(Protocol):
     def close(self) -> None: ...
 ```
 
+What `stim` returns is recorded as the delivery time and used by the rate limit, so return the device's own time
+for the pulse, not the time of the call. If the device did not take the pulse, raise. `channel_count` must be what
+this device has: a pulse on any other channel is denied. `now` must always be a finite number.
+
 Keep the vendor's timestamps, frames and units inside the device. Cellenv sees seconds, channel indices
 0 to `channel_count - 1`, µs and µA. `is_simulated` must be true for anything that is not a living culture;
 results and the console label simulated runs.

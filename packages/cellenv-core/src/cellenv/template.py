@@ -88,10 +88,12 @@ class RunContext:
         self._check_stop()
         entry = self.ledger.admit(self._device.now(), list(channels), pulse)   # raises before the device is touched
         try:
-            return self._device.stim(list(channels), pulse)
+            t = self._device.stim(list(channels), pulse)
         except Exception as e:
             self.ledger.stim_failed(entry, e)
             raise
+        self.ledger.stim_delivered(entry, t)
+        return t
 
     def observe(self, duration_s: float) -> SpikeWindow:
         self._check_stop()

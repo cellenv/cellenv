@@ -122,7 +122,7 @@ def test_stimulating_through_ctx_device_is_guarded(tmp_path):
     assert job.state is JobState.FAILED and job.error.startswith("SAFETY_ENVELOPE")
     assert man["safety"]["denied"] == 1 and audit[-1]["kind"] == "deny"
     job, man, audit = _probe(lambda ctx: ctx.device.stim([1], Pulse(200, 1.0)) and None, tmp_path=tmp_path / "ok")
-    assert job.state is JobState.COMPLETED and man["total_charge_nc"] == 0.4 and audit[-1]["kind"] == "stim"
+    assert job.state is JobState.COMPLETED and man["total_charge_nc"] == 0.4 and audit[-1]["kind"] == "stim_delivered"
 
 
 def test_ctx_device_keeps_the_interface_and_nothing_else(tmp_path):

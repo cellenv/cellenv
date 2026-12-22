@@ -62,6 +62,8 @@ RESULT = {
                                   "culture": {"type": "string"}, "health": {"type": "number"},
                                   "denied": {"type": "integer"},
                                   "failed": {"type": "integer", "description": "admitted pulses on which the device raised"},
+                                  "delivered_charge_nc": {"type": "number", "minimum": 0, "description": "charge of the pulses the device confirmed"},
+                                  "unconfirmed": {"type": "integer", "minimum": 0, "description": "admitted pulses with no word from the device: the process stopped during them"},
                                   "audit_head": {"type": "string"}}},
         "files": {"type": "array", "items": {"type": "object", "required": ["name", "bytes", "sha256"],
                                              "properties": {"name": {"type": "string"}, "bytes": {"type": "integer"},
