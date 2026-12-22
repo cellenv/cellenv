@@ -21,9 +21,12 @@ export interface Device {
   agent_version: string | null; templates: Record<string, string> | null; running_job: string | null
   queue?: { position: number; ahead: number; wait_s: number }
 }
+export interface Term { name: string | null; id: string | null }
+export interface CultureDescription { species?: Term; cell_line?: Term; cell_type?: Term }
 export interface Culture {
   id: string; label: string; device_id: string; plated_at: number | null; health: number | null
   status: 'active' | 'resting' | 'degraded' | 'retired'; simulated: boolean; rest_until: number; notes: string | null
+  description: CultureDescription | null
   budget?: { used_nc: number; cap_nc: number | null; pct: number | null }
   history?: { ts: number; health: number; job_id: string | null }[]
 }
@@ -62,7 +65,7 @@ export interface Job {
 }
 /** Fixed when the job is assigned: what research analysis needs on every run. */
 export interface Provenance {
-  culture: { id: string; label: string; health: number | null; div_days: number | null }
+  culture: { id: string; label: string; health: number | null; div_days: number | null; description?: CultureDescription | null }
   stimulation_before_nc: { today: number; yesterday: number }
   device: { id: string; name: string; kind: string | null; driver: string | null; backend: string | null; agent_version: string | null }
   template: { id: string; version: string }

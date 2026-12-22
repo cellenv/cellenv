@@ -60,9 +60,13 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE jobs ADD COLUMN provenance TEXT;
     """,
+    # 3: what a culture is: species, cell line, cell type (cellenv.terms)
+    """
+    ALTER TABLE cultures ADD COLUMN description TEXT;
+    """,
 ]
 
-JSON_COLUMNS = {"provenance", "params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "body", "data"}
+JSON_COLUMNS = {"description", "provenance", "params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "body", "data"}
 
 
 class Database:

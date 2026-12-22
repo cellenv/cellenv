@@ -28,7 +28,14 @@ class Decision(BaseModel):
     note: str = ""
 
 
-class CultureCreate(BaseModel):
+class CultureDescription(BaseModel):
+    """What the culture is. Each is a name, an identifier, or "name (identifier)"."""
+    species: str | None = Field(None, max_length=250, examples=["human", "NCBITaxon:9606"])
+    cell_line: str | None = Field(None, max_length=250, examples=["KOLF2.1J (CVCL_B5P3)"])
+    cell_type: str | None = Field(None, max_length=250, examples=["glutamatergic neuron"])
+
+
+class CultureCreate(CultureDescription):
     label: str = Field(min_length=1, max_length=40)
     device: str
     plated_at: float | None = None

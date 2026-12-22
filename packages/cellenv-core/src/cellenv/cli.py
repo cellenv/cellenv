@@ -211,13 +211,20 @@ def cmd_run(a) -> int:
     if capped and not named:
         print("note: the policy caps a culture's daily charge, but no --culture was named, so only this run counts",
               file=sys.stderr)
+    from .terms import describe_culture
+    try:
+        info = describe_culture(a.species, a.cell_line, a.cell_type)
+    except ValueError as e:
+        raise UsageError(str(e)) from None
+    if info and not named:
+        raise UsageError("--species, --cell-line and --cell-type describe a culture; name it with --culture")
     store = None
     if named:
         Path(a.out).mkdir(parents=True, exist_ok=True)
         store = CultureStore(str(Path(a.out) / "culture-charge.jsonl"))
     try:
         runner = LocalRunner(backend, a.out, device_options=opts, policy=policy, health=a.health,
-                             culture_id=a.culture, store=store, isolate=a.isolate)
+                             culture_id=a.culture, store=store, isolate=a.isolate, culture_info=info)
     except ValueError as e:
         raise UsageError(str(e)) from None
     job = runner.submit(tpl, **params)
@@ -239,6 +246,28 @@ def cmd_run(a) -> int:
         print("\n".join(_summary_lines(job.summary)))
         print(f"next: cellenv show {job.id}")
     return EXIT_OK if job.state.value == "COMPLETED" else EXIT_FAILED
+
+
+def cmd_terms(a) -> int:
+    from .terms import terms
+    t = terms()
+    if a.json:
+        print(json.dumps(t, indent=1, ensure_ascii=False))
+        return EXIT_OK
+    for field, title in (("species", "species"), ("cell_type", "cell types")):
+        print(f"{title} with a known id (any other name is kept as typed)")
+        for k in t[field]:
+            print(f"  {k['id']:<17} {k['name']}" + (f"  (or: {', '.join(k['also'])})" if k.get("also") else ""))
+    for file, fields in t["fields"].items():
+        print(file)
+        for name, f in fields.items():
+            what = [f.get("term"), f.get("name"), f"id from {f['vocabulary']}" if "vocabulary" in f else None,
+                    f"in {f['unit']}" if "unit" in f else None]
+            print(f"  {name:<27} " + "  ".join(w for w in what if w))
+    print("defined here, because no ontology we use has them")
+    for k, v in t["own"].items():
+        print(f"  {k:<27} {v['definition']}")
+    return EXIT_OK
 
 
 def _run_dirs(root: str) -> list[Path]:
@@ -329,6 +358,10 @@ def cmd_show(a) -> int:
     print(charge)
     print(f"policy    {pol.get('id')} v{pol.get('version')}  digest {str(pol.get('digest'))[:12]}  "
           f"culture {safety.get('culture')}  health {safety.get('health')}  denied {safety.get('denied')}")
+    if m.get("culture"):
+        from .terms import CULTURE_FIELDS, label
+        print(f"culture   {m['culture'].get('id')}: "
+              + ", ".join(label(m["culture"][k]) for k in CULTURE_FIELDS if m["culture"].get(k)))
     print(f"audit     {len(entries)} entries, chain " + ("intact" if bad is None else f"BROKEN at seq {bad}"))
     if res.get("summary"):
         print("summary")
@@ -532,10 +565,15 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--health", type=float, default=1.0, help="culture health score 0-1; policies narrow limits as it drops")
     r.add_argument("--culture", default=UNNAMED_CULTURE,
                    help="culture id; its charge per day is kept in OUT/culture-charge.jsonl across runs")
+    r.add_argument("--species", help="what the culture is, for the record: a name (human) or an id (NCBITaxon:9606)")
+    r.add_argument("--cell-line", help='for the record: a name, a Cellosaurus id, or both ("KOLF2.1J (CVCL_B5P3)")')
+    r.add_argument("--cell-type", help="for the record: a name (glutamatergic neuron) or an id (CL:0000679)")
     r.add_argument("--isolate", action="store_true",
                    help="run the template in its own process, without the device or the guard in reach; "
                         "use it for a template you did not write")
     r.set_defaults(fn=cmd_run)
+    s = sub.add_parser("terms", parents=[js], help="what the fields of a result mean, and known species and cell types")
+    s.set_defaults(fn=cmd_terms)
     s = sub.add_parser("runs", parents=[out], help="list local runs, newest first")
     s.add_argument("--limit", type=int, default=20)
     s.set_defaults(fn=cmd_runs)

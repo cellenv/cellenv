@@ -18,7 +18,7 @@ message are generated into `messages.schema.json`.
 | `hello` | agent | protocol, agent_version, backend, device_kind, channel_count, limits, templates, running | first frame; `limits` is the device's own policy (`envelope.schema.json`), `templates` maps id → version the agent can run |
 | `welcome` | gateway | device_id, heartbeat_s | accepted |
 | `heartbeat` | agent | run_id, state, outbox | every `heartbeat_s` (5 s) |
-| `assign` | gateway | run_id, job_id, template, version, params, culture_id, health, policy, lease_until | run this; `policy` is lab ∩ project as approved when the job was submitted |
+| `assign` | gateway | run_id, job_id, template, version, params, culture_id, health, policy, lease_until | run this; `policy` is lab ∩ project as approved when the job was submitted. Optional `culture`: species, cell_line and cell_type, each `{name, id}`, recorded in the result and used for nothing else |
 | `ack` | agent | run_id | the agent's own check passed and the run started |
 | `reject` | agent | run_id, code, reason | the agent's own check refused it (`SPEC_INVALID`, `SAFETY_ENVELOPE`, `TEMPLATE_MISMATCH`, `BUSY`) |
 | `progress` | agent | run_id, event | every template event (`progress`, `trial`, …) |

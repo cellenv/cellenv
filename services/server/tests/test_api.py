@@ -297,3 +297,63 @@ def test_result_whose_audit_log_lost_its_end_is_reported(client, tmp_path):
     log.write_text("".join(log.read_text().splitlines(keepends=True)[:-1]))
     chain = client.get(f"/api/v1/jobs/{job['id']}/results").json()["job_chain"]
     assert not chain["ok"] and chain["broken_at"] == chain["entries"]
+
+
+# ---------------- what a culture is ----------------
+HUMAN = {"name": "Homo sapiens", "id": "NCBITaxon:9606"}
+
+
+def test_a_culture_description_reaches_the_result_and_each_run_keeps_its_own(client):
+    r = client.put("/api/v1/cultures/SIM-01/description", json={"species": "human", "cell_line": "KOLF2.1J (CVCL_B5P3)"})
+    want = {"species": HUMAN, "cell_line": {"name": "KOLF2.1J", "id": "RRID:CVCL_B5P3"}}
+    assert r.status_code == 200 and r.json()["description"] == want
+    first = wait(client, submit(client, SR).json()["id"])
+    assert first["manifest"]["culture"] == {"id": first["culture_id"], **want}
+    assert first["provenance"]["culture"]["description"] == want
+
+    assert client.put("/api/v1/cultures/SIM-01/description", json={"species": "mouse"}).json()["description"]["species"]["id"] == "NCBITaxon:10090"
+    assert client.get(f"/api/v1/jobs/{first['id']}").json()["manifest"]["culture"]["species"] == HUMAN
+    assert client.put("/api/v1/cultures/SIM-01/description", json={}).json()["description"] is None
+    log = [e for e in client.get("/api/v1/audit").json()["items"] if "described by" in e["message"]]
+    assert len(log) == 3
+
+
+def test_a_culture_can_be_described_when_it_is_added(client):
+    r = client.post("/api/v1/cultures", json={"label": "C-9", "device": "sim-01", "cell_type": "neuron"})
+    assert r.status_code == 201 and r.json()["description"] == {"cell_type": {"name": "neuron", "id": "CL:0000540"}}
+    r = client.post("/api/v1/cultures", json={"label": "C-10", "device": "sim-01", "species": "CL:0000540"})
+    assert r.status_code == 422 and "species" in r.json()["detail"]["message"]
+    assert "C-10" not in {c["label"] for c in client.get("/api/v1/cultures").json()}
+    assert client.put("/api/v1/cultures/nope/description", json={}).status_code == 404
+
+
+def test_only_who_manages_cultures_may_describe_one(client):
+    token = client.post("/api/v1/users", json={"name": "r", "role": "researcher"}).json()["token"]
+    r = client.put("/api/v1/cultures/SIM-01/description", json={"species": "human"}, headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 403
+
+
+def test_a_database_from_before_descriptions_keeps_its_cultures(tmp_path):
+    import sqlite3
+
+    from cellenv_server.db import MIGRATIONS, Database
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as db:
+        db.executescript(";".join(MIGRATIONS[:2]) + "; PRAGMA user_version=2;")
+        db.execute("INSERT INTO devices (id,name,kind,driver,created_at) VALUES ('d','d','sim','inproc',0)")
+        db.execute("INSERT INTO cultures (id,label,device_id,status,created_at) VALUES ('c','C-1','d','active',0)")
+    db.close()
+    new = Database(path)
+    row = new.one("SELECT * FROM cultures")
+    assert (row["label"], row["description"], new.schema_version) == ("C-1", None, len(MIGRATIONS))
+    new.close()
+
+
+def test_server_cli_describes_a_culture(tmp_path, monkeypatch, capsys):
+    from cellenv_server import cli
+    monkeypatch.setattr(cli, "get_settings", lambda: settings(tmp_path))
+    cli.main(["culture", "add", "C-1", "--device", "sim-01", "--species", "human"])
+    cli.main(["culture", "describe", "C-1", "--cell-line", "KOLF2.1J (CVCL_B5P3)"])
+    assert "KOLF2.1J (RRID:CVCL_B5P3)" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="species"):
+        cli.main(["culture", "describe", "C-1", "--species", "CL:0000540"])

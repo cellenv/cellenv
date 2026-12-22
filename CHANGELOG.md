@@ -30,6 +30,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
+- **A result can say what was in the dish**: species, cell line and cell type, each a name and an identifier
+  (NCBITaxon, Cellosaurus RRID, Cell Ontology). `cellenv run --species --cell-line --cell-type`,
+  `cellenv-server culture add` and `culture describe`, `PUT /api/v1/cultures/{id}/description`, and the console's
+  culture page. Optional, recorded under `culture` in the manifest, and never read by the guard.
+- `cellenv terms`: what the measured fields of a result mean, their units, and definitions of the ideas no
+  ontology we use has a term for. `make terms-check` compares the identifiers with the releases they come from.
 - **A template can run in a process of its own**, which holds no device, guard, budget or audit log: `cellenv run
   --isolate`, `LocalRunner(isolate=True)`. Code that got around the guard from inside the same process finds
   nothing to get around, a hung template ends on a cancel or an expired lease, and a crash is recorded as

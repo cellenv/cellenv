@@ -116,6 +116,9 @@
      "cellenv_core": {
       "type": "string"
      },
+     "culture": {
+      "type": "object"
+     },
      "device": {
       "type": "object"
      },
@@ -601,7 +604,9 @@
          "culture_id?",
          "health?",
          "store?",
-         "audit_key?"
+         "audit_key?",
+         "isolate?",
+         "culture_info?"
         ]
        },
        "policy_for": {
@@ -1168,7 +1173,9 @@
          "culture_id?",
          "health?",
          "store?",
-         "audit_key?"
+         "audit_key?",
+         "isolate?",
+         "culture_info?"
         ]
        },
        "policy_for": {

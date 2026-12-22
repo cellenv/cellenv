@@ -79,6 +79,7 @@ def main() -> int:
     sh(cellenv, "--version", cwd=run_dir, env=env)
     sh(cellenv, "doctor", cwd=run_dir, env=env)
     sh(cellenv, "templates", cwd=run_dir, env=env)
+    sh(cellenv, "terms", cwd=run_dir, env=env)
     sh(cellenv, "run", "stim_response", "-P", "channels=[27,28]", "-P", "trials=5", "-P", "baseline_s=1", "--seed", "1",
        cwd=run_dir, env=env)
     sh(cellenv, "runs", cwd=run_dir, env=env)

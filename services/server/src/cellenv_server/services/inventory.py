@@ -11,6 +11,8 @@ from __future__ import annotations
 import statistics
 import time
 
+from cellenv.terms import describe_culture
+from cellenv.terms import label as term_label
 from cellenv_protocol.limits import default_limits
 
 from ..db import Database
@@ -27,6 +29,13 @@ class InventoryError(ValueError):
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
+
+
+def _description(given: dict | None) -> dict | None:
+    try:
+        return describe_culture(**(given or {}))
+    except ValueError as e:
+        raise InventoryError(422, str(e)) from None
 
 
 class Inventory:
@@ -119,16 +128,18 @@ class Inventory:
         return d
 
     # ---------- cultures ----------
-    def add_culture(self, label: str, device_id: str, plated_at: float | None, notes: str | None) -> dict:
+    def add_culture(self, label: str, device_id: str, plated_at: float | None, notes: str | None,
+                    description: dict | None = None) -> dict:
         dev = self.device(device_id)
         if dev is None:
             raise InventoryError(404, "no such device")
         if self.db.one("SELECT id FROM cultures WHERE label=?", (label,)):
             raise InventoryError(409, f"culture {label!r} already exists")
+        info = _description(description)
         cid = new_id("cul")
         self.db.insert("cultures", {"id": cid, "label": label, "device_id": dev["id"], "plated_at": plated_at,
                                     "health": None, "status": "active", "simulated": 1 if dev["kind"] == "sim" else 0,
-                                    "rest_until": 0, "notes": notes, "created_at": time.time()})
+                                    "rest_until": 0, "notes": notes, "created_at": time.time(), "description": info})
         self.audit.append("health", "record", f"culture {label} added on {dev['name']}", culture_id=cid)
         return self.culture(cid)
 
@@ -153,6 +164,18 @@ class Inventory:
         self.db.update("cultures", "id", c["id"], status=status)
         self.audit.append("health", "record", f"culture {c['label']} set to {status} by {user['name']}" + (f": {note}" if note else ""),
                           culture_id=c["id"])
+        return self.culture(c["id"])
+
+    def describe(self, cid: str, description: dict, user: dict) -> dict:
+        """Replace what is recorded about a culture. Runs already assigned keep the description they had."""
+        c = self.culture(cid)
+        if c is None:
+            raise InventoryError(404, "no such culture")
+        info = _description(description)
+        self.db.update("cultures", "id", c["id"], description=info)
+        self.audit.append("health", "record", f"culture {c['label']} described by {user['name']}: "
+                          + (", ".join(term_label(t) for t in info.values()) if info else "nothing"),
+                          culture_id=c["id"], before=c["description"], after=info)
         return self.culture(c["id"])
 
     def health_history(self, cid: str, limit: int = 30) -> list[dict]:

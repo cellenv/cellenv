@@ -5,6 +5,7 @@ import type { Job, JobEvent } from '../api/types'
 import { useApi } from '../api/useApi'
 import { dur, time } from '../app/format'
 import { Bars } from '../components/charts/Series'
+import { DescriptionText } from '../components/experiment/CultureDescription'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { reason, t } from '../i18n'
 
@@ -123,7 +124,7 @@ export function JobDetail() {
             <div className="small muted">{t('정책', 'Policy')} digest <span className="mono">{job.policy.digest?.slice(0, 16)}</span></div>
             {job.provenance && (
               <div className="small muted">
-                {t('실행 기록: 배양체', 'Provenance: culture')} {job.provenance.culture.label}
+                {t('실행 기록: 배양체', 'Provenance: culture')} {job.provenance.culture.label}{job.provenance.culture.description && <> (<DescriptionText d={job.provenance.culture.description} />)</>}
                 {job.provenance.culture.div_days !== null && ` · DIV ${job.provenance.culture.div_days.toFixed(1)}${t('일', ' days')}`}
                 {t(` · 직전 자극 오늘 ${job.provenance.stimulation_before_nc.today} nC, 어제 ${job.provenance.stimulation_before_nc.yesterday} nC`, ` · prior stimulation today ${job.provenance.stimulation_before_nc.today} nC, yesterday ${job.provenance.stimulation_before_nc.yesterday} nC`)}
                 {job.provenance.device.agent_version && ` · ${t('에이전트', 'agent')} ${job.provenance.device.agent_version}`}

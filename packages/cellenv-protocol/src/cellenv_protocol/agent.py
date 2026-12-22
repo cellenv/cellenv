@@ -32,6 +32,7 @@ from websockets.sync.client import connect
 from cellenv import JobState, LocalRunner, RunInProgress, load_backend, provenance, recover_run, unfinished_runs
 from cellenv.envelope import CultureStore, Policy
 from cellenv.templates import REGISTRY
+from cellenv.terms import CULTURE_FIELDS, describe_culture
 
 from . import __version__
 from .limits import default_limits
@@ -222,6 +223,16 @@ class Agent:
             self._to_outbox(out)
             self._flush_outbox()
 
+    @staticmethod
+    def _culture_info(a: dict) -> dict | None:
+        """What the gateway says is in the dish. It is there to be recorded, so one this agent cannot read is
+        left out of the record and does not stop the run."""
+        try:
+            return describe_culture(**{k: v for k, v in (a.get("culture") or {}).items() if k in CULTURE_FIELDS})
+        except (ValueError, AttributeError) as e:
+            log.warning("run %s: culture description left out: %s", a["run_id"], e)
+            return None
+
     def _execute(self, a: dict) -> Path | None:
         """Run an assignment and return its result folder, or None if it was refused."""
         run_id = a["run_id"]
@@ -236,7 +247,7 @@ class Agent:
             runner = LocalRunner(self.backend, out_root=str(self.runs_dir), device_options=self.cfg.device_options,
                                  policy=policy, culture_id=a["culture_id"], health=float(a["health"]),
                                  store=self.store, audit_key=self.cfg.audit_key,
-                                 isolate=self.cfg.isolate)
+                                 isolate=self.cfg.isolate, culture_info=self._culture_info(a))
         except ValueError as e:
             self.send(make("reject", run_id=run_id, code="SPEC_INVALID", reason=f"policy: {e}"))
             return None

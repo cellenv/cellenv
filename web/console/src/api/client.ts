@@ -78,6 +78,8 @@ export const api = {
   setDevice: (id: string, enabled: boolean) => request<Device>(`/devices/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }),
   cultures: (device?: string, include_retired = false) => request<Culture[]>(`/cultures${qs({ device, include_retired: include_retired ? 'true' : '' })}`),
   addCulture: (label: string, device: string, notes?: string) => post<Culture>('/cultures', { label, device, notes }),
+  describeCulture: (id: string, d: { species: string; cell_line: string; cell_type: string }) =>
+    request<Culture>(`/cultures/${id}/description`, { method: 'PUT', body: JSON.stringify(d) }),
   setCulture: (id: string, status: string, note = '') =>
     request<Culture>(`/cultures/${id}`, { method: 'PATCH', body: JSON.stringify({ status, note }) }),
 

@@ -24,6 +24,7 @@ Commands that take a template accept both, merged in this order:
 | `cellenv runs [--out DIR] [--limit N]` | Local runs, newest first |
 | `cellenv recover [--out DIR]` | Write the result of runs whose process died, as FAILED with `INTERRUPTED`. Runs still going are left alone |
 | `cellenv show RUN [--json] [--out DIR]` | One run: state, device, parameters, charge, policy, audit chain, summary, files. `RUN` is a job id, its first characters, or a folder |
+| `cellenv terms [--json]` | What the fields of a result mean, their units, and the species and cell types it knows by name |
 | `cellenv doctor` | Python, installed packages, backends, templates, a simulator smoke run, the saved server login |
 
 `cellenv run` options:
@@ -35,6 +36,7 @@ Commands that take a template accept both, merged in this order:
 | `--policy FILE` | none | Lab policy (`cellenv-envelope/1`), intersected with the template's envelope |
 | `--health X` | `1.0` | Culture health score, 0 to 1; health tiers in the policy narrow limits |
 | `--culture ID` | `unassigned` | Culture id for per-culture daily charge budgets |
+| `--species`, `--cell-line`, `--cell-type` | none | What the culture is: a name, an identifier, or `"name (identifier)"`. [Recorded in the result](concepts.md#what-a-culture-is-and-what-a-field-means) and used for nothing else. Needs `--culture` |
 | `-t, --template-file FILE` | | Load templates from a Python file (repeatable) |
 | `--isolate` | off | Run the template in its own process, without the device or the guard in reach ([what that covers](safety-envelope.md#templates-in-a-process-of-their-own)). Use it for a template you did not write |
 | `--out DIR` | `cellenv-runs` | Where result packages go (`CELLENV_RUNS_DIR`) |
