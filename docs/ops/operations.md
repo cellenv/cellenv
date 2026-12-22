@@ -124,5 +124,8 @@ uv run cellenv-server culture add MEA-A-01 --device MEA-A     # 배양체가 없
 - 실행 중에 에이전트가 죽으면 다시 켤 때 남은 기록으로 그 실행을 `FAILED (INTERRUPTED)`로 마무리해 보낸다. 배양체를
   다시 자극하지 않는다. 결과의 `safety.unconfirmed`가 0이 아니면 그 수만큼의 펄스는 전달 여부를 알 수 없으니 장비에서
   확인한다. `CELLENV_AGENT_WORK_DIR`을 두 에이전트가 함께 쓰면 안 된다.
+- 에이전트는 템플릿을 별도 프로세스에서 실행한다. 템플릿이 멈춰 있어도 취소와 임대 만료가 바로 적용되고, 비정상 종료하면
+  `FAILED (TEMPLATE_CRASHED)`로 기록된다. `--no-isolate`나 `CELLENV_AGENT_ISOLATE=0`으로 끌 수 있고, 어느 쪽이었는지는
+  결과의 `safety.isolated`에 남는다. 같은 운영체제 사용자로 돌기 때문에 완전한 격리는 아니다. 에이전트에 전용 사용자를 준다.
 - 장비가 60초 넘게 조용하면 새 작업을 받지 않고, 시작 전이던 작업은 대기열로 돌아간다. 30분이 지나면 실행 중이던 작업은 `FAILED (AGENT_LOST)`.
 - 실기기 실행 뒤 배양체는 `CELLENV_REST_S_HARDWARE`(기본 5분) 동안 쉰다. 대기 시간 예상에 포함된다.

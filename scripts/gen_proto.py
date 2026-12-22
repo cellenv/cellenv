@@ -64,6 +64,7 @@ RESULT = {
                                   "failed": {"type": "integer", "description": "admitted pulses on which the device raised"},
                                   "delivered_charge_nc": {"type": "number", "minimum": 0, "description": "charge of the pulses the device confirmed"},
                                   "unconfirmed": {"type": "integer", "minimum": 0, "description": "admitted pulses with no word from the device: the process stopped during them"},
+                                  "isolated": {"type": "boolean", "description": "the template ran in a process of its own"},
                                   "audit_head": {"type": "string"}}},
         "files": {"type": "array", "items": {"type": "object", "required": ["name", "bytes", "sha256"],
                                              "properties": {"name": {"type": "string"}, "bytes": {"type": "integer"},

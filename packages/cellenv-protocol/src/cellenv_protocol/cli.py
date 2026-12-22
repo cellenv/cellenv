@@ -23,6 +23,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--policy", default=env("CELLENV_AGENT_POLICY_FILE"), help="device limits (cellenv-envelope/1 JSON)")
     ap.add_argument("--work-dir", default=env("CELLENV_AGENT_WORK_DIR", "agent-data"))
     ap.add_argument("--seed", type=int, default=None, help="sim backend seed")
+    ap.add_argument("--isolate", action=argparse.BooleanOptionalAction, default=env("CELLENV_AGENT_ISOLATE", "1") != "0",
+                    help="run each template in its own process, without the device or the guard in reach (default)")
     ap.add_argument("--log-level", default=env("CELLENV_AGENT_LOG_LEVEL", "INFO"))
     a = ap.parse_args(argv)
     if not a.token:
@@ -33,7 +35,8 @@ def main(argv: list[str] | None = None) -> None:
                       device_kind=a.device_kind or a.backend,
                       device_options={"seed": a.seed} if a.seed is not None else {},
                       device_policy=Policy.load(a.policy) if a.policy else default_limits(a.device_kind or a.backend),
-                      work_dir=Path(a.work_dir), audit_key=key.encode() if key else None)
+                      work_dir=Path(a.work_dir), audit_key=key.encode() if key else None,
+                      isolate=a.isolate)
     agent = Agent(cfg)
     signal.signal(signal.SIGTERM, lambda *_: agent.stop())
     try:

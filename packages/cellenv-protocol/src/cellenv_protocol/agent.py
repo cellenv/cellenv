@@ -51,6 +51,7 @@ class AgentConfig:
     work_dir: Path = Path("agent-data")
     audit_key: bytes | None = None
     reconnect_max_s: float = 30.0
+    isolate: bool = True              # each template in a process of its own (cellenv.isolation)
 
     def __post_init__(self) -> None:
         """Refuse a gateway address this agent cannot finish a job with.
@@ -234,7 +235,8 @@ class Agent:
             policy = self.cfg.device_policy.intersect(Policy.from_dict(a["policy"]))
             runner = LocalRunner(self.backend, out_root=str(self.runs_dir), device_options=self.cfg.device_options,
                                  policy=policy, culture_id=a["culture_id"], health=float(a["health"]),
-                                 store=self.store, audit_key=self.cfg.audit_key)
+                                 store=self.store, audit_key=self.cfg.audit_key,
+                                 isolate=self.cfg.isolate)
         except ValueError as e:
             self.send(make("reject", run_id=run_id, code="SPEC_INVALID", reason=f"policy: {e}"))
             return None

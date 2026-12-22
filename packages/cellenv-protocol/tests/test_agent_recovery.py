@@ -8,6 +8,7 @@ import pytest
 
 from cellenv import LocalRunner
 from cellenv.envelope import Policy
+from cellenv.isolation import load_isolated_file
 from cellenv.templates import REGISTRY
 from cellenv_protocol.agent import Agent, AgentConfig
 
@@ -89,3 +90,28 @@ def test_a_refused_assignment_leaves_the_agent_free(agent):
     agent._current = {"run_id": "r1", "cancel": threading.Event(), "lease_until": 0}
     agent._run(assign(health=50))
     assert agent.sent[-1]["code"] == "SPEC_INVALID" and agent._current is None
+
+
+# ---------- templates in a process of their own ----------
+
+def test_the_agent_isolates_templates_unless_told_not_to(agent):
+    agent._run(assign("r1"))
+    agent.cfg.isolate = False
+    agent._run(assign("r2"))
+    got = [json.loads((agent.outbox / f"{r}.json").read_text()) for r in ("r1", "r2")]
+    assert [g["manifest"]["safety"]["isolated"] for g in got] == [True, False]
+    assert [g["state"] for g in got] == ["COMPLETED", "COMPLETED"]
+
+
+def test_a_cancel_reaches_a_template_that_is_not_calling_anything(agent, tmp_path, monkeypatch):
+    (tmp_path / "stuck.py").write_text(
+        "import time\nfrom cellenv import Template, TemplateConfig\n"
+        "class Stuck(Template):\n    id = 'stuck'\n    Config = TemplateConfig\n"
+        "    def run(self, ctx):\n        ctx.emit('here')\n        time.sleep(60)\n")
+    [stuck] = load_isolated_file(tmp_path / "stuck.py")
+    monkeypatch.setitem(REGISTRY, "stuck", stuck)
+    monkeypatch.setattr(agent, "send", lambda m: m["type"] == "progress" and agent._current["cancel"].set())
+    started = time.monotonic()
+    agent._run(assign(template="stuck", version=stuck.version, params={"baseline_s": 0}))
+    assert json.loads((agent.outbox / "r1.json").read_text())["state"] == "CANCELLED"
+    assert time.monotonic() - started < 20

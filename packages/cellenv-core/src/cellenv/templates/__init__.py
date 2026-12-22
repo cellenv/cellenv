@@ -68,7 +68,9 @@ def load_template_file(path: str | Path) -> list[type[Template]]:
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
-    spec.loader.exec_module(module)
+    # Compiled from the source each time. A cached .pyc is matched by size and whole seconds, so a file edited
+    # within a second of its last import could run as it was before the edit.
+    exec(compile(path.read_bytes(), str(path), "exec"), module.__dict__)
     found = [obj for obj in vars(module).values()
              if inspect.isclass(obj) and issubclass(obj, Template) and obj is not Template
              and obj.__module__ == name and getattr(obj, "id", None)]

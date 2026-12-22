@@ -1,0 +1,272 @@
+"""Run a template in a process of its own, away from the device, the guard and the audit log.
+
+In one process, a template that sets out to get around the guard can: it can find the device object, or replace
+`Guard.check`. Here the template's process holds neither. It can ask for a pulse over a pipe, and this process
+decides with the same `RunContext`, guard and audit log as any other run. A template that hangs or crashes
+takes only its own process with it, and a cancel or a lease ending stops it even while it computes.
+
+What this does not do: the template's process runs as the same operating-system user. It can still open files
+that user can, or a device that any program of that user can open. Against code written to attack the machine,
+give the agent a user or container of its own and keep the device reachable from there only."""
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import queue
+import signal
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from .envelope import EnvelopeViolation, Policy, Pulse
+from .template import Cancelled, RunContext, Template, TemplateConfig
+
+POLL_S = 0.1                        # how often a silent template is checked against a cancel or its lease
+START_TIMEOUT_S = 60.0              # to import a file and describe it, or check parameters
+_MAX_LINE = 32 * 1024 * 1024
+
+
+class TemplateError(RuntimeError):
+    """The template failed in its own process. The text is what the run records."""
+
+
+class TemplateParamsError(ValueError):
+    """Parameters the template's schema refuses, found in its own process. `errors()` as pydantic gives them."""
+
+    def __init__(self, text: str, errors: list[dict]):
+        super().__init__(text)
+        self._errors = errors
+
+    def errors(self) -> list[dict]:
+        return self._errors
+
+
+class _Process:
+    """The child and its pipe. Reading and writing are on threads of their own, so a child that stops answering,
+    or stops listening, cannot hold up the checks on this side."""
+
+    def __init__(self, task: dict):
+        # Secrets of this process (the audit key, a device token) are none of the template's business.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CELLENV_")}
+        own_group = ({"start_new_session": True} if os.name == "posix"
+                     else {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP})
+        # -P: the current directory is not searched for modules unless the caller's own path has it.
+        self.p = subprocess.Popen([sys.executable, "-P", "-m", "cellenv._template_host"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, env=env, **own_group)
+        self._in: queue.Queue = queue.Queue(maxsize=16)
+        self._out: queue.Queue = queue.Queue(maxsize=1)
+        self._closing = threading.Event()
+        self._tick_at = time.monotonic() + POLL_S
+        for fn in (self._read, self._write):
+            threading.Thread(target=fn, name="cellenv-template-pipe", daemon=True).start()
+        self.send({"path": [p for p in sys.path if p], **task})
+
+    def _read(self) -> None:
+        line = b""
+        with contextlib.suppress(OSError, ValueError):
+            while (line := self.p.stdout.readline(_MAX_LINE)).endswith(b"\n"):
+                if not self._offer(line):
+                    return
+        self._offer(b"")
+
+    def _offer(self, line: bytes) -> bool:
+        while not self._closing.is_set():
+            with contextlib.suppress(queue.Full):
+                self._in.put(line, timeout=POLL_S)
+                return True
+        return False
+
+    def _write(self) -> None:
+        with contextlib.suppress(OSError, ValueError):
+            while (data := self._out.get()) is not None:
+                self.p.stdin.write(data)
+                self.p.stdin.flush()
+
+    def _wait(self, step: Callable, tick: Callable[[], None] | None):
+        """Do a queue operation, calling `tick` every POLL_S. `tick` raises to give up."""
+        while True:
+            if tick is not None and time.monotonic() >= self._tick_at:
+                tick()
+                self._tick_at = time.monotonic() + POLL_S
+            try:
+                return step()
+            except (queue.Empty, queue.Full):
+                pass
+
+    def send(self, msg: dict, tick=None) -> None:
+        data = json.dumps(msg, separators=(",", ":"), default=lambda x: x.item()).encode() + b"\n"
+        self._wait(lambda: self._out.put(data, timeout=POLL_S), tick)
+
+    def receive(self, tick=None) -> dict:
+        line = self._wait(lambda: self._in.get(timeout=POLL_S), tick)
+        if not line:
+            raise TemplateError(f"TEMPLATE_CRASHED: {self._ended()} before the template returned")
+        try:
+            msg = json.loads(line)
+            msg["op"]
+        except (ValueError, TypeError, KeyError):
+            raise TemplateError("TEMPLATE_CRASHED: the template's process sent something that is not a request") from None
+        return msg
+
+    def _ended(self) -> str:
+        try:
+            code = self.p.wait(2)
+        except subprocess.TimeoutExpired:
+            return "its process closed the pipe"
+        if code < 0:
+            with contextlib.suppress(ValueError):
+                return f"its process was ended by {signal.Signals(-code).name}"
+        return f"its process exited with code {code}"
+
+    def close(self, finished: bool) -> None:
+        """End the process, and any it started. One that has returned its result gets a moment to exit by itself."""
+        if finished:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                self.p.wait(2)
+        self._closing.set()
+        if os.name == "posix":
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(self.p.pid, signal.SIGKILL)
+        with contextlib.suppress(OSError):
+            self.p.kill()
+        self.p.wait()
+        with contextlib.suppress(queue.Full):
+            self._out.put_nowait(None)
+        with contextlib.suppress(OSError, ValueError):
+            self.p.stdin.close()
+
+
+def _ask(task: dict) -> object:
+    """Start a process for one question that needs no device."""
+    until = time.monotonic() + START_TIMEOUT_S
+
+    def tick() -> None:
+        if time.monotonic() > until:
+            raise TemplateError(f"the template's process gave no answer in {START_TIMEOUT_S:.0f} s")
+    child, done = _Process(task), False
+    try:
+        msg = child.receive(tick)
+        done = True
+    finally:
+        child.close(done)
+    if msg["op"] != "done":
+        raise TemplateError(str(msg.get("error")))
+    return msg["result"]
+
+
+def target_of(template: type[Template]) -> dict:
+    """How another process finds this template. Raises ValueError if it cannot."""
+    if (target := getattr(template, "isolated_target", None)) is not None:
+        return target
+    module, name = template.__module__, template.__qualname__
+    if module == "__main__" or "<locals>" in name:
+        raise ValueError(f"template {template.id!r} cannot run in its own process: it is defined in "
+                         f"{'the main script' if module == '__main__' else 'a function'}; put it in a module or a file")
+    if module.startswith("cellenv_user_templates."):
+        return {"file": sys.modules[module].__file__, "id": template.id}
+    return {"module": module, "name": name}
+
+
+# ---------- running ----------
+
+def run_isolated(template: type[Template], params: dict, ctx: RunContext) -> dict:
+    """`template().run(ctx)`, with the template in its own process. Same result, same events, same audit log.
+
+    A denied pulse and a device error are raised in the template, as in one process. A cancel is not passed on:
+    the template's process is ended."""
+    device = ctx.device
+    child = _Process({"do": "run", "target": target_of(template), "params": params,
+                      "expect": [template.id, template.version],
+                      "device": {"channel_count": int(device.channel_count), "is_simulated": bool(device.is_simulated)}})
+    done, raised = False, None
+    try:
+        while True:
+            msg = child.receive(ctx._check_stop)
+            op = msg["op"]
+            if op == "done":
+                done = True
+                return msg["result"]
+            if op == "error":
+                if msg.get("passed_on") and raised is not None:
+                    raise raised
+                raise TemplateError(str(msg.get("error")))
+            if op == "emit":
+                ctx.emit(msg["kind"], **msg["data"])
+                continue
+            if op not in _CALLS:
+                raise TemplateError(f"TEMPLATE_CRASHED: the template's process asked for {op!r}")
+            ctx._check_stop()
+            try:
+                reply = {"ok": _CALLS[op](ctx, msg)}
+            except Cancelled:
+                raise
+            except EnvelopeViolation as e:
+                raised, reply = e, {"envelope": [e.decision.code, e.decision.reason]}
+            except Exception as e:
+                raised, reply = e, {"raise": [type(e).__name__, str(e)]}
+            child.send(reply, ctx._check_stop)
+    finally:
+        child.close(done)
+
+
+def _observe(ctx: RunContext, m: dict) -> dict:
+    w = ctx.observe(m["duration_s"])
+    return {"start_s": w.start_s, "end_s": w.end_s, "counts": w.counts.tolist(), "dtype": w.counts.dtype.str,
+            "events": w.events}
+
+
+_CALLS: dict[str, Callable[[RunContext, dict], object]] = {
+    "stim": lambda ctx, m: ctx.stim(m["channels"], Pulse(*m["pulse"])),
+    "observe": _observe,
+    "now": lambda ctx, m: ctx.device.now(),
+    "info": lambda ctx, m: ctx.device.info(),
+    "start_recording": lambda ctx, m: ctx.device.start_recording(m["path"]),
+    "stop_recording": lambda ctx, m: ctx.device.stop_recording(),
+}
+
+
+# ---------- a template file that is never imported here ----------
+
+class _CheckedConfig:
+    """Parameters checked by the template's own schema, in its process."""
+
+    def __init__(self, target: dict, params: dict):
+        answer = _ask({"do": "check", "target": target, "params": params})
+        if "invalid" in answer:
+            raise TemplateParamsError(answer["invalid"], answer["errors"])
+        self._dump, self._plan = answer["config"], answer["plan"]
+        # The runner acts on these two itself, so they are checked here as well.
+        base = TemplateConfig(**{k: self._dump[k] for k in ("baseline_s", "record") if k in self._dump})
+        self.baseline_s, self.record = base.baseline_s, base.record
+
+    def model_dump(self, **_) -> dict:
+        return dict(self._dump)
+
+
+def load_isolated_file(path: str | Path) -> list[type[Template]]:
+    """The templates in a Python file, without importing it here. What comes back stands in for each one: its
+    limits and version are read, its parameters checked and its plan made in a process of its own, and a
+    `LocalRunner` always runs it isolated."""
+    path = Path(path).resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"template file not found: {path}")
+    found = []
+    for about in _ask({"do": "describe", "target": {"file": str(path)}}):
+        target = {"file": str(path), "id": about["id"]}
+
+        def config(target=target, /, **params):
+            return _CheckedConfig(target, params)
+
+        def plan(self, cfg):
+            return None if cfg._plan is None else [(t, ch, Pulse(*p)) for t, ch, p in cfg._plan]
+
+        found.append(type("IsolatedTemplate", (Template,), {
+            "__doc__": about["doc"], "id": str(about["id"]), "version": str(about["version"]),
+            "title": str(about["title"]), "stimulates": bool(about["stimulates"]),
+            "envelope": Policy.from_dict(about["envelope"]), "isolated_target": target,
+            "Config": staticmethod(config), "plan": plan}))
+    return found
