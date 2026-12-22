@@ -35,8 +35,11 @@ message are generated into `messages.schema.json`.
    and the Guard checks every pulse during the run. The gateway's preflight is the first of two checks, not the only one.
 2. **A run never depends on the connection.** If the socket drops mid-run the run finishes; the bundle and
    `complete` wait in the agent's outbox and are sent after reconnecting. The gateway ignores duplicates by `run_id`.
+   Nor does it depend on the agent staying up: a run cut off by a crash is closed at the next start from what it
+   had written, and sent as `FAILED` with `INTERRUPTED`.
 3. **The lease is enforced by the agent.** Past `lease_until` it stops stimulating by itself (`LEASE_EXPIRED`).
-4. **No silent retries.** A run that started and failed is not re-run on the same culture automatically.
+4. **No silent retries.** A run that started and failed is not re-run on the same culture automatically. An `assign`
+   for a `run_id` the agent is running is answered with `ack`, and for one it has finished with `artifact_ready`.
 5. **Gateway timeouts** (lab server defaults): no heartbeat for 60 s → device `unreachable`, no new assignments,
    an assigned-but-unstarted job goes back to the queue; no word for 30 min → a running job is `FAILED AGENT_LOST`.
 

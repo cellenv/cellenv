@@ -47,10 +47,10 @@ preflight reports which layer set each limit.
 
 | Code | Denied because |
 | --- | --- |
-| `CHANNELS` | A channel is blocked, out of range, or too many channels in one pulse |
+| `CHANNELS` | A channel is blocked, out of range (of the policy or of the open device) or not a whole number, or there are too many in one pulse |
 | `AMPLITUDE` | Amplitude is not in (0, limit] |
 | `WIDTH` | Width is over the cap or not on the step |
-| `RATE` | The same channel again sooner than the rate limit allows |
+| `RATE` | The same channel again sooner than the rate limit allows, or twice in one pulse, or the device clock is not a finite number |
 | `RUN_BUDGET` | The run's charge would pass its budget |
 | `CULTURE_BUDGET` | The culture's charge today would pass its budget |
 | `HEALTH` | The culture's health is below every tier |
@@ -79,8 +79,29 @@ Each admit and deny is appended to an `AuditLog`: `seq`, `prev` (hash of the pre
 and `hash`. With a key (`CELLENV_AUDIT_KEY` on the server), each entry is HMAC-signed. `verify_chain` returns
 the first bad entry; `cellenv show` and `cellenv-envelope verify` print it.
 
-If the device raises on an admitted pulse, a `stim_failed` entry follows with the `seq` of the pulse
-(`stim_seq`) and the error. The charge stays counted, because the device may have delivered part of it.
+`stim` says a pulse was allowed. What the device did with it is a second entry, naming the pulse's `seq` as
+`stim_seq`:
+
+| After a `stim` | Means | In the manifest |
+| --- | --- | --- |
+| `stim_delivered` | The device returned. `t_s` is the delivery time it reported | `safety.delivered_charge_nc` |
+| `stim_failed` | The device raised, with the error. It may have delivered part of the pulse | `safety.failed` |
+| neither | The process stopped while the device had the pulse, so nobody can say | `safety.unconfirmed` |
+
+`total_charge_nc` and every budget count what was admitted, in all three cases. A delivery is what the device's
+own software reports; nothing here measures current at the electrode.
+
+### When the process dies
+
+Each entry is written to `audit.jsonl` before the pulse it admits reaches the device. If it cannot be written, the
+pulse is not delivered. So a run that is killed leaves every pulse it let through on disk, and `cellenv recover`
+turns the folder into a normal result: FAILED, `INTERRUPTED`, with an intact chain. A device agent does the same
+when it starts, and sends the result to the server. A run that is still going is left alone.
+
+Entries are handed to the operating system one by one and synced to disk when the run ends. They survive the
+process, but a power cut can lose the last moments before it.
+
+### Cutting the log short
 
 A chain cannot show that entries were cut from its end. The manifest's `audit_head` can, so `cellenv show`, the
 server and `cellenv-envelope verify` (with a `manifest.json` beside the log, or `--head`) compare the two. The

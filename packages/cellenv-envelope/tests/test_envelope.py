@@ -192,3 +192,74 @@ def test_entries_missing_from_the_end_are_caught_with_the_head(tmp_path, capsys)
     (tmp_path / "manifest.json").write_text(json.dumps({"safety": {"audit_head": head}}))
     assert main(["verify", str(tmp_path / "audit.jsonl")]) == 1
     assert "recorded head" in capsys.readouterr().out
+
+
+# ---------- input the guard cannot reason about ----------
+
+def test_a_clock_that_is_not_a_number_is_denied():
+    g = Guard(Policy(max_pulses_per_channel_per_s=1))
+    g.admit(0.0, [1], Pulse(200, 1.0))
+    for t in (float("nan"), float("inf")):
+        with pytest.raises(EnvelopeViolation, match="RATE"):
+            g.admit(t, [1], Pulse(200, 1.0))
+    with pytest.raises(EnvelopeViolation, match="RATE"):        # and it did not reset the channel's clock
+        g.admit(0.5, [1], Pulse(200, 1.0))
+    assert "NaN" not in g.audit.to_jsonl() and "Infinity" not in g.audit.to_jsonl()
+
+
+def test_a_channel_twice_in_one_pulse_is_denied():
+    with pytest.raises(EnvelopeViolation, match="RATE"):
+        Guard(Policy()).admit(0.0, [5, 6, 5], Pulse(200, 1.0))
+
+
+def test_a_fractional_channel_does_not_slip_past_a_block():
+    g = Guard(Policy(blocked_channels=frozenset({5})))
+    with pytest.raises(EnvelopeViolation, match="CHANNELS"):
+        g.admit(0.0, [5.5], Pulse(200, 1.0))
+    assert verify_chain(g.audit.entries) is None
+
+
+@pytest.mark.parametrize("health", [50, -0.1, float("nan")])
+def test_health_outside_the_score_is_refused(health):
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        Guard(Policy(), health=health)
+
+
+def test_a_late_delivery_moves_the_rate_limit():
+    g = Guard(Policy(max_pulses_per_channel_per_s=10))
+    g.stim_delivered(g.admit(0.0, [1], Pulse(200, 1.0)), 0.05)
+    with pytest.raises(EnvelopeViolation, match="RATE"):
+        g.admit(0.1, [1], Pulse(200, 1.0))
+    g.admit(0.15, [1], Pulse(200, 1.0))
+    assert (g.delivered, g.delivered_charge_nc) == (1, 0.4)
+
+
+# ---------- the log on disk ----------
+
+def test_an_entry_is_on_disk_before_append_returns(tmp_path):
+    log = AuditLog(b"k", tmp_path / "audit.jsonl")
+    for n in range(3):
+        log.append({"kind": "x", "n": n})
+        assert (tmp_path / "audit.jsonl").read_text() == log.to_jsonl()
+    log.close()
+    with pytest.raises(OSError):
+        log.append({"kind": "x"})
+    with pytest.raises(FileExistsError):                        # never onto another run's log
+        AuditLog(path=tmp_path / "audit.jsonl")
+
+
+def test_a_log_that_cannot_be_written_stops_stimulation(tmp_path):
+    g = Guard(Policy(), audit=AuditLog(path=tmp_path / "audit.jsonl"))
+
+    class Full:
+        closed = False
+
+        def write(self, _):
+            raise OSError("no space left on device")
+    real, g.audit._file = g.audit._file, Full()
+    with pytest.raises(OSError):
+        g.admit(0.0, [1], Pulse(200, 1.0))
+    g.audit._file = real                                        # space again, but the file may hold half a line
+    with pytest.raises(OSError):
+        g.admit(1.0, [2], Pulse(200, 1.0))
+    assert g.entries == []

@@ -30,6 +30,7 @@ from . import __version__
 
 EXIT_OK, EXIT_FAILED, EXIT_REJECTED, EXIT_USAGE = 0, 1, 2, 2
 DEFAULT_OUT = os.environ.get("CELLENV_RUNS_DIR", "cellenv-runs")
+UNNAMED_CULTURE = "unassigned"
 
 
 class UsageError(Exception):
@@ -166,6 +167,7 @@ def cmd_run(a) -> int:
     from pydantic import ValidationError
 
     from .backends import load_backend
+    from .envelope import CultureStore
     from .runner import LocalRunner
 
     tpl = _template(a.template, a.template_file)
@@ -181,8 +183,23 @@ def cmd_run(a) -> int:
     except LookupError as e:
         raise UsageError(str(e)) from None
     opts = {"seed": a.seed} if a.seed is not None and a.backend == "sim" else {}
-    runner = LocalRunner(backend, a.out, device_options=opts, policy=_load_policy(a.policy),
-                         health=a.health, culture_id=a.culture)
+    policy = _load_policy(a.policy)
+    capped = policy is not None and policy.max_charge_per_culture_day_nc is not None
+    # A daily cap is about a culture, so it has to outlive this process. Without a name there is no culture
+    # to keep a total for.
+    named = a.culture != UNNAMED_CULTURE
+    if capped and not named:
+        print("note: the policy caps a culture's daily charge, but no --culture was named, so only this run counts",
+              file=sys.stderr)
+    store = None
+    if named:
+        Path(a.out).mkdir(parents=True, exist_ok=True)
+        store = CultureStore(str(Path(a.out) / "culture-charge.jsonl"))
+    try:
+        runner = LocalRunner(backend, a.out, device_options=opts, policy=policy, health=a.health,
+                             culture_id=a.culture, store=store)
+    except ValueError as e:
+        raise UsageError(str(e)) from None
     job = runner.submit(tpl, **params)
     if job.state.value == "REJECTED":
         if a.json:
@@ -224,9 +241,35 @@ def _find_run(ref: str, root: str) -> Path:
     return hits[0]
 
 
+def cmd_recover(a) -> int:
+    from .runner import RunInProgress, recover_run, unfinished_runs
+    found = unfinished_runs(a.out)
+    if not found:
+        print(f"no unfinished runs under {a.out}/")
+        return EXIT_OK
+    code = EXIT_OK
+    for d in found:
+        try:
+            m = recover_run(d)
+        except RunInProgress:
+            print(f"{d.name}: still running, left alone")
+        except (OSError, ValueError, KeyError) as e:
+            print(f"{d.name}: cannot be recovered: {type(e).__name__}: {e}", file=sys.stderr)
+            code = EXIT_FAILED
+        else:
+            s = m["safety"]
+            print(f"{m['job_id']}  {m['state']}  {m['total_charge_nc']} nC admitted, "
+                  f"{s['delivered_charge_nc']} nC confirmed, {s['unconfirmed']} pulses unconfirmed")
+    return code
+
+
 def cmd_runs(a) -> int:
     import datetime as dt
+
+    from .runner import unfinished_runs
     dirs = _run_dirs(a.out)[: a.limit]
+    if n := len(unfinished_runs(a.out)):
+        print(f"{n} unfinished (still running, or cut off; `cellenv recover` closes the ones cut off)", file=sys.stderr)
     if not dirs:
         print(f"no runs under {a.out}/ yet. Try: cellenv run baseline -P duration_s=5")
         return EXIT_OK
@@ -258,7 +301,12 @@ def cmd_show(a) -> int:
     print(f"state     {m['state']}" + (f"  error: {res.get('error')}" if res.get("error") else ""))
     print(f"device    {m['device'].get('backend')} {m['device'].get('model', '')}" + ("  [simulated]" if m.get("simulated") else ""))
     print(f"params    {json.dumps(m['params'])}")
-    print(f"charge    {m.get('total_charge_nc')} nC")
+    charge = f"charge    {m.get('total_charge_nc')} nC"
+    if "delivered_charge_nc" in safety:         # not in a result written by 0.1.0
+        charge += f" admitted, {safety['delivered_charge_nc']} nC confirmed by the device"
+        if safety.get("unconfirmed"):
+            charge += f"  ({safety['unconfirmed']} pulses UNCONFIRMED)"
+    print(charge)
     print(f"policy    {pol.get('id')} v{pol.get('version')}  digest {str(pol.get('digest'))[:12]}  "
           f"culture {safety.get('culture')}  health {safety.get('health')}  denied {safety.get('denied')}")
     print(f"audit     {len(entries)} entries, chain " + ("intact" if bad is None else f"BROKEN at seq {bad}"))
@@ -462,11 +510,14 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--seed", type=int, help="simulator seed, for reproducible runs")
     r.add_argument("--policy", help="lab policy JSON (cellenv-envelope/1), intersected with the template's envelope")
     r.add_argument("--health", type=float, default=1.0, help="culture health score 0-1; policies narrow limits as it drops")
-    r.add_argument("--culture", default="unassigned", help="culture id for per-culture daily charge budgets")
+    r.add_argument("--culture", default=UNNAMED_CULTURE,
+                   help="culture id; its charge per day is kept in OUT/culture-charge.jsonl across runs")
     r.set_defaults(fn=cmd_run)
     s = sub.add_parser("runs", parents=[out], help="list local runs, newest first")
     s.add_argument("--limit", type=int, default=20)
     s.set_defaults(fn=cmd_runs)
+    s = sub.add_parser("recover", parents=[out], help="write the result of runs whose process died")
+    s.set_defaults(fn=cmd_recover)
     s = sub.add_parser("show", parents=[js, out], help="show a local run: result, safety, audit chain")
     s.add_argument("run", help="job id (or its first characters) or a run folder")
     s.set_defaults(fn=cmd_show)

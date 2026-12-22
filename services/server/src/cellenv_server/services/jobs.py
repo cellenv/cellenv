@@ -23,7 +23,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from cellenv import JobState, LocalRunner, load_backend
+from cellenv import JobState, LocalRunner, load_backend, recover_run
 from cellenv.templates import REGISTRY
 from cellenv_envelope import CultureStore, Policy, evaluate, verify_chain
 
@@ -583,11 +583,27 @@ class Jobs:
     # ======================= failure handling =======================
     def recover(self) -> None:
         """On start: in-process runs died with the old process; agent runs may still finish and report."""
-        for job in self.db.all("SELECT j.id, j.state, d.driver FROM jobs j JOIN devices d ON d.id=j.device_id "
+        for job in self.db.all("SELECT j.id, j.state, j.template, d.driver FROM jobs j JOIN devices d ON d.id=j.device_id "
                                "WHERE j.state IN ('ASSIGNED','RUNNING')"):
             if job["driver"] == "inproc":
+                if self._recover_result(job):
+                    continue
                 self._finish(job["id"], "FAILED", "INTERRUPTED", "INTERRUPTED: the server stopped during the run")
                 self.audit.append("result", "deny", "interrupted by a server restart", job_id=job["id"], code="INTERRUPTED")
+
+    def _recover_result(self, job: dict) -> bool:
+        """Close the run folder the old process left, so what was delivered is on the job. False if there is none."""
+        out = self.s.runs_dir / f"{job['template']}-{job['id']}"
+        try:
+            manifest = recover_run(out)
+            result = json.loads((out / "cellenv_result.json").read_text())
+            return self.on_complete(job["id"], result["state"], result["error"], result["summary"], manifest, str(out),
+                                    charge_counted=True)
+        except FileNotFoundError:                   # it had not started, or died after the manifest
+            return False
+        except Exception:
+            logger.exception("cannot recover the result of %s", job["id"])
+            return False
 
     def watchdog(self) -> None:
         now = time.time()

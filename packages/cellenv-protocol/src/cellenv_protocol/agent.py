@@ -7,12 +7,16 @@ Design rules:
     result is kept in the outbox on disk, and it is sent again after reconnecting. The gateway drops
     duplicates by run_id.
   * The agent stops stimulating by itself when the lease ends, without waiting for a cancel.
+  * A run is never lost to a restart. If the agent dies mid-run, the next start closes that run from what it
+    had written (FAILED, INTERRUPTED) and sends it like any other.
+  * A run_id is run at most once. Assigned again, the agent offers the result it has.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import logging
+import os
 import shutil
 import tarfile
 import threading
@@ -25,7 +29,7 @@ from pathlib import Path
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
-from cellenv import JobState, LocalRunner, load_backend, provenance
+from cellenv import JobState, LocalRunner, RunInProgress, load_backend, provenance, recover_run, unfinished_runs
 from cellenv.envelope import CultureStore, Policy
 from cellenv.templates import REGISTRY
 
@@ -113,7 +117,21 @@ class Agent:
                     environment=provenance.environment(full=False),
                     running=self._current["run_id"] if self._current else None)
 
+    def recover(self) -> None:
+        """Move every run an earlier process left behind into the outbox."""
+        for out in unfinished_runs(self.runs_dir):
+            try:
+                m = recover_run(out)
+                log.warning("run %s was cut off; reporting it as interrupted", m["job_id"])
+            except RunInProgress:
+                log.error("%s is still running in another process; two agents must not share a work folder", out)
+            except Exception:                      # one damaged folder must not keep the device offline
+                log.exception("cannot recover %s; it is left as it is", out)
+        for manifest in self.runs_dir.glob("*/manifest.json"):     # finished, and not packed before the end
+            self._to_outbox(manifest.parent)
+
     def run_forever(self) -> None:
+        self.recover()
         delay = 1.0
         while not self._stop.is_set():
             try:
@@ -167,9 +185,17 @@ class Agent:
             self.device_id, self.heartbeat_s = msg["device_id"], float(msg["heartbeat_s"])
             log.info("connected as %s", self.device_id)
         elif t == "assign":
+            if self._current is not None and self._current["run_id"] == msg["run_id"]:
+                self.send(make("ack", run_id=msg["run_id"]))       # the first ack was lost; it is already running
+                return
             if self._current is not None:
                 self.send(make("reject", run_id=msg["run_id"], code="BUSY", reason="agent is running another job"))
                 return
+            if self._has_result(msg["run_id"]):         # assigned again because our answer was lost on the way
+                self._flush_outbox()
+                return
+            # Taken here and not in the thread, so a second assignment cannot slip in before it starts.
+            self._current = {"run_id": msg["run_id"], "cancel": threading.Event(), "lease_until": float(msg["lease_until"])}
             threading.Thread(target=self._run, args=(msg,), daemon=True).start()
         elif t == "cancel":
             cur = self._current
@@ -183,57 +209,74 @@ class Agent:
         elif t == "error":
             log.error("gateway: %s", msg["message"])
 
+    def _has_result(self, run_id: str) -> bool:
+        return (self.outbox / f"{run_id}.json").exists()
+
     def _run(self, a: dict) -> None:
+        try:
+            out = self._execute(a)
+        finally:
+            self._current = None
+        if out is not None:
+            self._to_outbox(out)
+            self._flush_outbox()
+
+    def _execute(self, a: dict) -> Path | None:
+        """Run an assignment and return its result folder, or None if it was refused."""
         run_id = a["run_id"]
         tpl = REGISTRY.get(a["template"])
         if tpl is None or tpl.version != a["version"]:
             have = tpl.version if tpl else None
             self.send(make("reject", run_id=run_id, code="TEMPLATE_MISMATCH",
                            reason=f"agent has {a['template']}@{have}, asked for @{a['version']}"))
-            return
+            return None
         try:
             policy = self.cfg.device_policy.intersect(Policy.from_dict(a["policy"]))
+            runner = LocalRunner(self.backend, out_root=str(self.runs_dir), device_options=self.cfg.device_options,
+                                 policy=policy, culture_id=a["culture_id"], health=float(a["health"]),
+                                 store=self.store, audit_key=self.cfg.audit_key)
         except ValueError as e:
             self.send(make("reject", run_id=run_id, code="SPEC_INVALID", reason=f"policy: {e}"))
-            return
-        runner = LocalRunner(self.backend, out_root=str(self.runs_dir), device_options=self.cfg.device_options,
-                             policy=policy, culture_id=a["culture_id"], health=float(a["health"]),
-                             store=self.store, audit_key=self.cfg.audit_key)
+            return None
         job = runner.submit(tpl, **a["params"])
         job.id = run_id
         if job.state == JobState.REJECTED:                     # the agent's own check is final
             code, _, reason = (job.error or "").partition(": ")
             self.send(make("reject", run_id=run_id, code=code, reason=reason))
-            return
+            return None
         runner.queue.clear()
-        cancel = threading.Event()
-        self._current = {"run_id": run_id, "cancel": cancel, "lease_until": float(a["lease_until"])}
+        if self._current is None:
+            self._current = {"run_id": run_id, "cancel": threading.Event(), "lease_until": float(a["lease_until"])}
+        cancel = self._current["cancel"]
         self.send(make("ack", run_id=run_id))
-        try:
-            def should_stop():
-                if cancel.is_set():
-                    return True
-                if time.time() > float(a["lease_until"]):
-                    return "LEASE_EXPIRED: the lease ended before the run finished"
-                return False
-            runner.run_one(job, on_event=lambda e: self.send(make("progress", run_id=run_id, event=e)),
-                           should_stop=should_stop)
-        finally:
-            self._current = None
-        self._to_outbox(run_id, job)
-        self._flush_outbox()
+
+        def should_stop():
+            if cancel.is_set():
+                return True
+            if time.time() > float(a["lease_until"]):
+                return "LEASE_EXPIRED: the lease ended before the run finished"
+            return False
+        runner.run_one(job, on_event=lambda e: self.send(make("progress", run_id=run_id, event=e)),
+                       should_stop=should_stop)
+        return Path(job.output_dir)
 
     # ---------- results ----------
-    def _to_outbox(self, run_id: str, job) -> None:
-        out = Path(job.output_dir)
-        bundle = self.outbox / f"{run_id}.tar.gz"
-        with tarfile.open(bundle, "w:gz") as tar:
-            for p in sorted(out.iterdir()):
-                tar.add(p, arcname=p.name)
+    def _to_outbox(self, out: Path) -> None:
+        """Pack a finished result folder. The record is written last and whole, and the folder goes only after
+        it, so dying at any point here leaves something `recover` can pick up."""
         manifest = json.loads((out / "manifest.json").read_text())
-        record = {"run_id": run_id, "state": job.state.value, "error": job.error, "summary": job.summary,
-                  "manifest": manifest, "bytes": bundle.stat().st_size, "sha256": _sha256(bundle), "uploaded": False}
-        (self.outbox / f"{run_id}.json").write_text(json.dumps(record))
+        result = json.loads((out / "cellenv_result.json").read_text())
+        run_id = manifest["job_id"]
+        if not self._has_result(run_id):
+            bundle = self.outbox / f"{run_id}.tar.gz"
+            with tarfile.open(bundle, "w:gz") as tar:
+                for p in sorted(out.iterdir()):
+                    tar.add(p, arcname=p.name)
+            record = {"run_id": run_id, **result, "manifest": manifest, "bytes": bundle.stat().st_size,
+                      "sha256": _sha256(bundle), "uploaded": False}
+            tmp = self.outbox / f"{run_id}.json.tmp"
+            tmp.write_text(json.dumps(record))
+            os.replace(tmp, self.outbox / f"{run_id}.json")
         shutil.rmtree(out, ignore_errors=True)
 
     def _flush_outbox(self) -> None:

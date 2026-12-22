@@ -4,15 +4,24 @@ from __future__ import annotations
 import enum
 import hashlib
 import json
+import os
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+
+from cellenv_envelope.audit import GENESIS as _GENESIS
 
 from . import provenance
 from .device import Backend
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .template import Cancelled, RunContext, Template, firing_stats
+
+try:
+    import fcntl
+except ImportError:                 # Windows
+    fcntl = None
+    import msvcrt
 
 
 class JobState(str, enum.Enum):
@@ -48,6 +57,8 @@ class LocalRunner:
         self.backend, self.out_root = backend, Path(out_root)
         self.device_options = device_options or {}
         self.queue: list[Job] = []
+        if not 0.0 <= health <= 1.0:
+            raise ValueError(f"health must be between 0 and 1, got {health}")
         self.site_policy, self.culture_id, self.health = policy, culture_id, health
         self.store = store if store is not None else CultureStore()
         self.audit_key = audit_key
@@ -56,8 +67,14 @@ class LocalRunner:
         """Template envelope intersected with the site/lab policy: the strictest limit wins."""
         return template.envelope if self.site_policy is None else self.site_policy.intersect(template.envelope)
 
-    def _guard(self, template, audit=None) -> Guard:
-        return Guard(self.policy_for(template), self.culture_id, self.health, store=self.store,
+    def _guard(self, template, audit=None, device_channels: int | None = None) -> Guard:
+        policy = self.policy_for(template)
+        if device_channels is not None and device_channels < policy.channel_count:
+            # The open device has fewer channels than the policy was written for. It is one more layer, and
+            # the policy recorded with the run says so.
+            policy = replace(policy, id=f"{policy.id}&device-{device_channels}ch", channel_count=device_channels,
+                             blocked_channels=frozenset(c for c in policy.blocked_channels if c < device_channels))
+        return Guard(policy, self.culture_id, self.health, store=self.store,
                      audit=audit if audit is not None else AuditLog(self.audit_key))
 
     def submit(self, template: type[Template], **params) -> Job:
@@ -85,72 +102,243 @@ class LocalRunner:
     def run_one(self, job: Job, on_event=None, should_stop=None) -> Job:
         """Run one admitted job now and write its result package. Schedulers (cellenv-server, the hosted
         gateway) own the queue and call this; `run_all` is the simple in-process loop.
-        `on_event(dict)` streams events live; `should_stop()` cancels at the next stim/observe."""
+        `on_event(dict)` streams events live; `should_stop()` cancels at the next stim/observe.
+
+        However the run ends there is a package saying so. The audit log and the events are written as they
+        happen, and `run.json` marks the folder as unfinished until the manifest is there, so a run whose
+        process died can be closed by `recover_run`."""
         from . import __version__
         tpl = job.template
         cfg = tpl.Config(**job.params)
         out = self.out_root / f"{tpl.id}-{job.id}"
+        if (out / _RUN_RECORD).exists() or (out / _MANIFEST).exists():
+            raise FileExistsError(f"{out} already holds a run; a job is never run twice")
         out.mkdir(parents=True, exist_ok=True)
-        job.output_dir, job.state = str(out), JobState.RUNNING
-        started = time.time()
-        device = self.backend.open(**self.device_options)
-        guard = self._guard(tpl)
-        ctx = RunContext(device, cfg, guard, on_event, should_stop)   # second safety check, at every stimulation
-        try:
-            if cfg.record:
-                device.start_recording(str(out / "recording"))
-            pre = firing_stats(device.observe(cfg.baseline_s)) if cfg.baseline_s else None
-            summary = tpl().run(ctx)
-            post = firing_stats(device.observe(cfg.baseline_s)) if cfg.baseline_s else None
-            if cfg.record:
-                device.stop_recording()   # the recording file is listed with the other artifacts
-            job.state, job.summary = JobState.COMPLETED, summary
-        except Cancelled as c:
-            if cfg.record:
-                device.stop_recording()   # the recording file is listed with the other artifacts
-            why = str(c)
-            # A user cancel is CANCELLED; anything else that stops the run (a lease ending) is a failure.
-            job.state = JobState.CANCELLED if why.startswith("CANCELLED") else JobState.FAILED
-            job.error = why
-            pre = post = None; summary = None
-        except EnvelopeViolation as e:
-            job.state, job.error = JobState.FAILED, f"SAFETY_ENVELOPE: {e}"
-            pre = post = None; summary = None
-        except Exception as e:
-            job.state, job.error = JobState.FAILED, f"{type(e).__name__}: {e}"
-            pre = post = None; summary = None
-        finally:
-            device.close()
-        files = {
-            "cellenv_result.json": {"state": job.state.value, "error": job.error, "summary": summary},
-            "baseline_pre.json": pre, "baseline_post.json": post,
-            # Which software carried the run out, in the same spirit as the policy digest beside it: the
-            # full component list here, its digest in the manifest, so the manifest stays readable.
-            "environment.json": provenance.environment(),
-            # The limits that actually applied, not only their digest. A result that records a digest and
-            # nothing else cannot be re-examined without the file it was taken from, and the policy in
-            # force on a device is the stack -- lab, device and template intersected -- which exists
-            # nowhere as a file. Recording it makes the digest checkable from the package alone.
-            "policy.json": guard.base_policy.to_dict(),
+        record = {
+            "job_id": job.id, "template": {"id": tpl.id, "version": tpl.version}, "params": cfg.model_dump(),
+            "cellenv_core": __version__, "device": {"backend": self.backend.name, "opened": False},
+            "simulated": self.backend.name == "sim", "environment": provenance.environment(full=False),
+            "started_at": time.time(),
+            "safety": {"policy": _policy_ref(self.policy_for(tpl)), "culture": self.culture_id, "health": self.health},
         }
-        for name, data in files.items():
-            (out / name).write_text(json.dumps(data, indent=1))
-        (out / "stim_ledger.jsonl").write_text("".join(json.dumps(e) + "\n" for e in ctx.ledger.entries))
-        (out / "audit.jsonl").write_text(guard.audit.to_jsonl())
-        (out / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in ctx.events))
-        artifacts = sorted(p for p in out.iterdir() if p.name != "manifest.json")
-        manifest = {
-            "format": "cellenv-result/1", "job_id": job.id, "state": job.state.value,
-            "template": {"id": tpl.id, "version": tpl.version}, "params": cfg.model_dump(),
-            "cellenv_core": __version__, "device": device.info(), "simulated": device.is_simulated,
-            "environment": provenance.environment(full=False),
-            "started_at": started, "ended_at": time.time(),
-            "total_charge_nc": round(ctx.ledger.total_charge_nc, 4),
-            "safety": {"policy": {"id": guard.base_policy.id, "version": guard.base_policy.version,
-                                  "digest": guard.base_policy.digest},
-                       "culture": self.culture_id, "health": self.health,
-                       "denied": guard.denied, "failed": guard.failed, "audit_head": guard.audit.head},
-            "files": [{"name": p.name, "bytes": p.stat().st_size, "sha256": _sha256(p)} for p in artifacts],
-        }
-        (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
+        with _RunLock(out):
+            interrupt = self._execute(job, cfg, out, record, on_event, should_stop)
+        _clear_run_marks(out)
+        if interrupt is not None:
+            raise interrupt
         return job
+
+    def _execute(self, job: Job, cfg, out: Path, record: dict, on_event, should_stop) -> BaseException | None:
+        """Everything between marking the folder and writing the manifest. Returns a Ctrl-C or exit that
+        stopped the run, for the caller to raise once the record is complete."""
+        tpl = job.template
+        _write_json(out / _RUN_RECORD, record)
+        # Which software carried the run out, in the same spirit as the policy digest beside it: the
+        # full component list here, its digest in the manifest, so the manifest stays readable.
+        _write_json(out / "environment.json", provenance.environment())
+        job.output_dir, job.state = str(out), JobState.RUNNING
+        audit = AuditLog(self.audit_key, out / "audit.jsonl")
+        device = guard = interrupt = None
+        recording = False
+        pre = post = summary = None
+
+        with open(out / "events.jsonl", "x", encoding="utf-8") as events:
+            def keep(event: dict) -> None:
+                events.write(json.dumps(event) + "\n")
+                events.flush()
+                if on_event is not None:
+                    on_event(event)
+
+            try:
+                try:
+                    device = self.backend.open(**self.device_options)
+                except Exception as e:
+                    raise _DeviceOpenError(f"DEVICE_OPEN: {type(e).__name__}: {e}") from e
+                guard = self._guard(tpl, audit, device.channel_count)
+                record.update(device=device.info(), simulated=device.is_simulated)
+                record["safety"]["policy"] = _policy_ref(guard.base_policy)
+                _write_json(out / _RUN_RECORD, record)
+                # The limits that actually applied, not only their digest. A result that records a digest and
+                # nothing else cannot be re-examined without the file it was taken from, and the policy in
+                # force on a device is the stack -- lab, device and template intersected -- which exists
+                # nowhere as a file. Recording it makes the digest checkable from the package alone.
+                _write_json(out / "policy.json", guard.base_policy.to_dict())
+                ctx = RunContext(device, cfg, guard, keep, should_stop)   # second safety check, at every stimulation
+                if cfg.record:
+                    device.start_recording(str(out / "recording"))
+                    recording = True
+                pre = firing_stats(ctx.observe(cfg.baseline_s)) if cfg.baseline_s else None
+                result = tpl().run(ctx)
+                json.dumps(result)                  # a summary that cannot be written fails here, not at the end
+                summary = result
+                post = firing_stats(device.observe(cfg.baseline_s)) if cfg.baseline_s else None
+                job.state = JobState.COMPLETED
+            except Cancelled as c:
+                # A user cancel is CANCELLED; anything else that stops the run (a lease ending) is a failure.
+                job.error = str(c)
+                job.state = JobState.CANCELLED if job.error.startswith("CANCELLED") else JobState.FAILED
+            except EnvelopeViolation as e:
+                job.state, job.error = JobState.FAILED, f"SAFETY_ENVELOPE: {e}"
+            except _DeviceOpenError as e:
+                job.state, job.error = JobState.FAILED, str(e)
+            except Exception as e:
+                job.state, job.error = JobState.FAILED, f"{type(e).__name__}: {e}"
+            except BaseException as e:              # Ctrl-C, or the interpreter shutting down
+                job.state, job.error = JobState.CANCELLED, f"CANCELLED: interrupted ({type(e).__name__})"
+                interrupt = e
+
+            # The recording file is listed with the other artifacts, so it is closed before they are counted.
+            # A device that cannot be stopped or closed is in a state nobody has confirmed, so the run is not
+            # COMPLETED, whatever it measured; its summary is kept.
+            for code, needed, stop in (("DEVICE_STOP_RECORDING", recording, lambda: device.stop_recording()),
+                                       ("DEVICE_CLOSE", device is not None, lambda: device.close())):
+                if not needed:
+                    continue
+                try:
+                    stop()
+                except Exception as e:
+                    why = f"{code}: {type(e).__name__}: {e}"
+                    job.error = f"{job.error}; {why}" if job.error else why
+                    if job.state == JobState.COMPLETED:
+                        job.state = JobState.FAILED
+
+        job.summary = summary
+        if guard is None:                           # the device never opened: a log that says only what applied
+            guard = self._guard(tpl, audit)
+            _write_json(out / "policy.json", guard.base_policy.to_dict())
+        audit.close()
+        _write_package(out, record, job.state, job.error, audit.entries, summary, pre, post, time.time())
+        return interrupt
+
+
+# ---------- the result package ----------
+
+_MANIFEST = "manifest.json"
+_RUN_RECORD = "run.json"             # in the folder while a run is unfinished, and only then
+_LOCK = "run.lock"
+_NOT_ARTIFACTS = frozenset({_MANIFEST, _MANIFEST + ".tmp", _RUN_RECORD, _RUN_RECORD + ".tmp", _LOCK})
+
+
+class _DeviceOpenError(RuntimeError):
+    pass
+
+
+class _RunLock:
+    """Held for as long as a run is alive, and released by the operating system if its process dies. This is
+    how `recover_run` tells a run that is still going from one that was cut off."""
+
+    def __init__(self, out: Path):
+        self.path = out / _LOCK
+
+    def __enter__(self) -> _RunLock:
+        self._f = open(self.path, "a+b")
+        try:
+            if fcntl is not None:
+                fcntl.flock(self._f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                self._f.seek(0)
+                msvcrt.locking(self._f.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            self._f.close()
+            raise RunInProgress(f"{self.path.parent} is still running") from None
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if fcntl is None:
+            self._f.seek(0)
+            msvcrt.locking(self._f.fileno(), msvcrt.LK_UNLCK, 1)
+        self._f.close()
+
+
+def _clear_run_marks(out: Path) -> None:
+    for name in (_RUN_RECORD, _LOCK):
+        (out / name).unlink(missing_ok=True)
+
+
+def _policy_ref(policy: Envelope) -> dict:
+    return {"id": policy.id, "version": policy.version, "digest": policy.digest}
+
+
+def _write_json(path: Path, data) -> None:
+    """Whole or not at all: a reader never finds half a file, even if the process dies here."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=1))
+    os.replace(tmp, path)
+
+
+def _write_package(out: Path, record: dict, state: JobState, error: str | None, entries: list[dict],
+                   summary: dict | None, pre: dict | None, post: dict | None, ended_at: float) -> dict:
+    """The rest of the package around an audit log that is already in the folder, manifest last."""
+    _write_json(out / "cellenv_result.json", {"state": state.value, "error": error, "summary": summary})
+    _write_json(out / "baseline_pre.json", pre)
+    _write_json(out / "baseline_post.json", post)
+    stims = {e["seq"]: e for e in entries if e["kind"] == "stim"}
+    (out / "stim_ledger.jsonl").write_text("".join(json.dumps(e) + "\n" for e in stims.values()))
+    delivered = [e["stim_seq"] for e in entries if e["kind"] == "stim_delivered"]
+    failed = sum(1 for e in entries if e["kind"] == "stim_failed")
+    artifacts = sorted(p for p in out.iterdir() if p.name not in _NOT_ARTIFACTS)
+    manifest = {
+        "format": "cellenv-result/1", "job_id": record["job_id"], "state": state.value,
+        "template": record["template"], "params": record["params"], "cellenv_core": record["cellenv_core"],
+        "device": record["device"], "simulated": record["simulated"], "environment": record["environment"],
+        "started_at": record["started_at"], "ended_at": ended_at,
+        # What was admitted, which is what budgets count. What the device confirmed is under `safety`.
+        "total_charge_nc": round(sum(e["charge_nc"] for e in stims.values()), 4),
+        "safety": {**record["safety"],
+                   "denied": sum(1 for e in entries if e["kind"] == "deny"), "failed": failed,
+                   "delivered_charge_nc": round(sum(stims[s]["charge_nc"] for s in delivered), 4),
+                   "unconfirmed": len(stims) - len(delivered) - failed,
+                   "audit_head": entries[-1]["hash"] if entries else _GENESIS},
+        "files": [{"name": p.name, "bytes": p.stat().st_size, "sha256": _sha256(p)} for p in artifacts],
+    }
+    _write_json(out / _MANIFEST, manifest)
+    return manifest
+
+
+# ---------- runs whose process died ----------
+
+class RunInProgress(RuntimeError):
+    """The run is still going in some process, so there is nothing to recover."""
+
+
+def unfinished_runs(root: str | Path) -> list[Path]:
+    """Folders of runs that started and have no manifest: still running, or cut off."""
+    base = Path(root)
+    if not base.is_dir():
+        return []
+    return sorted(d for d in base.iterdir() if (d / _RUN_RECORD).is_file() and not (d / _MANIFEST).is_file())
+
+
+def recover_run(folder: str | Path) -> dict:
+    """Close a run whose process died, from what it had written, and return the manifest.
+
+    The run becomes FAILED with INTERRUPTED. Nothing is run again and no measurement is made up: the package
+    holds the pulses that were admitted, which of them the device confirmed, and the events up to that point.
+    Raises `RunInProgress` if the run is still alive."""
+    out = Path(folder)
+    if not (out / _RUN_RECORD).is_file():
+        raise FileNotFoundError(f"{out} holds no unfinished run")
+    with _RunLock(out):
+        if (out / _MANIFEST).is_file():              # finished, and died before tidying up
+            manifest = json.loads((out / _MANIFEST).read_text())
+        else:
+            record = json.loads((out / _RUN_RECORD).read_text())
+            seen = [p.stat().st_mtime for p in (out / "audit.jsonl", out / "events.jsonl", out / _RUN_RECORD) if p.exists()]
+            entries = _whole_lines(out / "audit.jsonl")
+            _whole_lines(out / "events.jsonl")
+            manifest = _write_package(out, record, JobState.FAILED,
+                                      "INTERRUPTED: the process running this stopped before the run ended",
+                                      entries, None, None, None, max(seen))
+    _clear_run_marks(out)
+    return manifest
+
+
+def _whole_lines(path: Path) -> list[dict]:
+    """The records in a file that was being appended to when its writer died. A last line cut short was never
+    acted on -- the guard returns only once its entry is written -- so it is dropped, from the file too."""
+    data = path.read_bytes() if path.exists() else b""
+    whole = data[:data.rfind(b"\n") + 1]
+    rows = [json.loads(line) for line in whole.splitlines() if line.strip()]
+    if whole != data or not path.exists():
+        path.write_bytes(whole)
+    return rows
