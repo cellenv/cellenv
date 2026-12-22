@@ -245,7 +245,8 @@ def cmd_show(a) -> int:
     res = json.loads((d / "cellenv_result.json").read_text()) if (d / "cellenv_result.json").is_file() else {}
     audit_path = d / "audit.jsonl"
     entries = [json.loads(line) for line in audit_path.read_text().splitlines() if line.strip()] if audit_path.is_file() else []
-    bad = verify_chain(entries)
+    # Against the manifest's head too: a chain alone does not show entries missing from its end.
+    bad = verify_chain(entries, head=(m.get("safety") or {}).get("audit_head") if audit_path.is_file() else None)
     if a.json:
         print(json.dumps({"dir": str(d), "manifest": m, "result": res, "audit_intact": bad is None,
                           "audit_entries": len(entries)}, indent=1, ensure_ascii=False))

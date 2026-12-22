@@ -4,6 +4,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Safety: stimulations that used to go through and are now denied
+
+- **`ctx.device.stim` goes through the guard.** A template that called it instead of `ctx.stim` reached the
+  device with no policy check, no charge counted and nothing in the audit log. `ctx.device` is now a guarded
+  view with the `Device` interface; a backend's extra attributes are no longer reachable from a template, and
+  `ctx.device.close()` raises. It prevents a mistake and is not a sandbox
+  ([docs/safety-envelope.md](docs/safety-envelope.md)).
+- **The daily culture budget holds when several processes share a ledger file.** Each used to count only what
+  it had read at start, so two could each spend the whole budget. `CultureStore.spend` checks and records under
+  a file lock (a `.lock` file beside the ledger).
+
+### Added
+
+- A `stim_failed` audit entry, and `safety.failed` in the manifest, when the device raises on an admitted
+  pulse. The charge stays counted.
+- `verify_chain(..., head=)`, `chain_is_intact(..., head=)` and `cellenv-envelope verify --head`: catch entries
+  cut from the end of a log. `cellenv show` and the lab server now compare with the manifest's `audit_head`.
+- `Policy.warnings()`, shown when a policy file is loaded and recorded when one is proposed on a server: health
+  tiers whose scale falls as health rises. They stay valid, as the specification says.
+
 ### Changed
 
 - The `image` job asks the GitHub API about the package before it pushes, and pushes one tag per step. GHCR

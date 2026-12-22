@@ -27,6 +27,40 @@ class Cancelled(Exception):
     """Raised inside a run when a cancel was requested; the runner stops at the next stim or observe."""
 
 
+class GuardedDevice:
+    """The device as a template sees it, `ctx.device`. Stimulating and observing go through the run's context,
+    so the guard and a cancel apply here as they do to `ctx.stim`; the rest of the `Device` interface is passed
+    on. Anything else the backend's object has is not reachable, because nothing here could check it.
+
+    This stops a mistake, not an attack: a template is Python in the same process, and code that sets out to
+    reach the device can. Run only templates you trust."""
+
+    def __init__(self, device: Device, ctx: RunContext):
+        self._device, self._ctx = device, ctx
+        self.channel_count, self.is_simulated = device.channel_count, device.is_simulated
+
+    def now(self) -> float:
+        return self._device.now()
+
+    def stim(self, channels: list[int], pulse: Pulse) -> float:
+        return self._ctx.stim(channels, pulse)
+
+    def observe(self, duration_s: float) -> SpikeWindow:
+        return self._ctx.observe(duration_s)
+
+    def start_recording(self, path: str) -> None:
+        self._device.start_recording(path)
+
+    def stop_recording(self) -> str | None:
+        return self._device.stop_recording()
+
+    def info(self) -> dict:
+        return self._device.info()
+
+    def close(self) -> None:
+        raise RuntimeError("the runner closes the device when the run ends; a template must not")
+
+
 class RunContext:
     """What a template sees while running: guarded stimulation, observation and event output.
 
@@ -37,7 +71,8 @@ class RunContext:
     def __init__(self, device: Device, config: TemplateConfig, guard: Guard,
                  on_event: Callable[[dict], None] | None = None,
                  should_stop: Callable[[], bool] | None = None):
-        self.device, self.config = device, config
+        self._device, self.config = device, config
+        self.device = GuardedDevice(device, self)
         self.ledger = guard
         self.events: list[dict] = []
         self._on_event, self._should_stop = on_event, should_stop
@@ -51,15 +86,19 @@ class RunContext:
 
     def stim(self, channels: list[int], pulse: Pulse) -> float:
         self._check_stop()
-        self.ledger.admit(self.device.now(), list(channels), pulse)   # raises before the device is touched
-        return self.device.stim(list(channels), pulse)
+        entry = self.ledger.admit(self._device.now(), list(channels), pulse)   # raises before the device is touched
+        try:
+            return self._device.stim(list(channels), pulse)
+        except Exception as e:
+            self.ledger.stim_failed(entry, e)
+            raise
 
     def observe(self, duration_s: float) -> SpikeWindow:
         self._check_stop()
-        return self.device.observe(duration_s)
+        return self._device.observe(duration_s)
 
     def emit(self, kind: str, **data) -> None:
-        event = {"kind": kind, "t_s": round(self.device.now(), 6), **data}
+        event = {"kind": kind, "t_s": round(self._device.now(), 6), **data}
         self.events.append(event)
         if self._on_event is not None:
             self._on_event(event)

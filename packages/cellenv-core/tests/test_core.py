@@ -98,3 +98,71 @@ def test_culture_budget_across_jobs_and_audit_in_result(tmp_path):
     assert verify_chain(audit) is None and man["safety"]["audit_head"] == audit[-1]["hash"]
     second = r.submit(StimResponse, **p)            # same culture, same day: budget already used
     assert second.state == JobState.REJECTED and "CULTURE_BUDGET" in second.error
+
+
+def _probe(body, backend=None, tmp_path=None):
+    """Run a one-off template whose run() is `body`; return the job, manifest and audit entries."""
+    from cellenv.template import Template, TemplateConfig
+
+    class Probe(Template):
+        id = "probe"
+        Config = TemplateConfig
+
+        def run(self, ctx):
+            return body(ctx) or {}
+    r = LocalRunner(backend or load_backend("sim"), str(tmp_path))
+    job = r.run_one(r.submit(Probe, baseline_s=0))
+    out = pathlib.Path(job.output_dir)
+    return (job, json.loads((out / "manifest.json").read_text()),
+            [json.loads(l) for l in (out / "audit.jsonl").read_text().splitlines()])
+
+
+def test_stimulating_through_ctx_device_is_guarded(tmp_path):
+    job, man, audit = _probe(lambda ctx: ctx.device.stim([1], Pulse(400, 50.0)), tmp_path=tmp_path / "over")
+    assert job.state is JobState.FAILED and job.error.startswith("SAFETY_ENVELOPE")
+    assert man["safety"]["denied"] == 1 and audit[-1]["kind"] == "deny"
+    job, man, audit = _probe(lambda ctx: ctx.device.stim([1], Pulse(200, 1.0)) and None, tmp_path=tmp_path / "ok")
+    assert job.state is JobState.COMPLETED and man["total_charge_nc"] == 0.4 and audit[-1]["kind"] == "stim"
+
+
+def test_ctx_device_keeps_the_interface_and_nothing_else(tmp_path):
+    from cellenv import Device
+
+    def body(ctx):
+        d = ctx.device
+        assert isinstance(d, Device) and d.is_simulated and d.channel_count == 64
+        assert d.observe(0.1).end_s == d.now() and d.info()["backend"] == "sim"
+        assert not hasattr(d, "rng")               # the backend's own attributes are not passed on
+        with pytest.raises(RuntimeError):
+            d.close()
+    job, _, _ = _probe(body, tmp_path=tmp_path)
+    assert job.state is JobState.COMPLETED, job.error
+
+
+def test_device_failure_is_recorded_and_its_charge_stays_counted(tmp_path):
+    from cellenv.backends.sim import SimBackend, SimDevice
+
+    class Failing(SimDevice):
+        def stim(self, channels, pulse):
+            raise OSError("amplifier not responding")
+
+    class Backend(SimBackend):
+        def open(self, **options):
+            return Failing()
+    job, man, audit = _probe(lambda ctx: ctx.stim([1], Pulse(200, 1.0)), Backend(), tmp_path)
+    assert job.state is JobState.FAILED and "amplifier" in job.error
+    assert [e["kind"] for e in audit] == ["open", "stim", "stim_failed"]
+    assert audit[2]["stim_seq"] == audit[1]["seq"] and "amplifier" in audit[2]["error"]
+    assert man["safety"]["failed"] == 1 and man["total_charge_nc"] == 0.4
+
+
+def test_show_reports_an_audit_log_cut_short(tmp_path, capsys):
+    from cellenv.cli import main
+    r = LocalRunner(load_backend("sim"), str(tmp_path))
+    r.submit(StimResponse, channels=[1], trials=3, baseline_s=0)
+    job = r.run_all()[0]
+    assert main(["show", job.id, "--out", str(tmp_path)]) == 0
+    log = pathlib.Path(job.output_dir) / "audit.jsonl"
+    log.write_text("".join(log.read_text().splitlines(keepends=True)[:-1]))
+    assert main(["show", job.id, "--out", str(tmp_path)]) != 0
+    assert "BROKEN" in capsys.readouterr().out
