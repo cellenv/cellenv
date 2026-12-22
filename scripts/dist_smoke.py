@@ -83,6 +83,7 @@ def main() -> int:
     sh(cellenv, "run", "stim_response", "-P", "channels=[27,28]", "-P", "trials=5", "-P", "baseline_s=1", "--seed", "1",
        cwd=run_dir, env=env)
     sh(cellenv, "runs", cwd=run_dir, env=env)
+    sh(cellenv, "export", next((work / "runs").glob("stim_response-*")), "-o", "run.zip", cwd=run_dir, env=env)
     r = sh(cellenv, "run", "stim_response", "-P", "channels=[27]", "-P", "amplitude_ua=9", cwd=run_dir, env=env, check=False)
     if r.returncode != 2 or "Traceback" in r.stderr:
         sys.exit("dist-smoke: invalid parameters should exit 2 with a readable message")

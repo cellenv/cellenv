@@ -35,6 +35,7 @@
 | 스키마 오류는 큐에 넣지 않고 SPEC_INVALID | `Template.validate` | `test_schema_error_is_rejected_before_queue`, `test_validate_reports_spec_errors` | ✅ |
 | 같은 시드는 같은 결과 | sim 백엔드 | `test_same_seed_same_result` | ✅ |
 | 결과 폴더 `cellenv-result/1` (manifest, 파일별 sha256) | `LocalRunner` | `test_job_runs_to_completion_with_results_and_audit_trail` | ✅ |
+| 결과를 RO-Crate로 내보내고, 매니페스트와 다르면 거절 (`cellenv export`) | `cellenv.crate` | `test_crate.py`, `make crate-check` (공식 검증 도구) | ✅ |
 | 같은 템플릿이 벤더 어댑터에서도 실행 | 어댑터 패키지 (저장소 밖) | 어댑터 저장소에서 검증 | ⏸ 어댑터를 분리하면서 이 저장소의 추적 대상에서 뺐다 |
 | 취소는 다음 반복 경계에서 멈추고 기록 유지 | `RunControl` | `test_cancel_stops_at_next_boundary_and_keeps_records`, `test_cancel_running_job_keeps_partial_records` | ✅ |
 | `cellenv.Client`, `cellenv login/check/submit/jobs/download` | `cellenv/client.py`, `cli.py` | `test_submit_sends_token_and_idempotency_key`, `test_errors_carry_status_and_message` | ✅ |

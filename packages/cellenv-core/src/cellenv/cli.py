@@ -10,6 +10,7 @@ Local (no server needed):
   cellenv init backend my-device                        a new device backend package
   cellenv runs                                          past local runs
   cellenv show <run>                                    a run's result, files and audit chain
+  cellenv export <run>                                  a run as an RO-Crate, to share or deposit
   cellenv doctor                                        check the installation
 
 Server:
@@ -370,6 +371,24 @@ def cmd_show(a) -> int:
     return EXIT_OK if bad is None else EXIT_FAILED
 
 
+def cmd_export(a) -> int:
+    from .crate import export_crate
+    d = _find_run(a.run, a.out)
+    dest = Path(a.output or f"{d.resolve().name}.crate.zip")
+    try:
+        export_crate(d, dest, license=a.license, authors=a.author)
+    except FileExistsError as e:
+        raise UsageError(f"{e}; choose another name with -o") from None
+    except (OSError, ValueError, KeyError) as e:
+        print(f"cellenv: not exported: {e}", file=sys.stderr)
+        return EXIT_FAILED
+    print(f"wrote {dest}")
+    if not a.license:
+        print("note: no --license was given, and the crate says so; others cannot reuse the data without one",
+              file=sys.stderr)
+    return EXIT_OK
+
+
 def cmd_env(a) -> int:
     """What software is here, and what changed since a recorded environment.
 
@@ -582,6 +601,13 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("show", parents=[js, out], help="show a local run: result, safety, audit chain")
     s.add_argument("run", help="job id (or its first characters) or a run folder")
     s.set_defaults(fn=cmd_show)
+    s = sub.add_parser("export", parents=[out], help="write a local run as an RO-Crate, to share or deposit")
+    s.add_argument("run", help="job id (or its first characters) or a run folder")
+    s.add_argument("-o", "--output", metavar="PATH", help="a .zip, or a folder (default: <run folder>.crate.zip here)")
+    s.add_argument("--license", metavar="URL", help="the licence of the data, e.g. https://spdx.org/licenses/CC-BY-4.0")
+    s.add_argument("--author", action="append", metavar="NAME",
+                   help='who to credit, optionally with an ORCID iD: "Ada Lovelace (0000-0002-1825-0097)". Repeatable')
+    s.set_defaults(fn=cmd_export)
     s = sub.add_parser("init", help="write a new template or backend package, ready to run")
     s.add_argument("kind", choices=["template", "backend"])
     s.add_argument("name", help="package name, e.g. burst-protocol")

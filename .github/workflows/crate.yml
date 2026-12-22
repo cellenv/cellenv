@@ -1,0 +1,21 @@
+name: crate
+
+# Kept out of core-ci because the validator reads the RO-Crate context from w3id.org.
+on:
+  pull_request:
+    paths: ["packages/cellenv-core/src/cellenv/crate.py", "packages/cellenv-core/src/cellenv/runner.py",
+            "packages/cellenv-core/src/cellenv/terms.json", "scripts/check_crate.py", ".github/workflows/crate.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --all-packages
+      - run: make crate-check

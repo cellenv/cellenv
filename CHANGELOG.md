@@ -34,6 +34,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   (NCBITaxon, Cellosaurus RRID, Cell Ontology). `cellenv run --species --cell-line --cell-type`,
   `cellenv-server culture add` and `culture describe`, `PUT /api/v1/cultures/{id}/description`, and the console's
   culture page. Optional, recorded under `culture` in the manifest, and never read by the guard.
+- `cellenv export RUN`: a finished run as an RO-Crate (1.3, Process Run Crate 0.6), so a data repository or another
+  tool can read what ran, how it ended and what was in the dish. The package is checked against its manifest first,
+  and one that does not match is not exported.
 - `cellenv terms`: what the measured fields of a result mean, their units, and definitions of the ideas no
   ontology we use has a term for. `make terms-check` compares the identifiers with the releases they come from.
 - **A template can run in a process of its own**, which holds no device, guard, budget or audit log: `cellenv run

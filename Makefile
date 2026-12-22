@@ -1,4 +1,4 @@
-.PHONY: terms-check docs docs-serve notebooks verify contracts properties sbom lab-up lab-check lab-notebook lab-logs lab-down examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
+.PHONY: crate-check terms-check docs docs-serve notebooks verify contracts properties sbom lab-up lab-check lab-notebook lab-logs lab-down examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -81,6 +81,9 @@ versions:  ## all package versions agree (bump: python3 scripts/check_versions.p
 	python3 scripts/check_versions.py
 terms-check: ## every ontology identifier in cellenv/terms.json exists in the release it names (downloads them)
 	uv run python scripts/check_terms.py
+
+crate-check: ## what `cellenv export` writes is a valid RO-Crate (fetches the community's validator)
+	uv run python scripts/check_crate.py
 
 contracts: ## the frozen surface still holds (docs/compatibility.md; --update records an addition)
 	uv run python scripts/check_contracts.py
