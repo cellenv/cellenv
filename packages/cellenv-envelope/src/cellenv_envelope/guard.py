@@ -24,6 +24,7 @@ class Guard:
         self.total_charge_nc = 0.0
         self._last_stim_s: dict[int, float] = {}
         self.denied = 0
+        self.failed = 0                 # admitted, but the device raised
         self.audit.append({"kind": "open", "culture": culture_id, "health": health,
                            "policy": {"id": policy.id, "version": policy.version, "digest": policy.digest}})
 
@@ -47,8 +48,11 @@ class Guard:
         if cap is not None:
             used = self.store.charge_on(self.culture_id, self.clock())
             if used + added > cap + 1e-9:
-                return Decision.deny("CULTURE_BUDGET", f"culture {self.culture_id} would reach {used + added:.1f} nC today (> {cap:.1f})")
+                return self._over_culture_budget(used + added, cap)
         return Decision.ok()
+
+    def _over_culture_budget(self, would_reach: float, cap: float) -> Decision:
+        return Decision.deny("CULTURE_BUDGET", f"culture {self.culture_id} would reach {would_reach:.1f} nC today (> {cap:.1f})")
 
     # ---- decision + record; raises on deny, so a denied pulse never reaches the device ----
     def admit(self, t_s: float, channels: list[int], pulse: Pulse) -> dict:
@@ -56,20 +60,35 @@ class Guard:
         d = self.check(t_s, channels, pulse)
         rec = {"t_s": round(t_s, 6), "channels": channels, "width_us": pulse.width_us,
                "amplitude_ua": pulse.amplitude_ua}
+        added = pulse.charge_nc * len(channels)
+        if d.allowed:
+            # check() read the culture's budget; another process may have spent it since, so the store decides
+            # again as it records.
+            now, cap = self.clock(), self.policy.max_charge_per_culture_day_nc
+            if not self.store.spend(self.culture_id, now, added, cap):
+                d = self._over_culture_budget(self.store.charge_on(self.culture_id, now) + added, cap)
         if not d.allowed:
             self.denied += 1
             self.audit.append({"kind": "deny", "code": d.code, "reason": d.reason, **rec})
             raise EnvelopeViolation(d)
-        added = pulse.charge_nc * len(channels)
         for c in channels:
             self._last_stim_s[c] = t_s
         self.total_charge_nc += added
-        self.store.add(self.culture_id, self.clock(), added)
         return self.audit.append({"kind": "stim", "charge_nc": round(added, 4), **rec})
+
+    def stim_failed(self, entry: dict, error: BaseException) -> dict:
+        """Record that the device raised on an admitted pulse (`entry` is what `admit` returned).
+
+        The charge stays counted: a device that raised may still have delivered some or all of the pulse, and
+        a budget that is given back on an error is one a failing device can overrun."""
+        self.failed += 1
+        return self.audit.append({"kind": "stim_failed", "stim_seq": entry["seq"],
+                                  "error": f"{type(error).__name__}: {error}"})
 
     @property
     def entries(self) -> list[dict]:
-        """Delivered stimulations only (the stim ledger)."""
+        """Admitted stimulations only (the stim ledger). One the device then failed on is still here, and has
+        a `stim_failed` entry in the audit log naming its `seq`."""
         return [e for e in self.audit.entries if e["kind"] == "stim"]
 
     # ---- gateway-side dry run of a planned schedule ----

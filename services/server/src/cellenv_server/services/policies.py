@@ -122,7 +122,8 @@ class Policies:
         version = f"v{n}"
         display = name or (current["name"] if current else (scope.split(":", 1)[1] if ":" in scope else "Lab"))
         row = self._insert(scope, display, p, status="pending", proposed_by=user["id"], reason=reason, version=version)
-        self.audit.append("policy", "record", f"{display} {version} proposed by {user['name']}: {reason}",
+        self.audit.append("policy", "record", f"{display} {version} proposed by {user['name']}: {reason}"
+                          + "".join(f" [warning: {w}]" for w in p.warnings()),
                           policy_id=row["id"], scope=scope, digest=row["digest"])
         return row
 

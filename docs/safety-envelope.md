@@ -32,7 +32,7 @@ server, in each device agent and in `cellenv run`.
 | `max_charge_per_run_nc` | 5000 | Charge over one run, nC (width × amplitude × channels) |
 | `max_charge_per_culture_day_nc` | none | Charge per culture per day, across jobs and users |
 | `blocked_channels` | [] | Never stimulated |
-| `health_tiers` | [[0, 1]] | `[min_health, scale]` pairs: amplitude and charge limits are multiplied by the scale of the highest tier at or below the culture's health. A scale of 0 stops stimulation |
+| `health_tiers` | [[0, 1]] | `[min_health, scale]` pairs: amplitude and charge limits are multiplied by the scale of the highest tier at or below the culture's health. A scale of 0 stops stimulation. A scale that falls as health rises is accepted with a warning |
 
 Missing fields take the defaults; unknown fields are an error. The JSON Schema is [proto/v1/envelope.schema.json](https://github.com/cellenv/cellenv/blob/main/proto/v1/envelope.schema.json).
 
@@ -65,11 +65,28 @@ Codes are a stable contract: the console, agents and other tools switch on them.
    `EnvelopeViolation`; the run ends as `FAILED` with `SAFETY_ENVELOPE`. On a server, the device agent checks
    again against its own limits, so a compromised server cannot widen them.
 
+`ctx.device.stim` goes through the same gate as `ctx.stim`. This stops a mistake, not an attack: a template is
+Python running in the same process as the guard, and code that sets out to get around it can. Run only templates
+you trust, as you would any other code on the machine that controls the device.
+
+`max_charge_per_culture_day_nc` holds across processes that share one ledger file: the cap is checked and the
+charge recorded under a file lock. It is not shared between machines. A lab server sends one job at a time to a
+culture, and each device agent keeps its own ledger.
+
 ## Audit log
 
 Each admit and deny is appended to an `AuditLog`: `seq`, `prev` (hash of the previous entry), the record,
 and `hash`. With a key (`CELLENV_AUDIT_KEY` on the server), each entry is HMAC-signed. `verify_chain` returns
 the first bad entry; `cellenv show` and `cellenv-envelope verify` print it.
+
+If the device raises on an admitted pulse, a `stim_failed` entry follows with the `seq` of the pulse
+(`stim_seq`) and the error. The charge stays counted, because the device may have delivered part of it.
+
+A chain cannot show that entries were cut from its end. The manifest's `audit_head` can, so `cellenv show`, the
+server and `cellenv-envelope verify` (with a `manifest.json` beside the log, or `--head`) compare the two. The
+manifest itself is not signed: someone who can rewrite both files, and has the key or finds the log unsigned,
+can still make them agree. Where that matters, copy each run's `audit_head` somewhere the machine cannot rewrite,
+and keep `CELLENV_AUDIT_KEY` out of the data folder.
 
 See [examples/03_safety_envelope.py](https://github.com/cellenv/cellenv/blob/main/examples/03_safety_envelope.py) for all of this in thirty lines.
 A way around any of these checks is a security issue: report it as [SECURITY.md](https://github.com/cellenv/cellenv/blob/main/SECURITY.md) describes.

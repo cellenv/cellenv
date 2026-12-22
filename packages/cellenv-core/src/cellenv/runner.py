@@ -149,7 +149,7 @@ class LocalRunner:
             "safety": {"policy": {"id": guard.base_policy.id, "version": guard.base_policy.version,
                                   "digest": guard.base_policy.digest},
                        "culture": self.culture_id, "health": self.health,
-                       "denied": guard.denied, "audit_head": guard.audit.head},
+                       "denied": guard.denied, "failed": guard.failed, "audit_head": guard.audit.head},
             "files": [{"name": p.name, "bytes": p.stat().st_size, "sha256": _sha256(p)} for p in artifacts],
         }
         (out / "manifest.json").write_text(json.dumps(manifest, indent=1))

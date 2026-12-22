@@ -265,3 +265,12 @@ def test_environment_reports_the_gateway_and_its_devices(client):
     devices = {d["id"]: d for d in env["devices"]}
     assert devices, "a fresh lab registers its simulator"
     assert all("digest" in d for d in devices.values())
+
+
+def test_result_whose_audit_log_lost_its_end_is_reported(client, tmp_path):
+    job = submit(client, SR).json()
+    assert wait(client, job["id"])["state"] == "COMPLETED"
+    log = next((tmp_path / "data").rglob(f"*{job['id']}/audit.jsonl"))
+    log.write_text("".join(log.read_text().splitlines(keepends=True)[:-1]))
+    chain = client.get(f"/api/v1/jobs/{job['id']}/results").json()["job_chain"]
+    assert not chain["ok"] and chain["broken_at"] == chain["entries"]

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import math
+import warnings
 from dataclasses import asdict, dataclass, field, fields, replace
 
 from .decision import Decision, EnvelopeViolation
@@ -88,6 +90,14 @@ class Policy:
                  f"max_amplitude_ua above the {self.max_amplitude_ua:g} uA this policy states")
             need(min_h not in seen, f"health tier threshold {min_h} appears twice")
             seen.add(min_h)
+
+    def warnings(self) -> list[str]:
+        """What is valid here but probably not meant. SPEC section 5 accepts tiers whose scale falls as health
+        rises, so this is said rather than refused."""
+        tiers = sorted(self.health_tiers)
+        return [f"policy {self.id!r}: health {lo:g} allows scale {s_lo:g} but health {hi:g} only {s_hi:g}, "
+                f"so a less healthy culture may be stimulated harder"
+                for (lo, s_lo), (hi, s_hi) in itertools.pairwise(tiers) if s_hi < s_lo]
 
     # ---- single-stim checks (stateless) ----
     def check_channels_d(self, channels: list[int]) -> Decision:
@@ -184,7 +194,10 @@ class Policy:
     @classmethod
     def load(cls, path: str) -> Policy:
         with open(path) as f:
-            return cls.from_dict(json.load(f))
+            p = cls.from_dict(json.load(f))
+        for w in p.warnings():
+            warnings.warn(w, stacklevel=2)
+        return p
 
     @property
     def digest(self) -> str:

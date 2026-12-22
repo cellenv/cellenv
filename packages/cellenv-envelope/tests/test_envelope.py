@@ -1,4 +1,5 @@
 import json
+import multiprocessing
 
 import pytest
 
@@ -106,3 +107,88 @@ def test_policy_written_before_the_rename_still_loads():
     import pytest
     with pytest.raises(ValueError):
         Policy.from_dict({"spec": "other-envelope/1"})
+
+
+def _spend_all(path, start, admitted):
+    g = Guard(Policy(max_charge_per_culture_day_nc=10.0), "c", store=CultureStore(path))
+    start.wait()
+    n = 0
+    for i in range(40):
+        try:
+            g.admit(i * 1.0, [1], P)               # 0.4 nC each: 25 fit in the day, for everyone together
+            n += 1
+        except EnvelopeViolation as e:
+            assert e.decision.code == "CULTURE_BUDGET"
+    admitted.put(n)
+
+
+def test_culture_budget_holds_across_processes(tmp_path):
+    ctx = multiprocessing.get_context("spawn")
+    path, start, admitted = str(tmp_path / "c.jsonl"), ctx.Barrier(3), ctx.Queue()
+    procs = [ctx.Process(target=_spend_all, args=(path, start, admitted)) for _ in range(3)]
+    for p in procs:
+        p.start()
+    total = sum(admitted.get(timeout=60) for _ in procs)
+    for p in procs:
+        p.join(60)
+        assert p.exitcode == 0
+    assert total == 25
+    assert len((tmp_path / "c.jsonl").read_text().splitlines()) == 25
+
+
+def test_open_stores_see_each_others_charge(tmp_path):
+    path = str(tmp_path / "c.jsonl")
+    pol = Policy(max_charge_per_culture_day_nc=1.0)
+    a, b = (Guard(pol, "c", store=CultureStore(path)) for _ in range(2))
+    a.admit(0, [1, 2], P)                          # 0.8 nC, after b had opened the file
+    with pytest.raises(EnvelopeViolation) as e:
+        b.admit(0, [3], P)
+    assert e.value.decision.code == "CULTURE_BUDGET"
+    assert b.audit.entries[-1]["kind"] == "deny" and b.total_charge_nc == 0
+
+
+def test_budget_spent_between_check_and_record_is_denied():
+    class Contested(CultureStore):
+        def spend(self, culture, wall_ts, charge_nc, cap_nc=None):
+            self.add(culture, wall_ts, 1.0)        # someone else gets there after check() said yes
+            return super().spend(culture, wall_ts, charge_nc, cap_nc)
+    g = Guard(Policy(max_charge_per_culture_day_nc=1.0), "c", store=Contested())
+    with pytest.raises(EnvelopeViolation) as e:
+        g.admit(0, [1], P)
+    assert e.value.decision.code == "CULTURE_BUDGET" and g.entries == [] and g.denied == 1
+
+
+def test_store_survives_a_last_line_without_newline(tmp_path):
+    path = tmp_path / "c.jsonl"
+    CultureStore(str(path)).add("c", 0.0, 1.0)
+    path.write_text(path.read_text().rstrip("\n"))
+    CultureStore(str(path)).add("c", 0.0, 2.0)
+    assert CultureStore(str(path)).charge_on("c", 0.0) == 3.0
+
+
+def test_tiers_that_fall_as_health_rises_are_accepted_with_a_warning(tmp_path):
+    # SPEC section 5: accepted, and an implementation may warn.
+    body = {"id": "odd", "health_tiers": [[0.0, 1.0], [0.5, 0.2]]}
+    assert "less healthy" in Policy.from_dict(body).warnings()[0]
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps(body))
+    with pytest.warns(UserWarning, match="less healthy"):
+        Policy.load(str(f))
+    assert Policy(health_tiers=((0.0, 0.0), (0.5, 0.5), (0.8, 1.0))).warnings() == []
+
+
+def test_entries_missing_from_the_end_are_caught_with_the_head(tmp_path, capsys):
+    from cellenv_envelope.cli import main
+    g = Guard(Policy(), "c1")
+    for i in range(3):
+        g.admit(i * 1.0, [1], P)
+    log, head = g.audit.entries, g.audit.head
+    assert verify_chain(log, head=head) is None
+    assert verify_chain(log[:-1]) is None          # what is left still links up
+    assert verify_chain(log[:-1], head=head) == 3
+    assert verify_chain([], head=head) == 0
+    (tmp_path / "audit.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log[:-1]))
+    assert main(["verify", str(tmp_path / "audit.jsonl")]) == 0
+    (tmp_path / "manifest.json").write_text(json.dumps({"safety": {"audit_head": head}}))
+    assert main(["verify", str(tmp_path / "audit.jsonl")]) == 1
+    assert "recorded head" in capsys.readouterr().out

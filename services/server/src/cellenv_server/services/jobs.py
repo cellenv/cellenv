@@ -531,7 +531,8 @@ class Jobs:
         head = None
         if audit_file.exists():
             entries = [json.loads(line) for line in audit_file.read_text().splitlines() if line.strip()]
-            bad = verify_chain(entries, self.s.audit_key_bytes if entries and "sig" in entries[0] else None)
+            bad = verify_chain(entries, self.s.audit_key_bytes if entries and "sig" in entries[0] else None,
+                               (manifest.get("safety") or {}).get("audit_head"))
             head = entries[-1]["hash"] if entries else None
             if bad is not None:
                 state, code, error = "FAILED", "AUDIT_BROKEN", f"AUDIT_BROKEN: per-pulse audit chain breaks at seq {bad}"
@@ -642,7 +643,7 @@ class Jobs:
                 "audit": audit_rows, "job_chain": self.verify_job_chain(job_id)}
 
     def verify_job_chain(self, job_id: str) -> dict | None:
-        job = self.db.one("SELECT output_dir FROM jobs WHERE id=?", (job_id,))
+        job = self.db.one("SELECT output_dir, manifest FROM jobs WHERE id=?", (job_id,))
         if not job or not job["output_dir"]:
             return None
         p = Path(job["output_dir"]) / "audit.jsonl"
@@ -650,7 +651,8 @@ class Jobs:
             return None
         entries = [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
         signed = bool(entries) and "sig" in entries[0]
-        bad = verify_chain(entries, self.s.audit_key_bytes if signed else None)
+        bad = verify_chain(entries, self.s.audit_key_bytes if signed else None,
+                           ((job["manifest"] or {}).get("safety") or {}).get("audit_head"))
         return {"ok": bad is None, "broken_at": bad, "entries": len(entries), "signed": signed,
                 "head": entries[-1]["hash"] if entries else None,
                 "allowed": sum(1 for e in entries if e.get("kind") == "stim"),

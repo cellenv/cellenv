@@ -87,8 +87,8 @@ def run(self, ctx):
     return {"pairs": cfg.pairs}
 ```
 
-- Only use `ctx`: `stim`, `observe`, `emit`, `progress`, `config`. Never reach the device directly; that
-  would bypass the envelope.
+- Only use `ctx`: `stim`, `observe`, `emit`, `progress`, `config`. `ctx.device` is the same guarded
+  path with the rest of the `Device` interface; a backend's own extra methods are not reachable from it.
 - `observe` advances time. Wait with `ctx.observe(seconds)`, not `time.sleep`.
 - A cancel or an expired lease takes effect at the next `stim` or `observe`. Keep each `observe` short
   (about a second) in long recordings so a cancel is prompt.

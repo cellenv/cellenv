@@ -54,6 +54,12 @@
 | 장비 에이전트가 hello로 장비 상한을 보고하면 정책 층이 됨 | `cellenv_protocol` | `test_agent_runs_a_job_and_uploads_a_verified_result` | ✅ |
 | JSON 스키마를 `proto/v1/envelope.schema.json`으로 공개 | `scripts/gen_proto.py` | `make proto-check` | ✅ |
 
+| 템플릿이 `ctx.device`로 자극해도 정책 검사를 거침 | `GuardedDevice` | `test_stimulating_through_ctx_device_is_guarded`, `test_ctx_device_keeps_the_interface_and_nothing_else` | ✅ |
+| 같은 예산 파일을 쓰는 여러 프로세스가 합쳐서 하루 상한을 지킴 | `CultureStore.spend` | `test_culture_budget_holds_across_processes`, `test_budget_spent_between_check_and_record_is_denied` | ✅ (Linux에서 확인) |
+| 장비가 자극 중 실패하면 따로 기록하고 전하량은 유지 | `Guard.stim_failed` | `test_device_failure_is_recorded_and_its_charge_stays_counted` | ✅ |
+| 감사 로그 끝이 잘리면 `audit_head`와 대조해 발견 | `verify_chain(head=)` | `test_entries_missing_from_the_end_are_caught_with_the_head`, `test_show_reports_an_audit_log_cut_short` | ✅ |
+| 건강이 나쁠수록 상한이 높아지는 정책은 경고 | `Policy.warnings` | `test_tiers_that_fall_as_health_rises_are_accepted_with_a_warning` | ✅ |
+
 ### 연구실 서버 (Part A 중 한 연구실 범위)
 
 | 요구사항 | 구현 | 검증 | 상태 |

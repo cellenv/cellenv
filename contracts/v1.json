@@ -504,6 +504,10 @@
        "version": {
         "kind": "attribute"
        },
+       "warnings": {
+        "kind": "method",
+        "params": []
+       },
        "width_step_us": {
         "kind": "attribute"
        }
@@ -1188,6 +1192,53 @@
       "kind": "class",
       "members": {}
      },
+     "GuardedDevice": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "device",
+         "ctx"
+        ]
+       },
+       "close": {
+        "kind": "method",
+        "params": []
+       },
+       "info": {
+        "kind": "method",
+        "params": []
+       },
+       "now": {
+        "kind": "method",
+        "params": []
+       },
+       "observe": {
+        "kind": "method",
+        "params": [
+         "duration_s"
+        ]
+       },
+       "start_recording": {
+        "kind": "method",
+        "params": [
+         "path"
+        ]
+       },
+       "stim": {
+        "kind": "method",
+        "params": [
+         "channels",
+         "pulse"
+        ]
+       },
+       "stop_recording": {
+        "kind": "method",
+        "params": []
+       }
+      }
+     },
      "RunContext": {
       "kind": "class",
       "members": {
@@ -1290,6 +1341,7 @@
     "names": [
      "C",
      "Cancelled",
+     "GuardedDevice",
      "RunContext",
      "Template",
      "TemplateConfig",
@@ -1350,6 +1402,15 @@
        "snapshot": {
         "kind": "method",
         "params": []
+       },
+       "spend": {
+        "kind": "method",
+        "params": [
+         "culture",
+         "wall_ts",
+         "charge_nc",
+         "cap_nc?"
+        ]
        }
       }
      },
@@ -1437,6 +1498,13 @@
         "kind": "method",
         "params": [
          "schedule"
+        ]
+       },
+       "stim_failed": {
+        "kind": "method",
+        "params": [
+         "entry",
+         "error"
         ]
        }
       }
@@ -1592,6 +1660,10 @@
        "version": {
         "kind": "attribute"
        },
+       "warnings": {
+        "kind": "method",
+        "params": []
+       },
        "width_step_us": {
         "kind": "attribute"
        }
@@ -1624,7 +1696,8 @@
       "kind": "function",
       "params": [
        "entries",
-       "key?"
+       "key?",
+       "head?"
       ]
      },
      "effective": {
@@ -1662,7 +1735,8 @@
       "kind": "function",
       "params": [
        "entries",
-       "key?"
+       "key?",
+       "head?"
       ]
      }
     },
@@ -1714,14 +1788,16 @@
       "kind": "function",
       "params": [
        "entries",
-       "key?"
+       "key?",
+       "head?"
       ]
      },
      "verify_chain": {
       "kind": "function",
       "params": [
        "entries",
-       "key?"
+       "key?",
+       "head?"
       ]
      }
     },
@@ -1882,6 +1958,13 @@
         "params": [
          "schedule"
         ]
+       },
+       "stim_failed": {
+        "kind": "method",
+        "params": [
+         "entry",
+         "error"
+        ]
        }
       }
      }
@@ -2022,6 +2105,10 @@
        "version": {
         "kind": "attribute"
        },
+       "warnings": {
+        "kind": "method",
+        "params": []
+       },
        "width_step_us": {
         "kind": "attribute"
        }
@@ -2151,6 +2238,15 @@
        "snapshot": {
         "kind": "method",
         "params": []
+       },
+       "spend": {
+        "kind": "method",
+        "params": [
+         "culture",
+         "wall_ts",
+         "charge_nc",
+         "cap_nc?"
+        ]
        }
       }
      }
