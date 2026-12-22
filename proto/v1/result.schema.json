@@ -142,6 +142,10 @@
           "minimum": 0,
           "description": "admitted pulses with no word from the device: the process stopped during them"
         },
+        "isolated": {
+          "type": "boolean",
+          "description": "the template ran in a process of its own"
+        },
         "audit_head": {
           "type": "string"
         }

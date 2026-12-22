@@ -102,6 +102,23 @@ def _template(name: str, files: list[str] | None):
         raise UsageError(str(e)) from None
 
 
+def _isolated_template(name: str, files: list[str] | None):
+    """As `_template`, but a file given with -t is never imported in this process."""
+    from .isolation import TemplateError, load_isolated_file
+    found = {}
+    for f in files or []:
+        try:
+            found.update({t.id: t for t in load_isolated_file(f)})
+        except (OSError, ValueError, TemplateError) as e:
+            raise UsageError(f"{f}: {e}") from None
+    tid, _, version = name.partition("@")
+    if tid not in found:
+        return _template(name, None)
+    if version and version != found[tid].version:
+        raise UsageError(f"template {tid!r} is at version {found[tid].version}, not {version}")
+    return found[tid]
+
+
 def cmd_templates(a) -> int:
     reg = _templates(a.template_file).REGISTRY
     infos = [t.info() for t in reg.values()]
@@ -168,13 +185,16 @@ def cmd_run(a) -> int:
 
     from .backends import load_backend
     from .envelope import CultureStore
+    from .isolation import TemplateError, TemplateParamsError
     from .runner import LocalRunner
 
-    tpl = _template(a.template, a.template_file)
+    tpl = (_isolated_template if a.isolate else _template)(a.template, a.template_file)
     params = parse_params(a.params, a.param)
     try:
         tpl.Config(**params)
-    except ValidationError as e:
+    except TemplateError as e:
+        raise UsageError(str(e)) from None
+    except (ValidationError, TemplateParamsError) as e:
         print(f"invalid parameters for {tpl.id}:", *_validation_lines(e), sep="\n", file=sys.stderr)
         print(f"see: cellenv schema {tpl.id}", file=sys.stderr)
         return EXIT_REJECTED
@@ -197,7 +217,7 @@ def cmd_run(a) -> int:
         store = CultureStore(str(Path(a.out) / "culture-charge.jsonl"))
     try:
         runner = LocalRunner(backend, a.out, device_options=opts, policy=policy, health=a.health,
-                             culture_id=a.culture, store=store)
+                             culture_id=a.culture, store=store, isolate=a.isolate)
     except ValueError as e:
         raise UsageError(str(e)) from None
     job = runner.submit(tpl, **params)
@@ -512,6 +532,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--health", type=float, default=1.0, help="culture health score 0-1; policies narrow limits as it drops")
     r.add_argument("--culture", default=UNNAMED_CULTURE,
                    help="culture id; its charge per day is kept in OUT/culture-charge.jsonl across runs")
+    r.add_argument("--isolate", action="store_true",
+                   help="run the template in its own process, without the device or the guard in reach; "
+                        "use it for a template you did not write")
     r.set_defaults(fn=cmd_run)
     s = sub.add_parser("runs", parents=[out], help="list local runs, newest first")
     s.add_argument("--limit", type=int, default=20)

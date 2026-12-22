@@ -65,9 +65,31 @@ Codes are a stable contract: the console, agents and other tools switch on them.
    `EnvelopeViolation`; the run ends as `FAILED` with `SAFETY_ENVELOPE`. On a server, the device agent checks
    again against its own limits, so a compromised server cannot widen them.
 
-`ctx.device.stim` goes through the same gate as `ctx.stim`. This stops a mistake, not an attack: a template is
-Python running in the same process as the guard, and code that sets out to get around it can. Run only templates
-you trust, as you would any other code on the machine that controls the device.
+`ctx.device.stim` goes through the same gate as `ctx.stim`. In one process that stops a mistake, not an attack: a
+template is Python running beside the guard, and code that sets out to get around it can.
+
+### Templates in a process of their own
+
+A device agent runs each template in a separate process, and so does `cellenv run --isolate` or
+`LocalRunner(isolate=True)`. That process has no device, guard, budget or audit log in it. It asks for a pulse
+over a pipe, and the runner decides and records. The results, events and audit log are the same either way, and
+`safety.isolated` in the manifest says which it was.
+
+| | One process | Its own process |
+| --- | --- | --- |
+| Template reaches for the device object, or replaces `Guard.check` | Can stimulate past the limits | Finds neither |
+| Template hangs or computes for minutes | A cancel waits for its next call | A cancel or an expired lease ends it at once, unless the device is in the middle of a call |
+| Template crashes the interpreter | The run is closed by `cellenv recover` | `FAILED` with `TEMPLATE_CRASHED`, and the runner goes on |
+| `CELLENV_*` environment variables (keys, tokens) | Readable | Not passed on |
+
+A cancel ends the template's process without running its `finally` blocks. Each call costs up to about a
+millisecond more on the simulator, and starting the process a few tenths of a second.
+
+It is not a sandbox. The template's process runs as the same operating-system user, so it can open that user's
+files, look at that user's other processes, and open a device that any program of that user could open. With
+`--isolate`, a file given with `-t` is never imported by the runner, but an installed template package is, so
+installing one is a decision to trust it. Against code you do not trust at all, also give the agent its own user
+or container.
 
 `max_charge_per_culture_day_nc` holds across processes that share one ledger file: the cap is checked and the
 charge recorded under a file lock. It is not shared between machines. A lab server sends one job at a time to a

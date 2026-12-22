@@ -92,6 +92,9 @@ def run(self, ctx):
 - `observe` advances time. Wait with `ctx.observe(seconds)`, not `time.sleep`.
 - A cancel or an expired lease takes effect at the next `stim` or `observe`. Keep each `observe` short
   (about a second) in long recordings so a cancel is prompt.
+- A device agent runs your template in [a process of its own](safety-envelope.md#templates-in-a-process-of-their-own).
+  Nothing changes if you keep to `ctx`: there is no `ctx.ledger`, and `print` goes to the agent's error output.
+  Try it with `cellenv run --isolate`. The class must be in a module or a file, not inside a function.
 - Return a small JSON-serialisable summary. Large data goes into events or the recording.
 
 ## Test it

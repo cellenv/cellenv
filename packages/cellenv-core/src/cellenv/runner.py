@@ -15,6 +15,7 @@ from cellenv_envelope.audit import GENESIS as _GENESIS
 from . import provenance
 from .device import Backend
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
+from .isolation import TemplateError, run_isolated, target_of
 from .template import Cancelled, RunContext, Template, firing_stats
 
 try:
@@ -53,7 +54,9 @@ class LocalRunner:
 
     def __init__(self, backend: Backend, out_root: str = "cellenv-runs", device_options: dict | None = None,
                  policy: Envelope | None = None, culture_id: str = "unassigned", health: float = 1.0,
-                 store: CultureStore | None = None, audit_key: bytes | None = None):
+                 store: CultureStore | None = None, audit_key: bytes | None = None, isolate: bool = False):
+        """`isolate` runs each template in a process of its own, without the device or the guard in reach
+        (`cellenv.isolation`)."""
         self.backend, self.out_root = backend, Path(out_root)
         self.device_options = device_options or {}
         self.queue: list[Job] = []
@@ -62,6 +65,7 @@ class LocalRunner:
         self.site_policy, self.culture_id, self.health = policy, culture_id, health
         self.store = store if store is not None else CultureStore()
         self.audit_key = audit_key
+        self.isolate = isolate
 
     def policy_for(self, template: type[Template]) -> Envelope:
         """Template envelope intersected with the site/lab policy: the strictest limit wins."""
@@ -77,14 +81,19 @@ class LocalRunner:
         return Guard(policy, self.culture_id, self.health, store=self.store,
                      audit=audit if audit is not None else AuditLog(self.audit_key))
 
+    def _isolated(self, template: type[Template]) -> bool:
+        return self.isolate or getattr(template, "isolated_target", None) is not None
+
     def submit(self, template: type[Template], **params) -> Job:
         job = Job(template, params)
         try:
-            template.Config(**params)
+            cfg = template.Config(**params)
+            if self._isolated(template):
+                target_of(template)                  # refused now if another process could not find it
         except Exception as e:                       # schema errors never reach the queue
             job.state, job.error = JobState.REJECTED, f"SPEC_INVALID: {e}"
             return job
-        plan = template().plan(template.Config(**params))
+        plan = template().plan(cfg)
         if plan is not None:                         # first safety check, before the queue
             d = self._guard(template).preflight(plan)
             if not d.allowed:
@@ -119,7 +128,8 @@ class LocalRunner:
             "cellenv_core": __version__, "device": {"backend": self.backend.name, "opened": False},
             "simulated": self.backend.name == "sim", "environment": provenance.environment(full=False),
             "started_at": time.time(),
-            "safety": {"policy": _policy_ref(self.policy_for(tpl)), "culture": self.culture_id, "health": self.health},
+            "safety": {"policy": _policy_ref(self.policy_for(tpl)), "culture": self.culture_id, "health": self.health,
+                       "isolated": self._isolated(tpl)},
         }
         with _RunLock(out):
             interrupt = self._execute(job, cfg, out, record, on_event, should_stop)
@@ -168,7 +178,10 @@ class LocalRunner:
                     device.start_recording(str(out / "recording"))
                     recording = True
                 pre = firing_stats(ctx.observe(cfg.baseline_s)) if cfg.baseline_s else None
-                result = tpl().run(ctx)
+                if self._isolated(tpl):
+                    result = run_isolated(tpl, cfg.model_dump(mode="json"), ctx)
+                else:
+                    result = tpl().run(ctx)
                 json.dumps(result)                  # a summary that cannot be written fails here, not at the end
                 summary = result
                 post = firing_stats(device.observe(cfg.baseline_s)) if cfg.baseline_s else None
@@ -179,7 +192,7 @@ class LocalRunner:
                 job.state = JobState.CANCELLED if job.error.startswith("CANCELLED") else JobState.FAILED
             except EnvelopeViolation as e:
                 job.state, job.error = JobState.FAILED, f"SAFETY_ENVELOPE: {e}"
-            except _DeviceOpenError as e:
+            except (_DeviceOpenError, TemplateError) as e:
                 job.state, job.error = JobState.FAILED, str(e)
             except Exception as e:
                 job.state, job.error = JobState.FAILED, f"{type(e).__name__}: {e}"

@@ -93,8 +93,9 @@ def main() -> int:
     shutil.copytree(ROOT / "examples", ex, ignore=shutil.ignore_patterns("__pycache__"))
     for name in ("01_quickstart.py", "02_custom_template.py", "03_safety_envelope.py"):
         sh(py, "-I", ex / name, cwd=run_dir, env=env)
-    sh(cellenv, "run", "paired_pulse", "-t", ex / "02_custom_template.py", "-P", "channels=[10]", "-P", "pairs=2",
-       cwd=run_dir, env=env)
+    for mode in ((), ("--isolate",)):
+        sh(cellenv, "run", "paired_pulse", "-t", ex / "02_custom_template.py", "-P", "channels=[10]", "-P", "pairs=2",
+           *mode, cwd=run_dir, env=env)
 
     # server + client
     port = free_port()

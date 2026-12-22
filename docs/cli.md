@@ -36,6 +36,7 @@ Commands that take a template accept both, merged in this order:
 | `--health X` | `1.0` | Culture health score, 0 to 1; health tiers in the policy narrow limits |
 | `--culture ID` | `unassigned` | Culture id for per-culture daily charge budgets |
 | `-t, --template-file FILE` | | Load templates from a Python file (repeatable) |
+| `--isolate` | off | Run the template in its own process, without the device or the guard in reach ([what that covers](safety-envelope.md#templates-in-a-process-of-their-own)). Use it for a template you did not write |
 | `--out DIR` | `cellenv-runs` | Where result packages go (`CELLENV_RUNS_DIR`) |
 | `--json` | | One JSON line instead of the readable summary |
 

@@ -72,6 +72,9 @@
 | 같은 `run_id`는 두 번 실행하지 않음 | `Agent._handle` | `test_an_assignment_that_comes_again_is_answered_and_not_run`, `test_a_second_assignment_cannot_slip_in_before_the_first_starts` | ✅ |
 | 숫자가 아닌 시각, 채널 중복, 정수가 아닌 채널, 장비에 없는 채널, 0~1 밖의 건강 점수 거부 | `Guard`, `LocalRunner` | `test_a_clock_that_is_not_a_number_is_denied`, `test_a_channel_twice_in_one_pulse_is_denied`, `test_a_channel_the_open_device_does_not_have_is_denied` 외 | ✅ |
 | CLI에서도 배양체 하루 예산이 실행을 넘어 합산 | `cellenv run --culture` | `test_cli_daily_cap_holds_from_one_run_to_the_next` | ✅ |
+| 분리된 템플릿은 장비, 안전 검사, 감사 기록에 닿지 못함 | `run_isolated` | `test_no_way_around_the_guard_reaches_the_device`, `test_secrets_of_the_runner_are_not_in_the_templates_environment` | 🟡 운영체제 사용자는 같음 |
+| 분리해도 결과, 이벤트, 감사 기록이 같음 | `run_isolated` | `test_a_built_in_template_gives_the_same_result_events_and_audit_log` | ✅ (시뮬레이터, 기본 템플릿 4종) |
+| 멈추거나 비정상 종료한 템플릿을 끝내고 기록을 남김 | `run_isolated` | `test_a_lease_ends_a_template_that_never_comes_back`, `test_a_template_that_fails_leaves_a_record` | ✅ |
 | 정지 요청은 다음 자극 전에 반영. 진행 중인 관찰은 끝까지 기다림 | `RunContext` | `test_cancel_stops_at_next_boundary_and_keeps_records` | 🟡 정지까지 걸리는 시간의 상한은 없음 |
 
 ### 연구실 서버 (Part A 중 한 연구실 범위)

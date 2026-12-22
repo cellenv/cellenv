@@ -30,6 +30,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
+- **A template can run in a process of its own**, which holds no device, guard, budget or audit log: `cellenv run
+  --isolate`, `LocalRunner(isolate=True)`. Code that got around the guard from inside the same process finds
+  nothing to get around, a hung template ends on a cancel or an expired lease, and a crash is recorded as
+  `TEMPLATE_CRASHED`. With `--isolate`, a `-t` file is not imported by the runner. It is not an operating-system
+  sandbox ([docs/safety-envelope.md](docs/safety-envelope.md)). The manifest says `safety.isolated`.
 - **A run leaves a record however it ends.** The audit log and events are written as they happen, each audit entry
   before the pulse it admits. A device that fails to open, close or stop recording, a summary that is not JSON,
   and Ctrl-C now end in a result package instead of an exception and an unexplained folder.
@@ -51,8 +56,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   repeats its `ack`, instead of stimulating the culture a second time. Two assignments arriving together can no
   longer both start.
 
+- A template file edited within a second of its last import could run as it was before the edit.
+
 ### Changed
 
+- **A device agent runs templates in a process of their own.** `--no-isolate` or `CELLENV_AGENT_ISOLATE=0` turns
+  it off. A template that used more than `ctx` offers fails there.
 - A run whose device cannot be closed, or whose recording cannot be stopped, is FAILED and not COMPLETED, because
   nobody has confirmed the state the device was left in. Its summary is kept.
 - `LocalRunner.run_one` refuses a job whose folder already holds a run, instead of writing over it.

@@ -32,8 +32,8 @@ class GuardedDevice:
     so the guard and a cancel apply here as they do to `ctx.stim`; the rest of the `Device` interface is passed
     on. Anything else the backend's object has is not reachable, because nothing here could check it.
 
-    This stops a mistake, not an attack: a template is Python in the same process, and code that sets out to
-    reach the device can. Run only templates you trust."""
+    In one process this stops a mistake, not an attack: a template is Python beside the guard, and code that sets
+    out to reach the device can. `LocalRunner(isolate=True)` runs it in a process that holds neither."""
 
     def __init__(self, device: Device, ctx: RunContext):
         self._device, self._ctx = device, ctx
