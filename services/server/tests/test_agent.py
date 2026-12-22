@@ -72,7 +72,7 @@ def wait_for(fn, timeout=30):
 def test_agent_runs_a_job_and_uploads_a_verified_result(server, tmp_path):
     c = httpx.Client(base_url=server)
     dev = c.post("/api/v1/devices", json={"name": "CL1-A", "kind": "cl1"}).json()
-    c.post("/api/v1/cultures", json={"label": "C-07", "device": "CL1-A"})
+    c.post("/api/v1/cultures", json={"label": "C-07", "device": "CL1-A", "species": "human"})
     agent = start_agent(server, dev["token"], tmp_path)
     try:
         wait_for(lambda: c.get("/api/v1/devices").json()[1]["status"] == "online")
@@ -83,6 +83,7 @@ def test_agent_runs_a_job_and_uploads_a_verified_result(server, tmp_path):
         job = r.json()
         done = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{job['id']}").json())["state"] in ("COMPLETED", "FAILED") and j)
         assert done["state"] == "COMPLETED", done["error"]
+        assert done["manifest"]["culture"]["species"]["id"] == "NCBITaxon:9606"      # it went to the agent and came back
         assert done["simulated"] and done["device_name"] == "CL1-A"   # sim backend behind a cl1 agent
         res = c.get(f"/api/v1/jobs/{job['id']}/results").json()
         assert res["job_chain"]["ok"] and res["job_chain"]["allowed"] == 4

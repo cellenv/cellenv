@@ -17,6 +17,7 @@ from .device import Backend
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .isolation import TemplateError, run_isolated, target_of
 from .template import Cancelled, RunContext, Template, firing_stats
+from .terms import describe_culture
 
 try:
     import fcntl
@@ -54,9 +55,11 @@ class LocalRunner:
 
     def __init__(self, backend: Backend, out_root: str = "cellenv-runs", device_options: dict | None = None,
                  policy: Envelope | None = None, culture_id: str = "unassigned", health: float = 1.0,
-                 store: CultureStore | None = None, audit_key: bytes | None = None, isolate: bool = False):
+                 store: CultureStore | None = None, audit_key: bytes | None = None, isolate: bool = False,
+                 culture_info: dict | None = None):
         """`isolate` runs each template in a process of its own, without the device or the guard in reach
-        (`cellenv.isolation`)."""
+        (`cellenv.isolation`). `culture_info` says what is in the dish (`cellenv.terms.describe_culture`); it goes
+        into the result and takes no part in what the guard decides."""
         self.backend, self.out_root = backend, Path(out_root)
         self.device_options = device_options or {}
         self.queue: list[Job] = []
@@ -66,6 +69,7 @@ class LocalRunner:
         self.store = store if store is not None else CultureStore()
         self.audit_key = audit_key
         self.isolate = isolate
+        self.culture_info = describe_culture(**culture_info) if culture_info else None
 
     def policy_for(self, template: type[Template]) -> Envelope:
         """Template envelope intersected with the site/lab policy: the strictest limit wins."""
@@ -131,6 +135,8 @@ class LocalRunner:
             "safety": {"policy": _policy_ref(self.policy_for(tpl)), "culture": self.culture_id, "health": self.health,
                        "isolated": self._isolated(tpl)},
         }
+        if self.culture_info:
+            record["culture"] = {"id": self.culture_id, **self.culture_info}
         with _RunLock(out):
             interrupt = self._execute(job, cfg, out, record, on_event, should_stop)
         _clear_run_marks(out)
@@ -295,6 +301,7 @@ def _write_package(out: Path, record: dict, state: JobState, error: str | None, 
         "template": record["template"], "params": record["params"], "cellenv_core": record["cellenv_core"],
         "device": record["device"], "simulated": record["simulated"], "environment": record["environment"],
         "started_at": record["started_at"], "ended_at": ended_at,
+        **({"culture": record["culture"]} if "culture" in record else {}),
         # What was admitted, which is what budgets count. What the device confirmed is under `safety`.
         "total_charge_nc": round(sum(e["charge_nc"] for e in stims.values()), 4),
         "safety": {**record["safety"],

@@ -35,6 +35,10 @@ ENVELOPE = {
     "x-reason-codes": list(CODES),
 }
 
+TERM = {"type": "object", "required": ["name", "id"],
+        "properties": {"name": {"type": ["string", "null"]},
+                       "id": {"type": ["string", "null"], "description": "NCBITaxon, RRID (Cellosaurus) or CL identifier"}}}
+
 RESULT = {
     "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "cellenv/v1/result.schema.json",
     "title": "cellenv-result/1 manifest.json", "type": "object",
@@ -54,6 +58,8 @@ RESULT = {
                                        "implementation": {"type": "string"},
                                        "cellenv": {"type": "object"},
                                        "component_count": {"type": "integer", "minimum": 0}}},
+        "culture": {"type": "object", "required": ["id"], "description": "what was in the dish, as the lab described it (cellenv terms)",
+                    "properties": {"id": {"type": "string"}, "species": TERM, "cell_line": TERM, "cell_type": TERM}},
         "simulated": {"type": "boolean"}, "started_at": {"type": "number"}, "ended_at": {"type": "number"},
         "total_charge_nc": {"type": "number", "minimum": 0},
         "safety": {"type": "object", "required": ["policy", "culture", "audit_head"],

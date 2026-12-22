@@ -115,3 +115,18 @@ def test_a_cancel_reaches_a_template_that_is_not_calling_anything(agent, tmp_pat
     agent._run(assign(template="stuck", version=stuck.version, params={"baseline_s": 0}))
     assert json.loads((agent.outbox / "r1.json").read_text())["state"] == "CANCELLED"
     assert time.monotonic() - started < 20
+
+
+# ---------- what is in the dish ----------
+
+@pytest.mark.parametrize("sent,recorded", [
+    ({"species": {"name": "Homo sapiens", "id": "NCBITaxon:9606"}, "from_a_newer_gateway": 1},
+     {"id": "C-1", "species": {"name": "Homo sapiens", "id": "NCBITaxon:9606"}}),
+    (None, None),
+    ({"species": {"name": "x", "id": "nonsense"}}, None),
+    ("nonsense", None),
+])
+def test_a_culture_description_is_recorded_or_left_out_and_never_stops_a_run(agent, sent, recorded):
+    agent._run(assign("r1", **({} if sent is None else {"culture": sent})))
+    got = json.loads((agent.outbox / "r1.json").read_text())
+    assert got["state"] == "COMPLETED" and got["manifest"].get("culture") == recorded

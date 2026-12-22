@@ -29,6 +29,8 @@ MESSAGES: dict[str, tuple[str, tuple[str, ...]]] = {
     "welcome":        ("gateway", ("device_id", "heartbeat_s")),
     "assign":         ("gateway", ("run_id", "job_id", "template", "version", "params", "culture_id", "health",
                                    "policy", "lease_until")),
+    # `culture` (species, cell_line, cell_type) is sent too when the culture has a description. An older agent
+    # ignores it.
     "upload":         ("gateway", ("run_id", "url")),
     "cancel":         ("gateway", ("run_id", "reason")),
     "received":       ("gateway", ("run_id",)),

@@ -1,0 +1,21 @@
+name: terms
+
+# The ontology releases are pinned, so this can only change its answer when the vocabulary or the check does.
+# It is kept out of core-ci because it downloads 20 MB from another project's repository.
+on:
+  pull_request:
+    paths: ["packages/cellenv-core/src/cellenv/terms.json", "scripts/check_terms.py", ".github/workflows/terms.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  identifiers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --all-packages
+      - run: make terms-check

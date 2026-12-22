@@ -84,6 +84,84 @@
         }
       }
     },
+    "culture": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "description": "what was in the dish, as the lab described it (cellenv terms)",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "species": {
+          "type": "object",
+          "required": [
+            "name",
+            "id"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "NCBITaxon, RRID (Cellosaurus) or CL identifier"
+            }
+          }
+        },
+        "cell_line": {
+          "type": "object",
+          "required": [
+            "name",
+            "id"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "NCBITaxon, RRID (Cellosaurus) or CL identifier"
+            }
+          }
+        },
+        "cell_type": {
+          "type": "object",
+          "required": [
+            "name",
+            "id"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "NCBITaxon, RRID (Cellosaurus) or CL identifier"
+            }
+          }
+        }
+      }
+    },
     "simulated": {
       "type": "boolean"
     },

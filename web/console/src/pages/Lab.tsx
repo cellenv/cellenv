@@ -4,6 +4,7 @@ import { useApi } from '../api/useApi'
 import { ago, time } from '../app/format'
 import { useMe } from '../app/Layout'
 import { Series } from '../components/charts/Series'
+import { DescriptionForm, DescriptionText } from '../components/experiment/CultureDescription'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { BudgetMeter } from '../components/safety/BudgetMeter'
 import { ROLE, t } from '../i18n'
@@ -44,7 +45,11 @@ export function Lab() {
           <thead><tr><th>{t('배양체', 'Culture')}</th><th>{t('장비', 'Device')}</th><th>{t('상태', 'Status')}</th><th>{t('건강 (최근 14회)', 'Health (last 14)')}</th><th>{t('오늘 예산', 'Budget today')}</th><th></th></tr></thead>
           <tbody>{cultures.data?.map((c) => (
             <tr key={c.id}>
-              <td><b>{c.label}</b> <SimulatedTag on={c.simulated} />{c.notes && <div className="small muted">{c.notes}</div>}</td>
+              <td><b>{c.label}</b> <SimulatedTag on={c.simulated} />{c.notes && <div className="small muted">{c.notes}</div>}
+                <div className="small"><DescriptionText d={c.description} /></div>
+                {can('culture.manage') && (
+                  <details className="small"><summary className="muted">{c.description ? t('설명 수정', 'Edit description') : t('종, 세포주 적기', 'Add species, cell line')}</summary>
+                    <DescriptionForm key={JSON.stringify(c.description)} d={c.description} label={c.label} onSave={(v) => run(api.describeCulture(c.id, v))} /></details>)}</td>
               <td>{devices.data?.find((d) => d.id === c.device_id)?.name}</td>
               <td><StatusBadge s={c.status} />{c.rest_until * 1000 > Date.now() && <div className="small muted">{t('휴식', 'Resting until')} ~{time(c.rest_until)}</div>}</td>
               <td style={{ width: 200 }}><b>{c.health === null ? '—' : c.health.toFixed(2)}</b>

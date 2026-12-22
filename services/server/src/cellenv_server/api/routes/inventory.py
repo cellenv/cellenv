@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from ...schemas import CultureCreate, CultureStatus, DeviceCreate, DeviceUpdate, UserCreate
+from cellenv.terms import CULTURE_FIELDS
+
+from ...schemas import CultureCreate, CultureDescription, CultureStatus, DeviceCreate, DeviceUpdate, UserCreate
 from ...services.inventory import InventoryError
 from ..deps import LabDep, User, require
 
@@ -52,7 +54,8 @@ def cultures(lab: LabDep, user: User, device: str | None = None, include_retired
 @router.post("/cultures", status_code=201)
 def add_culture(body: CultureCreate, lab: LabDep, user: dict = Depends(require("culture.manage"))) -> dict:
     try:
-        return lab.inventory.add_culture(body.label, body.device, body.plated_at, body.notes)
+        return lab.inventory.add_culture(body.label, body.device, body.plated_at, body.notes,
+                                         body.model_dump(include=set(CULTURE_FIELDS)))
     except InventoryError as e:
         raise _err(e) from None
 
@@ -62,6 +65,16 @@ def set_culture_status(culture_id: str, body: CultureStatus, lab: LabDep,
                        user: dict = Depends(require("culture.manage"))) -> dict:
     try:
         return lab.inventory.set_status(culture_id, body.status, user, body.note)
+    except InventoryError as e:
+        raise _err(e) from None
+
+
+@router.put("/cultures/{culture_id}/description")
+def describe_culture(culture_id: str, body: CultureDescription, lab: LabDep,
+                     user: dict = Depends(require("culture.manage"))) -> dict:
+    """Replace the species, cell line and cell type. They are recorded with each run and limit nothing."""
+    try:
+        return lab.inventory.describe(culture_id, body.model_dump(), user)
     except InventoryError as e:
         raise _err(e) from None
 

@@ -77,6 +77,17 @@
 | 멈추거나 비정상 종료한 템플릿을 끝내고 기록을 남김 | `run_isolated` | `test_a_lease_ends_a_template_that_never_comes_back`, `test_a_template_that_fails_leaves_a_record` | ✅ |
 | 정지 요청은 다음 자극 전에 반영. 진행 중인 관찰은 끝까지 기다림 | `RunContext` | `test_cancel_stops_at_next_boundary_and_keeps_records` | 🟡 정지까지 걸리는 시간의 상한은 없음 |
 
+### 배양체 설명과 용어
+
+| 요구사항 | 구현 | 검증 | 상태 |
+| --- | --- | --- | --- |
+| 배양체 설명이 있어도 없어도 결과와 감사 기록이 같음 (안전 판단에 쓰지 않음) | `LocalRunner(culture_info=)` | `test_a_description_is_recorded_and_changes_nothing_else` | ✅ |
+| 읽을 수 없는 설명은 기록에서 빼고 실행은 계속함 | `Agent._culture_info` | `test_a_culture_description_is_recorded_or_left_out_and_never_stops_a_run` | ✅ |
+| 실행마다 배정 당시의 설명을 유지 | `Jobs.provenance`, `assign` | `test_a_culture_description_reaches_the_result_and_each_run_keeps_its_own` | ✅ |
+| 종류가 다른 식별자, 서로 맞지 않는 이름과 식별자 거부 | `parse_term` | `test_what_cannot_be_right_is_refused` | ✅ |
+| 용어표의 모든 식별자가 명시한 온톨로지 배포판에 있음 | `terms.json` | `make terms-check` | ✅ |
+| 측정값 항목에는 모두 뜻과 단위가 있음 | `terms.json` | `test_every_mapped_field_exists_and_every_measured_one_is_mapped` | ✅ |
+
 ### 연구실 서버 (Part A 중 한 연구실 범위)
 
 | 요구사항 | 구현 | 검증 | 상태 |

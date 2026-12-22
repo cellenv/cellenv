@@ -1,0 +1,68 @@
+{
+ "format": "cellenv-terms/1",
+ "sources": {
+  "OBI": {"version": "2026-11-03", "url": "https://raw.githubusercontent.com/obi-ontology/obi/v2026-11-03/views/obi.obo", "covers": ["OBI", "NCBITaxon"]},
+  "CL": {"version": "2026-11-13", "url": "https://raw.githubusercontent.com/obophenotype/cell-ontology/v2026-11-13/cl.obo", "covers": ["CL"]},
+  "UO": {"version": "2026-10-12", "url": "https://raw.githubusercontent.com/bio-ontology-research-group/unit-ontology/v2026-10-12/uo.obo", "covers": ["UO"]},
+  "SOSA": {"version": "2017-10-19", "url": "https://raw.githubusercontent.com/w3c/sdw/7bd73ac1f7e19a252db2f68a6c0d6f96c0094687/ssn/integrated/sosa.ttl", "covers": ["sosa"]}
+ },
+ "species": [
+  {"name": "Homo sapiens", "id": "NCBITaxon:9606", "also": ["human"]},
+  {"name": "Mus musculus", "id": "NCBITaxon:10090", "also": ["mouse"]},
+  {"name": "Rattus norvegicus", "id": "NCBITaxon:10116", "also": ["rat"]}
+ ],
+ "cell_type": [
+  {"name": "neuron", "id": "CL:0000540"},
+  {"name": "glutamatergic neuron", "id": "CL:0000679"},
+  {"name": "GABAergic neuron", "id": "CL:0000617"},
+  {"name": "dopaminergic neuron", "id": "CL:0000700"},
+  {"name": "motor neuron", "id": "CL:0000100"},
+  {"name": "hippocampal neuron", "id": "CL:0002608"},
+  {"name": "astrocyte", "id": "CL:0000127"}
+ ],
+ "units": {
+  "s": {"name": "second", "id": "UO:0000010"},
+  "us": {"name": "microsecond", "id": "UO:0000029"},
+  "uA": {"name": "microampere", "id": "UO:0000038"},
+  "nC": {"name": "nanocoulomb", "id": null}
+ },
+ "own": {
+  "cellenv:AdmittedPulse": {"definition": "A stimulation pulse the guard allowed. Its charge counts against every budget, delivered or not."},
+  "cellenv:DeliveredPulse": {"definition": "An admitted pulse whose delivery the device's software reported.", "broader": {"id": "sosa:Actuation", "name": "Actuation"}},
+  "cellenv:FailedPulse": {"definition": "An admitted pulse on which the device raised an error. Some or all of it may have been delivered."},
+  "cellenv:UnconfirmedPulse": {"definition": "An admitted pulse with no word from the device, because the process stopped during it."},
+  "cellenv:DeniedPulse": {"definition": "A stimulation request the guard refused. It never reached the device."},
+  "cellenv:Policy": {"definition": "The numeric limits in force for a run: the intersection of the lab's, the device's and the template's."},
+  "cellenv:CultureHealth": {"definition": "A score from 0 to 1 for the state of a culture. A policy may narrow its limits as it falls."},
+  "cellenv:ChargePerPhase": {"definition": "Charge of a pulse's one phase on every channel it used, summed: amplitude times width times channels."}
+ },
+ "fields": {
+  "manifest.json": {
+   "template": {"term": "OBI:0000272", "name": "protocol", "match": "close"},
+   "device": {"term": "OBI:0003808", "name": "multi-electrode array plate", "match": "related"},
+   "started_at": {"unit": "s"},
+   "ended_at": {"unit": "s"},
+   "total_charge_nc": {"term": "cellenv:AdmittedPulse", "unit": "nC"},
+   "culture": {"term": "OBI:0001876", "name": "cell culture", "match": "close"},
+   "culture.species": {"vocabulary": "NCBITaxon"},
+   "culture.cell_line": {"vocabulary": "RRID"},
+   "culture.cell_type": {"vocabulary": "CL"},
+   "safety.policy": {"term": "cellenv:Policy"},
+   "safety.health": {"term": "cellenv:CultureHealth"},
+   "safety.denied": {"term": "cellenv:DeniedPulse"},
+   "safety.failed": {"term": "cellenv:FailedPulse"},
+   "safety.unconfirmed": {"term": "cellenv:UnconfirmedPulse"},
+   "safety.delivered_charge_nc": {"term": "cellenv:DeliveredPulse", "unit": "nC"}
+  },
+  "audit.jsonl": {
+   "stim": {"term": "cellenv:AdmittedPulse"},
+   "stim_delivered": {"term": "cellenv:DeliveredPulse"},
+   "stim_failed": {"term": "cellenv:FailedPulse"},
+   "deny": {"term": "cellenv:DeniedPulse"},
+   "t_s": {"unit": "s"},
+   "width_us": {"unit": "us"},
+   "amplitude_ua": {"unit": "uA"},
+   "charge_nc": {"term": "cellenv:ChargePerPhase", "unit": "nC"}
+  }
+ }
+}

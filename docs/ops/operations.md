@@ -113,9 +113,12 @@ uv run cellenv-server user add 김연구 --role researcher     # 토큰은 한 �
 uv run cellenv-server user add 박PI --role approver          # 정책 변경 승인 (제안자 본인은 승인 불가)
 uv run cellenv-server device add MEA-A --kind mea             # 장비 에이전트 토큰 (kind는 랩이 정하는 이름)
 uv run cellenv-server culture add MEA-A-01 --device MEA-A     # 배양체가 없는 장비에는 작업을 보낼 수 없다
+uv run cellenv-server culture describe MEA-A-01 --species human --cell-line "KOLF2.1J (CVCL_B5P3)" --cell-type "glutamatergic neuron"
 ```
 
 - 역할: 연구원(제출), 승인자(정책 승인), 운영자(배양체·장비 관리, 남의 작업 취소), 관리자(전부).
+- 배양체의 종, 세포주, 세포 종류는 결과의 `culture`에 남는다. `culture describe`는 세 값을 통째로 바꾸며, 이미 배정된 실행의
+  기록은 바뀌지 않는다. 기록용이고 안전 한도에는 쓰지 않는다. 콘솔의 배양체 화면에서도 고칠 수 있다.
 - `CELLENV_API_TOKEN`은 첫 관리자용 부트스트랩 토큰이다. 사용자를 만든 뒤에는 각자 토큰을 쓴다.
 - 장비 쪽: `CELLENV_AGENT_TOKEN=… cellenv-agent-cl --gateway http://<서버>:8700`. 주소는 `http`로 준다.
   에이전트가 제어 소켓용으로 알아서 `ws`로 바꾼다. `ws://`로 주면 시작할 때 거절한다. 예전에는 접속까지는

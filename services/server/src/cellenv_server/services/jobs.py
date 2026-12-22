@@ -404,7 +404,8 @@ class Jobs:
         info = dev.get("info") or {}
         return {
             "culture": {"id": cul["id"], "label": cul["label"], "health": cul["health"],
-                        "div_days": round((now - plated) / 86400, 2) if plated else None},
+                        "div_days": round((now - plated) / 86400, 2) if plated else None,
+                        "description": cul["description"]},
             "stimulation_before_nc": {"today": round(self.store.charge_on(cul["id"], now), 3),
                                       "yesterday": round(self.store.charge_on(cul["id"], now - 86400), 3)},
             "device": {"id": dev["id"], "name": dev["name"], "kind": dev.get("kind"), "driver": dev.get("driver"),
@@ -418,7 +419,7 @@ class Jobs:
         return {"type": "assign", "run_id": job["id"], "job_id": job["id"], "template": job["template"],
                 "version": job["template_version"], "params": job["params"], "culture_id": cul["id"],
                 "health": cul["health"] if cul["health"] is not None else 1.0, "policy": job["policy"]["site"],
-                "lease_until": lease}
+                "lease_until": lease, **({"culture": cul["description"]} if cul["description"] else {})}
 
     def _assign_agent(self, job: dict, dev: dict, cul: dict, lease: float) -> bool:
         return bool(self.send_to_agent and self.send_to_agent(dev["id"], self.assign_message(job, cul, lease)))
@@ -436,7 +437,7 @@ class Jobs:
             tpl = REGISTRY[job["template"]]
             runner = LocalRunner(self.sim, out_root=str(self.s.runs_dir), policy=Policy.from_dict(job["policy"]["site"]),
                                  culture_id=cul["id"], health=cul["health"] if cul["health"] is not None else 1.0,
-                                 store=self.store, audit_key=self.s.audit_key_bytes)
+                                 store=self.store, audit_key=self.s.audit_key_bytes, culture_info=cul["description"])
             run = runner.submit(tpl, **job["params"])          # the runner's own check, as an agent would do
             run.id = jid
             if run.state == JobState.REJECTED:

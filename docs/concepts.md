@@ -59,6 +59,24 @@ software the run was carried out under, with its digest in the manifest; `cellen
 what has moved since, and the same digest is what a device agent reports and what the SBOM of a release
 carries.
 
+## What a culture is, and what a field means
+
+A result can say what was in the dish: species, cell line and cell type, each with a name and an identifier other
+software knows (NCBITaxon, a [Cellosaurus](https://www.cellosaurus.org) RRID, the Cell Ontology). Give them to
+`cellenv run --culture C-07 --species human --cell-line "KOLF2.1J (CVCL_B5P3)"`, or on a server to
+`cellenv-server culture add` or `culture describe`, or on the console's culture page. All are optional. A common
+name is looked up, and a name nothing is known about, such as a lab's own cell line, is kept without an identifier.
+They are in the manifest under `culture`; each run keeps the description its culture had when it was assigned.
+
+`cellenv terms` lists what the measured fields of a result are, with their units, and defines the few ideas no
+ontology we use has a term for, such as an admitted pulse and a denied one. The identifiers are checked against the
+ontology releases named in
+[terms.json](https://github.com/cellenv/cellenv/blob/main/packages/cellenv-core/src/cellenv/terms.json) by
+`make terms-check`.
+
+None of this reaches the guard. An ontology treats what it was not told as unknown; a safety check has to treat it
+as a reason to refuse. A description can be wrong or missing and no pulse is allowed or denied because of it.
+
 ## Server, agents and roles
 
 `cellenv-server` adds what a lab shares: devices, cultures with health scores and rest periods, users with
