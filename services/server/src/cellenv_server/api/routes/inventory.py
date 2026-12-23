@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from cellenv.terms import CULTURE_FIELDS
 
 from ...schemas import CultureCreate, CultureDescription, CultureStatus, DeviceCreate, DeviceUpdate, UserCreate
 from ...services.inventory import InventoryError
+from ...services.jobs import JobError
 from ..deps import LabDep, User, require
 
 router = APIRouter(tags=["devices", "cultures"])
@@ -49,6 +50,15 @@ def cultures(lab: LabDep, user: User, device: str | None = None, include_retired
     for c in lab.inventory.cultures(device, include_retired):
         out.append({**c, "budget": ov.get(c["id"]), "history": lab.inventory.health_history(c["id"], 14)})
     return out
+
+
+@router.get("/cultures/{culture_id}/timeline")
+def culture_timeline(culture_id: str, lab: LabDep, user: User, days: int = Query(14, ge=1, le=90)) -> dict:
+    """A culture day by day (UTC): charge the daily budget counted, the cap in force, health, and the runs."""
+    try:
+        return lab.jobs.timeline(culture_id, days)
+    except JobError as e:
+        raise HTTPException(e.status, str(e)) from None
 
 
 @router.post("/cultures", status_code=201)

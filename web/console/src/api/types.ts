@@ -30,10 +30,24 @@ export interface Culture {
   budget?: { used_nc: number; cap_nc: number | null; pct: number | null }
   history?: { ts: number; health: number; job_id: string | null }[]
 }
+/** One run on a culture's timeline. `charge_nc` is what was admitted; without a result there is only `planned_nc`. */
+export interface TimelineRun {
+  id: string; template: string; state: JobState; code: string | null; started_at: number; ended_at: number | null; project: string | null
+  amplitude_ua: number | null; width_us: number | null
+  charge_nc: number | null; planned_nc: number | null; delivered_nc: number | null; unconfirmed: number | null; denied: number | null
+}
+/** A UTC day, which is the day the daily budget counts by. The cap is null on a past day without a run. */
+export interface TimelineDay {
+  day: string; charge_nc: number; cap_nc: number | null; full_cap_nc: number | null; health: number | null; runs: TimelineRun[]
+}
+export interface CultureTimeline {
+  culture: Pick<Culture, 'id' | 'label' | 'device_id' | 'health' | 'status' | 'simulated' | 'plated_at' | 'description'>
+  resets_at: number; days: TimelineDay[]
+}
 
 export interface Check {
   code: string; ok: boolean; value: unknown; limit: unknown; unit: string; source: string[]; message: string
-  blocked?: number[]; selected?: number[]; blocked_by_policy?: number[]; step?: number
+  blocked?: number[]; selected?: number[]; blocked_by_policy?: number[]; step?: number; scale?: number
 }
 export interface Fix { param: string; value: unknown }
 export interface Validation {

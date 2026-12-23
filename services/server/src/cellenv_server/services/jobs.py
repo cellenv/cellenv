@@ -686,6 +686,65 @@ class Jobs:
         return p
 
     # ======================= dashboard =======================
+    def _day_caps(self, culture: dict) -> tuple[float | None, float | None]:
+        """The daily charge cap now under the device and lab policies: at full health, and at this culture's."""
+        try:
+            layers = self.policies.layers(self.inv.device(culture["device_id"]), None, None)
+        except PolicyError:
+            return None, None
+        eff = layers[0].policy
+        for layer in layers[1:]:
+            eff = eff.intersect(layer.policy)
+        health = culture["health"] if culture["health"] is not None else 1.0
+        return eff.max_charge_per_culture_day_nc, eff.scaled(health).max_charge_per_culture_day_nc
+
+    def timeline(self, culture_ref: str, days: int = 14) -> dict:
+        """What a culture has been through, one entry per UTC day, which is the day the daily budget counts by.
+
+        `charge_nc` is what the budget counted. A past day's cap is the one recorded with that day's last run
+        (its policy, and the health it was given); a day without a run has none on record, so it is null and not
+        today's cap projected back."""
+        c = self.inv.culture(culture_ref)
+        if c is None:
+            raise JobError(404, "no such culture")
+        now = time.time()
+        today = int(now // 86400)
+        first = max(today - days + 1, int(c["created_at"] // 86400))
+        entries = {d: {"day": time.strftime("%Y-%m-%d", time.gmtime(d * 86400)), "charge_nc":
+                       round(self.store.charge_on(c["id"], d * 86400), 3), "cap_nc": None, "full_cap_nc": None,
+                       "health": None, "runs": []} for d in range(first, today + 1)}
+        for s in self.db.all("SELECT ts, health FROM health_samples WHERE culture_id=? AND ts>=? AND ts<? ORDER BY ts",
+                             (c["id"], first * 86400, (today + 1) * 86400)):
+            entries[int(s["ts"] // 86400)]["health"] = s["health"]
+        for j in self.db.all("SELECT * FROM jobs WHERE culture_id=? AND started_at>=? AND started_at<? "
+                             "ORDER BY started_at", (c["id"], first * 86400, (today + 1) * 86400)):
+            entry = entries[int(j["started_at"] // 86400)]
+            entry["runs"].append(self._timeline_run(j))
+            policy = Policy.from_dict(j["policy"]["site"])
+            health = ((j["provenance"] or {}).get("culture") or {}).get("health")
+            entry["full_cap_nc"] = policy.max_charge_per_culture_day_nc
+            entry["cap_nc"] = policy.scaled(health if health is not None else 1.0).max_charge_per_culture_day_nc
+        full, cap = self._day_caps(c)
+        entries[today].update(full_cap_nc=full, cap_nc=cap)
+        if c["health"] is not None:
+            entries[today]["health"] = c["health"]
+        return {"culture": {k: c[k] for k in ("id", "label", "device_id", "health", "status", "simulated", "plated_at",
+                                              "created_at", "description")},
+                "resets_at": (today + 1) * 86400, "days": list(entries.values())}
+
+    @staticmethod
+    def _timeline_run(j: dict) -> dict:
+        m = j["manifest"] or {}
+        safety = m.get("safety") or {}
+        p = j["params"] or {}
+        return {"id": j["id"], "template": j["template"], "state": j["state"], "code": j["code"],
+                "started_at": j["started_at"], "ended_at": j["ended_at"], "project": j["project"],
+                "amplitude_ua": p.get("amplitude_ua"), "width_us": p.get("width_us"),
+                # Until a run has a manifest the job holds the plan's charge, which is not what was admitted.
+                "charge_nc": m.get("total_charge_nc"), "planned_nc": None if m else j["charge_nc"],
+                "delivered_nc": safety.get("delivered_charge_nc"), "unconfirmed": safety.get("unconfirmed"),
+                "denied": safety.get("denied")}
+
     def overview(self) -> dict:
         now = time.time()
         day = now - 86400
@@ -696,16 +755,7 @@ class Jobs:
         wait = sum(self.queue_estimate(d["id"])["wait_s"] for d in self.inv.devices())
         cultures = []
         for c in self.inv.cultures():
-            p = None
-            try:
-                dev = self.inv.device(c["device_id"])
-                layers = self.policies.layers(dev, None, None)
-                eff = layers[0].policy
-                for l in layers[1:]:
-                    eff = eff.intersect(l.policy)
-                p = eff.scaled(c["health"] if c["health"] is not None else 1.0).max_charge_per_culture_day_nc
-            except Exception:
-                pass
+            _, p = self._day_caps(c)
             used = self.store.charge_on(c["id"], now)
             cultures.append({**c, "budget": {"used_nc": round(used, 1), "cap_nc": p,
                                              "pct": round(100 * used / p, 1) if p else None}})
