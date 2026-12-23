@@ -357,3 +357,48 @@ def test_server_cli_describes_a_culture(tmp_path, monkeypatch, capsys):
     assert "KOLF2.1J (RRID:CVCL_B5P3)" in capsys.readouterr().out
     with pytest.raises(SystemExit, match="species"):
         cli.main(["culture", "describe", "C-1", "--species", "CL:0000540"])
+
+
+# ---------------- culture timeline ----------------
+def test_timeline_puts_a_run_on_its_day_with_the_cap_it_ran_under(tmp_path):
+    from cellenv_envelope import CultureStore
+    from cellenv_server.db import Database
+    s = settings(tmp_path)
+    day = 86400
+    with TestClient(create_app(s)) as c:
+        old = wait(c, submit(c, SR).json()["id"])
+        new = wait(c, submit(c, SR).json()["id"])
+    # two days ago, at a health that halves the budget; the day in between has nothing
+    db = Database(s.db_path)
+    prov = json.loads(json.dumps(old["provenance"]))
+    prov["culture"]["health"] = 0.6
+    db.update("jobs", "id", old["id"], started_at=old["started_at"] - 2 * day, provenance=prov)
+    db.update("cultures", "id", "cul_sim01", created_at=time.time() - 2 * day)
+    db.close()
+    CultureStore(str(s.culture_ledger)).add("cul_sim01", time.time() - 2 * day, 7.0)
+    with TestClient(create_app(s)) as c:
+        r = c.get("/api/v1/cultures/SIM-01/timeline").json()
+        assert c.get("/api/v1/cultures/nope/timeline").status_code == 404
+        budget = next(x for x in c.get("/api/v1/cultures").json() if x["label"] == "SIM-01")["budget"]
+    past, between, today = r["days"]                                      # nothing before the culture was added
+    assert [x["id"] for x in past["runs"]] == [old["id"]] and [x["id"] for x in today["runs"]] == [new["id"]]
+    assert (past["cap_nc"], past["full_cap_nc"], past["charge_nc"]) == (10_000, 20_000, 7.0)
+    assert between["runs"] == [] and between["cap_nc"] is None and between["health"] is None
+    assert today["cap_nc"] == budget["cap_nc"] and round(today["charge_nc"], 1) == budget["used_nc"]
+    run = today["runs"][0]
+    assert run["charge_nc"] == run["delivered_nc"] == new["manifest"]["total_charge_nc"]
+    assert run["planned_nc"] is None and run["amplitude_ua"] is None      # left at the template's default
+
+
+def test_timeline_does_not_report_a_plan_as_charge(tmp_path):
+    """A run with no result has only the charge that was planned, and says so."""
+    s = settings(tmp_path)
+    with TestClient(create_app(s)) as c:
+        done = wait(c, submit(c, SR).json()["id"])
+    from cellenv_server.db import Database
+    db = Database(s.db_path)
+    db.update("jobs", "id", done["id"], manifest=None, state="FAILED", code="INTERRUPTED")
+    db.close()
+    with TestClient(create_app(s)) as c:
+        run = c.get("/api/v1/cultures/SIM-01/timeline").json()["days"][-1]["runs"][0]
+    assert run["charge_nc"] is None and run["planned_nc"] > 0 and run["code"] == "INTERRUPTED"

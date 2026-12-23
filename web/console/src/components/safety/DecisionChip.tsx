@@ -11,7 +11,7 @@ export function say(c: Check): string {
   const vl = `${num(c.value)}${u}`, lm = `${num(c.limit)}${u}`
   switch (c.code) {
     case 'CHANNELS': return c.ok ? t(`${c.selected?.length ?? 0}개, 금지 채널 없음`, `${c.selected?.length ?? 0} channels, none blocked`) : c.blocked?.length ? t(`금지 채널 포함: ${c.blocked.join(', ')}`, `Blocked channels included: ${c.blocked.join(', ')}`) : t(`채널 ${vl}, 한도 ${lm}`, `${vl} channels, limit ${lm}`)
-    case 'HEALTH': return c.limit === null || c.limit === undefined ? t(`건강 ${num(c.value)} · 한도 그대로`, `health ${num(c.value)}: limits unchanged`) : t(`건강 ${num(c.value)} · 한도 ×${num(c.limit)}`, `health ${num(c.value)}: limits ×${num(c.limit)}`)
+    case 'HEALTH': return (c.scale ?? 1) >= 1 ? t(`건강 ${num(c.value)} · 한도 그대로`, `health ${num(c.value)}: limits unchanged`) : t(`건강 ${num(c.value)} · 진폭과 전하 한도 ×${num(c.scale)}`, `health ${num(c.value)}: amplitude and charge limits ×${num(c.scale)}`)
     case 'CULTURE_BUDGET': return c.ok ? t(`오늘 ${vl} 사용 예정, 한도 ${lm}`, `${vl} today with this run, limit ${lm}`) : t(`오늘 누적 ${vl}가 한도 ${lm}를 넘습니다`, `${vl} today would exceed the limit ${lm}`)
     case 'CULTURE_UNAVAILABLE': case 'CULTURE_DEGRADED': return c.message
     default: return c.ok ? t(`${vl} (한도 ${lm})`, `${vl} (limit ${lm})`) : t(`요청 ${vl}가 한도 ${lm}를 넘습니다`, `${vl} exceeds the limit ${lm}`)
@@ -32,7 +32,8 @@ export function DecisionChip({ check, fix, onFix }: { check: Check; fix?: Fix; o
         <div className="small" style={{ color: check.ok ? 'var(--body)' : 'var(--bad)', marginTop: 2 }} title={check.message}>{say(check)}</div>
         {!check.ok && fix && onFix && (
           <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => onFix(fix)}>
-            {Array.isArray(fix.value) ? t(`채널 ${fix.value.join(', ')}만 남기기`, `Keep only channels ${fix.value.join(', ')}`) : t(`${fix.value}${check.unit ? ' ' + unit(check.unit) : ''}로 맞추기`, `Set to ${fix.value}${check.unit ? ' ' + unit(check.unit) : ''}`)}
+            {fix.param === 'trials' ? t(`반복을 ${fix.value}회로 줄이기`, `Reduce to ${fix.value} trials`)
+              : Array.isArray(fix.value) ? t(`채널 ${fix.value.join(', ')}만 남기기`, `Keep only channels ${fix.value.join(', ')}`) : t(`${fix.value}${check.unit ? ' ' + unit(check.unit) : ''}로 맞추기`, `Set to ${fix.value}${check.unit ? ' ' + unit(check.unit) : ''}`)}
           </button>
         )}
       </div>

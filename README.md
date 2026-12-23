@@ -43,7 +43,7 @@ multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophy
   applied, a hash-chained audit log of every admitted and denied pulse, and the software it was carried out
   under. `cellenv env --against <run>` says what has moved since, package by package.
 - **Lab server and console.** `cellenv-server` queues jobs across devices and people, with roles, policy
-  approvals and a web console. Device agents connect out to it, so devices need no open ports.
+  approvals and a web console that puts the next experiment on top of what the culture has already had. Device agents connect out to it, so devices need no open ports.
 
 > **What this is, and what it is not.** Cellenv is an independently developed research and software project,
 > validated on its simulator only: compatibility with physical hardware, accuracy, reliability and biological
@@ -139,9 +139,21 @@ cellenv check stim_response -P 'channels=[27,28]' -P amplitude_ua=3    # every c
 cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 ```
 
-The console is in English and Korean (switch at the bottom of the sidebar, or add `?lang=ko`).
+**The workbench** is where an experiment is written, on top of the history of the culture it is for:
 
-![the Cellenv console composing a stim_response job: template, device and culture on the left, the safety panel on the right listing every check, the layer that set it, and the culture's charge budget](docs/assets/console-compose.png)
+- **Culture timeline.** One column per day, as tall as that day's charge limit. The blocks are runs; hatched blocks
+  were cut off; the orange one is the experiment you are writing. When the health score drops, so does the limit.
+- **Allowed space.** Pulse width against amplitude. The blue area is what the device, lab, project and template
+  limits, the health score and today's remaining charge leave open. Drag the point; if it leaves the area, the
+  console names the limit it crossed and the nearest point that is allowed. Grey dots are earlier runs.
+- **Safety panel.** The server's own answer: every check, the layer that set the limit, and a fix.
+
+![the Cellenv workbench: nine days of a culture as columns with the runs in them and today's draft in orange, below it the allowed area of pulse width and amplitude with the point inside it, and the safety panel listing every check](docs/assets/console-workbench.png)
+
+<sub>Simulator data: real runs on the built-in simulator, made with the clock set back day by day
+(`scripts/docs/demo_lab.py`). No living culture was involved.</sub>
+
+The console is in English and Korean (switch at the bottom of the sidebar, or add `?lang=ko`).
 
 Containers, configuration, backups, upgrades and security: [docs/ops/operations.md](docs/ops/operations.md)
 (Korean for now).

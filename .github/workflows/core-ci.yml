@@ -72,6 +72,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run typecheck
+      - run: node --test tests/ui/space.test.mjs
       - run: npm run build
 
   image:

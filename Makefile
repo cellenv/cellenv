@@ -29,8 +29,9 @@ ui-smoke:  ## every console screen in Chrome against a running server: make ui-s
 test-py:   ## Python tests, one package/app at a time (each must pass on its own)
 	for p in packages/cellenv-envelope packages/cellenv-core packages/cellenv-protocol services/server; do uv run pytest -q $$p || exit 1; done
 
-test-web:  ## console type check
+test-web:  ## console type check, and the geometry of the allowed space
 	npm run typecheck
+	node --test tests/ui/space.test.mjs
 
 lint:      ## ruff over all Python packages, apps and scripts
 	uv run ruff check packages services/server scripts hf examples

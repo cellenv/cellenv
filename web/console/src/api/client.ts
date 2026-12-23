@@ -1,5 +1,5 @@
 import type {
-  AuditEntry, ChainStatus, Culture, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, Results, Stack, TemplateInfo, Validation,
+  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, Results, Stack, TemplateInfo, Validation,
 } from './types'
 import { t } from '../i18n'
 
@@ -77,6 +77,7 @@ export const api = {
   addDevice: (name: string, kind: string) => post<Device & { token: string }>('/devices', { name, kind }),
   setDevice: (id: string, enabled: boolean) => request<Device>(`/devices/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }),
   cultures: (device?: string, include_retired = false) => request<Culture[]>(`/cultures${qs({ device, include_retired: include_retired ? 'true' : '' })}`),
+  timeline: (culture: string, days = 14) => request<CultureTimeline>(`/cultures/${encodeURIComponent(culture)}/timeline${qs({ days })}`),
   addCulture: (label: string, device: string, notes?: string) => post<Culture>('/cultures', { label, device, notes }),
   describeCulture: (id: string, d: { species: string; cell_line: string; cell_type: string }) =>
     request<Culture>(`/cultures/${id}/description`, { method: 'PUT', body: JSON.stringify(d) }),

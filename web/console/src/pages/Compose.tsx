@@ -4,17 +4,27 @@ import { api, ApiError, type JobRequest } from '../api/client'
 import type { Fix, TemplateInfo, Validation } from '../api/types'
 import { useApi } from '../api/useApi'
 import { dur } from '../app/format'
+import { space, type Point } from '../app/space'
+import { Timeline } from '../components/culture/Timeline'
+import { AllowedSpace } from '../components/experiment/AllowedSpace'
 import { ChannelGrid } from '../components/experiment/ChannelGrid'
+import { SimulatedTag } from '../components/experiment/StatusBadge'
 import { ParamForm } from '../components/experiment/ParamForm'
 import { SafetyPanel } from '../components/safety/SafetyPanel'
 import { useMe } from '../app/Layout'
 import { useText } from '../app/text'
-import { TEMPLATE_TITLE, t } from '../i18n'
+import { LOCALE, TEMPLATE_TITLE, t } from '../i18n'
 
 function defaults(t: TemplateInfo): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [k, s] of Object.entries(t.params.properties)) if (s.default !== undefined) out[k] = s.default
   return out
+}
+
+/** The pulse in these parameters, or null for a template without one, or while a field is empty. */
+function pulse(p: Record<string, unknown>): Point | null {
+  const w = p.width_us, a = p.amplitude_ua
+  return typeof w === 'number' && typeof a === 'number' && w > 0 && a > 0 ? { width: w, amplitude: a } : null
 }
 
 export function Compose() {
@@ -28,11 +38,13 @@ export function Compose() {
   const projects = useApi(() => api.policies(), [])
   const [tplId, setTplId] = useState(q.get('template') ?? 'stim_response')
   const [device, setDevice] = useState(q.get('device') ?? 'sim-01')
-  const [culture, setCulture] = useState('')
+  const [culture, setCulture] = useState(q.get('culture') ?? '')
   const [project, setProject] = useState('')
   const [params, setParams] = useState<Record<string, unknown>>({})
   const [inputsText, setInputsText] = useState('')
   const [v, setV] = useState<Validation | null>(null)
+  const [seen, setSeen] = useState<{ v: Validation; at: Point } | null>(null)   // the last answer with an estimate, and the pulse it was for
+  const [active, setActive] = useState<string | null>(null)                      // the run pointed at, in the timeline and in the space
   const [verr, setVerr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -72,10 +84,25 @@ export function Compose() {
     if (!tpl) return
     setBusy(true)
     const t = setTimeout(() => {
-      api.validate(req).then((r) => { setV(r); setVerr(null) }, (e: ApiError) => { setV(null); setVerr(e.message) }).finally(() => setBusy(false))
+      api.validate(req).then((r) => {
+        setV(r); setVerr(null)
+        const at = pulse(req.params)
+        if (r.estimate && at) setSeen({ v: r, at })
+      }, (e: ApiError) => { setV(null); setVerr(e.message) }).finally(() => setBusy(false))
     }, 300)
     return () => clearTimeout(t)
   }, [req, tpl])
+
+  // The culture the server picked, when none is chosen, is the one whose history and limits are shown.
+  const shown = culture || v?.culture.label || devCultures.find((c) => c.status === 'active')?.label || ''
+  const tl = useApi(() => (shown ? api.timeline(shown) : Promise.resolve(null)), [shown], 10000)
+  const stack = useApi(() => (tpl && shown ? api.stack({ device, project, template: tplId, culture: shown }) : Promise.resolve(null)), [tpl, device, project, tplId, shown], 10000)
+  const at = tpl?.stimulates ? pulse(params) : null
+  const sp = at && stack.data ? space(stack.data, seen?.v.template.id === tplId ? seen : null, at) : null
+  const move = (p: Point) => setParams({ ...params, width_us: p.width, amplitude_ua: p.amplitude })
+  const left = v?.budget && v.budget.cap_nc !== null ? v.budget.cap_nc - v.budget.used_nc : null
+  const fits = left !== null && v?.estimate?.charge_nc ? Math.max(0, Math.floor(left / v.estimate.charge_nc + 1e-9)) : null
+  const past = (tl.data?.days ?? []).flatMap((d) => d.runs).filter((r) => r.template === tplId)
 
   const chanKey = tpl?.params.properties.channels ? 'channels' : tpl?.params.properties.input_channels ? 'input_channels' : null
   const blocked = v?.checks.find((c) => c.code === 'CHANNELS')?.blocked_by_policy ?? []
@@ -96,14 +123,21 @@ export function Compose() {
   return (
     <>
       <div className="head">
-        <div><h1>{t('실험 작성', 'New experiment')}</h1><p className="muted">{t('템플릿을 고르고 값을 바꾸면, 오른쪽 안전 패널이 제출 전에 바로 판정합니다.', 'Pick a template and change the values; the safety panel on the right checks them before you submit.')}</p></div>
-        <Link className="btn ghost" to="/">{t('취소', 'Cancel')}</Link>
+        <div><h1 className="row">{t('작업대', 'Workbench')}{shown && ` · ${shown}`} {tl.data && <SimulatedTag on={!!tl.data.culture.simulated} />}</h1>
+          <p className="muted">{t('배양체가 지금까지 받은 자극 위에 다음 실험을 올려 보고, 허용되는 범위 안에서 값을 고릅니다.', 'Put the next experiment on top of what the culture has already had, and pick its values inside what is allowed.')}</p></div>
+        {left !== null && <div className="left"><b>{Math.max(0, Math.round(left)).toLocaleString(LOCALE)} nC</b>
+          <span className="small muted">{t('오늘 더 줄 수 있는 전하', 'still allowed today')}{fits !== null && ` · ${t(`이 실험으로 ${fits}번`, `${fits} of this run`)}`}</span></div>}
       </div>
+      {tl.data && <section className="card stack">
+        <h2 style={{ margin: 0 }}>{t('배양체 연대기', 'Culture timeline')}</h2>
+        <Timeline key={tl.data.culture.id} data={tl.data} draft={v?.estimate?.charge_nc ?? null} active={active} onActive={setActive} />
+      </section>}
+      {tl.error && <div className="alert">{tl.error}</div>}
       <div className="grid2">
         <div className="stack">
           <section className="card">
-            <h2>{t('1. 템플릿과 대상', '1. Template and target')}</h2>
-            <div className="form">
+            <h2>{t('실험과 대상', 'Experiment and target')}</h2>
+            <div className="form" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
               <label className="field">{t('템플릿', 'Template')}
                 <select value={tplId} onChange={(e) => { loadedFrom.current = null; setTplId(e.target.value) }}>
                   {templates.data?.map((t) => <option key={t.id} value={t.id}>{t.id} v{t.version} · {TEMPLATE_TITLE[t.id] ?? t.title}</option>)}
@@ -129,7 +163,8 @@ export function Compose() {
           </section>
           {tpl && (
             <section className="card stack">
-              <h2 style={{ margin: 0 }}>{t('2. 값', '2. Values')}</h2>
+              <h2 style={{ margin: 0 }}>{sp ? t('허용 공간', 'Allowed space') : t('값', 'Values')}</h2>
+              {sp && at && <AllowedSpace s={sp} at={at} onMove={move} runs={past} active={active} />}
               <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []} skip={['channels', 'input_channels', 'inputs']} />
               {tpl.params.properties.inputs && (
                 <label className="field">{t('입력 벡터 (JSON, 0–1 값, 벡터마다 입력 채널 수만큼)', 'Input vectors (JSON, values 0–1, one per input channel)')}
@@ -148,7 +183,10 @@ export function Compose() {
               )}
             </section>
           )}
-          <section className="card row between">
+        </div>
+        <div className="stack side-panel">
+          <SafetyPanel v={v} busy={busy} error={verr} onFix={fix} />
+          <section className="card stack">
             <div className="small">
               {v?.queue && dev ? <>{t(`제출하면 ${dev.name} 대기열 ${v.queue.position}번째`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)} · {t('예상 시작', 'expected start')} {v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 뒤`, `in about ${dur(v.queue.wait_s)}`) : t('곧', 'soon')} · {t('실행', 'run')} {dur(v.estimate?.duration_s)}</>
                 : t('판정을 기다리는 중', 'Waiting for the check')}
@@ -160,7 +198,6 @@ export function Compose() {
             </div>
           </section>
         </div>
-        <SafetyPanel v={v} busy={busy} error={verr} onFix={fix} />
       </div>
     </>
   )

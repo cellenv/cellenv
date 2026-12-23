@@ -30,6 +30,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
+- **The console's workbench, in place of the old "New experiment" page.** It opens on the culture: a column for each
+  of the last 14 days, as tall as that day's charge limit, with the runs in it, what low health took off the limit
+  and the experiment being written on top of today. Below it, pulse width against amplitude with the area every
+  limit leaves open; drag the point, or let it move to the nearest allowed one. Pointing at an earlier run shows
+  where it was. The server's check still decides and is shown beside it. Links to `/compose` work as before.
+- `GET /api/v1/cultures/{id}/timeline`: a culture day by day in UTC, which is how the daily budget counts, with the
+  charge, the limit that was in force, health and the runs. A past day without a run has no limit on record.
 - **A result can say what was in the dish**: species, cell line and cell type, each a name and an identifier
   (NCBITaxon, Cellosaurus RRID, Cell Ontology). `cellenv run --species --cell-line --cell-type`,
   `cellenv-server culture add` and `culture describe`, `PUT /api/v1/cultures/{id}/description`, and the console's
@@ -66,6 +73,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Fixed
 
+- The safety panel said "limits unchanged" for a culture whose low health had halved them, and offered fewer trials
+  as "set to 333 nC".
 - A device agent assigned the same `run_id` again (its answer was lost on the way) offers the result it has, or
   repeats its `ack`, instead of stimulating the culture a second time. Two assignments arriving together can no
   longer both start.

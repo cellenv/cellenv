@@ -65,7 +65,8 @@ export function Dashboard() {
             {o.cultures.map((c) => (
               <div key={c.id} className="stack" style={{ gap: 4 }}>
                 <div className="row"><StatusBadge s={c.status} /><SimulatedTag on={c.simulated} />
-                  <span className="small muted">{t('건강', 'Health')} {c.health === null ? '—' : c.health.toFixed(2)}</span></div>
+                  <span className="small muted">{t('건강', 'Health')} {c.health === null ? '—' : c.health.toFixed(2)}</span>
+                  <Link className="small" to={`/compose?${new URLSearchParams({ culture: c.label, device: o.devices.find((d) => d.id === c.device_id)?.name ?? '' })}`}>{t('작업대에서 열기', 'Open in the workbench')}</Link></div>
                 <BudgetMeter label={c.label} used={c.budget?.used_nc ?? 0} cap={c.budget?.cap_nc ?? null} />
               </div>))}
           </section>
