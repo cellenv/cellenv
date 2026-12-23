@@ -1,0 +1,217 @@
+"""The three promises in the agent's own docstring, checked without a gateway or a device.
+
+The agent is the part of Cellenv that stands next to a culture: it decides what actually reaches the
+hardware, and it holds the only copy of a result until the gateway has it. Its module docstring makes three
+promises -- its own safety check is final, a run does not depend on the connection, and it stops by itself
+when the lease ends -- and until now the lab stack exercised only the path where all three hold. These
+tests drive the agent directly, with a socket that records what was sent and a connection that can be taken
+away mid-run.
+"""
+from __future__ import annotations
+
+import json
+import tarfile
+import time
+
+import pytest
+
+from cellenv.envelope import Policy
+from cellenv_protocol import agent as agent_mod
+from cellenv_protocol.agent import Agent, AgentConfig
+from cellenv_protocol.messages import decode
+
+PERMISSIVE = Policy(id="lab", version="test", max_amplitude_ua=3.0, max_charge_per_run_nc=5_000.0).to_dict()
+
+
+class FakeWS:
+    """Stands in for the control socket: keeps what the agent sent, and can break like a real one."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.sent: list[dict] = []
+        self.fail = fail
+
+    def send(self, raw: str) -> None:
+        if self.fail:
+            raise OSError("connection reset")
+        self.sent.append(decode(raw, expect_from="agent"))
+
+    def of_type(self, t: str) -> list[dict]:
+        return [m for m in self.sent if m["type"] == t]
+
+
+def make_agent(tmp_path, **policy) -> tuple[Agent, FakeWS]:
+    device = Policy(id="device", version="test", **{"max_amplitude_ua": 3.0, **policy})
+    cfg = AgentConfig(gateway="http://127.0.0.1:8700", token="tok", backend="sim",
+                      device_policy=device, work_dir=tmp_path / "agent-data")
+    a = Agent(cfg)
+    ws = FakeWS()
+    a._ws = ws
+    return a, ws
+
+
+def assign(**over) -> dict:
+    msg = {"type": "assign", "run_id": "run-1", "job_id": "job-1", "template": "stim_response",
+           "version": "1", "params": {"channels": [1], "trials": 2, "iti_s": 0.2, "amplitude_ua": 1.5},
+           "culture_id": "c1", "health": 1.0, "policy": PERMISSIVE, "lease_until": time.time() + 120}
+    msg.update(over)
+    return msg
+
+
+def version_of(template: str) -> str:
+    from cellenv.templates import REGISTRY
+    return REGISTRY[template].version
+
+
+# ---------- the agent's own check is final ----------
+
+def test_the_agent_refuses_what_its_own_device_limits_deny_however_permissive_the_gateway_was(tmp_path):
+    """The gateway sent a policy that allows 3 uA. This device does not, and the device is where the
+    current goes, so its answer is the one that counts."""
+    a, ws = make_agent(tmp_path, max_amplitude_ua=0.5)
+    a._run(assign(version=version_of("stim_response")))
+
+    assert ws.of_type("ack") == []
+    reject = ws.of_type("reject")[0]
+    assert reject["code"] == "SAFETY_ENVELOPE"
+    assert reject["reason"].startswith("AMPLITUDE") and "0.5" in reject["reason"], \
+        "the gateway is told which limit stopped it and where the ceiling was, not just that one bit"
+    assert not list(a.outbox.glob("*")), "nothing ran, so there is nothing to deliver"
+
+
+def test_a_policy_that_cannot_be_enforced_is_refused_before_anything_runs(tmp_path):
+    a, ws = make_agent(tmp_path)
+    a._run(assign(policy={**PERMISSIVE, "max_width_us": 0}, version=version_of("stim_response")))
+
+    reject = ws.of_type("reject")[0]
+    assert reject["code"] == "SPEC_INVALID" and "max_width_us" in reject["reason"]
+
+
+def test_a_template_the_agent_does_not_have_is_refused_by_name_and_version(tmp_path):
+    a, ws = make_agent(tmp_path)
+    a._run(assign(template="stim_response", version="99"))
+    a._run(assign(template="not_installed", version="1", run_id="run-2"))
+
+    codes = [m["code"] for m in ws.of_type("reject")]
+    assert codes == ["TEMPLATE_MISMATCH", "TEMPLATE_MISMATCH"]
+    assert "asked for @99" in ws.of_type("reject")[0]["reason"]
+
+
+def test_a_second_assignment_while_one_is_running_is_refused_rather_than_queued(tmp_path):
+    """One agent, one device, one culture: a queued second job would be a second current through it."""
+    a, ws = make_agent(tmp_path)
+    a._current = {"run_id": "run-1", "cancel": None, "lease_until": time.time() + 60}
+    a._handle(assign(run_id="run-2"))
+
+    reject = ws.of_type("reject")[0]
+    assert (reject["run_id"], reject["code"]) == ("run-2", "BUSY")
+
+
+# ---------- the lease ends the run, not the gateway ----------
+
+def test_a_lease_that_has_already_ended_stops_the_run_without_the_gateway_saying_so(tmp_path):
+    a, ws = make_agent(tmp_path)
+    a._run(assign(lease_until=time.time() - 1, version=version_of("stim_response")))
+
+    assert ws.of_type("ack"), "the job was accepted: it is the lease that ends it, not the check"
+    record = json.loads(next(a.outbox.glob("*.json")).read_text())
+    assert "LEASE_EXPIRED" in (record["error"] or "")
+
+
+def test_a_lease_that_ends_during_a_run_stops_it_before_the_next_pulse(tmp_path):
+    a, _ = make_agent(tmp_path)
+    job = assign(version=version_of("stim_response"),
+                 params={"channels": [1], "trials": 50, "iti_s": 0.2, "amplitude_ua": 1.5, "baseline_s": 0})
+    send = a.send
+
+    def the_lease_ends_at_the_first_progress(msg):
+        if msg["type"] == "progress":
+            job["lease_until"] = time.time() - 1
+        return send(msg)
+
+    a.send = the_lease_ends_at_the_first_progress
+    a._run(job)
+
+    record = json.loads((a.outbox / "run-1.json").read_text())
+    assert record["state"] == "FAILED" and record["error"].startswith("LEASE_EXPIRED")
+    with tarfile.open(a.outbox / "run-1.tar.gz") as tar:
+        pulses = tar.extractfile("stim_ledger.jsonl").read().splitlines()
+    assert 1 <= len(pulses) < 50, "what was delivered before the lease ended is on record, and nothing came after"
+    assert record["manifest"]["safety"]["unconfirmed"] == 0
+
+
+# ---------- a run does not depend on the connection ----------
+
+def test_a_result_outlives_the_connection_and_is_offered_again_after_reconnecting(tmp_path):
+    """The gateway goes away mid-run. The run finishes anyway, the package waits on disk, and the agent
+    offers it again on the next connection -- the gateway drops the duplicate by run_id."""
+    a, ws = make_agent(tmp_path)
+    a._ws = None                                   # the socket is gone before the run even starts
+    a._run(assign(version=version_of("stim_response")))
+
+    bundle = a.outbox / "run-1.tar.gz"
+    record = json.loads((a.outbox / "run-1.json").read_text())
+    assert bundle.is_file() and record["uploaded"] is False
+    with tarfile.open(bundle) as tar:
+        assert "manifest.json" in tar.getnames(), "the package is whole, not a stub to rebuild later"
+
+    a._ws = ws                                     # reconnected
+    a._flush_outbox()
+    offer = ws.of_type("artifact_ready")[0]
+    assert offer["run_id"] == "run-1" and offer["sha256"] == record["sha256"]
+
+
+def test_a_result_the_gateway_has_not_acknowledged_is_kept_for_the_next_try(tmp_path, monkeypatch):
+    a, ws = make_agent(tmp_path)
+    a._ws = None
+    a._run(assign(version=version_of("stim_response")))
+    a._ws = ws
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("gateway is down")
+
+    monkeypatch.setattr(agent_mod.urllib.request, "urlopen", refuse)
+    a._upload({"type": "upload", "run_id": "run-1", "url": "/api/v1/runs/run-1/artifact"})
+
+    assert json.loads((a.outbox / "run-1.json").read_text())["uploaded"] is False
+    assert ws.of_type("complete") == [], "nothing is reported complete that was never delivered"
+
+
+def test_only_the_gateway_saying_it_has_the_package_clears_it_from_disk(tmp_path):
+    a, ws = make_agent(tmp_path)
+    a._ws = None
+    a._run(assign(version=version_of("stim_response")))
+    a._ws = ws
+    assert list(a.outbox.glob("run-1.*"))
+
+    a._handle({"type": "received", "run_id": "run-1"})
+    assert not list(a.outbox.glob("run-1.*"))
+
+
+def test_sending_on_a_broken_socket_fails_quietly_so_a_run_is_never_interrupted_by_it(tmp_path):
+    a, _ = make_agent(tmp_path)
+    a._ws = FakeWS(fail=True)
+    assert a.send({"type": "heartbeat", "run_id": None, "state": "idle"}) is False
+
+
+# ---------- what the gateway learns about this agent ----------
+
+def test_hello_carries_the_device_limits_the_templates_and_the_environment_it_runs_in(tmp_path):
+    a, _ = make_agent(tmp_path, max_amplitude_ua=0.5)
+    hello = a.hello()
+
+    assert hello["limits"]["max_amplitude_ua"] == 0.5, "the gateway is told the real ceiling, not a default"
+    assert "stim_response" in hello["templates"]
+    assert len(hello["environment"]["digest"]) == 64, "which software ran it, as a digest"
+    assert hello["running"] is None
+
+
+@pytest.mark.parametrize("state,current", [("idle", None), ("running", {"run_id": "run-1"})])
+def test_a_heartbeat_says_what_the_agent_is_doing_and_how_much_is_waiting_to_be_sent(tmp_path, state, current):
+    a, ws = make_agent(tmp_path)
+    a._current = current
+    (a.outbox / "waiting.json").write_text("{}")
+    a.send(agent_mod.make("heartbeat", run_id=current["run_id"] if current else None, state=state,
+                          outbox=len(list(a.outbox.glob("*.json")))))
+
+    beat = ws.of_type("heartbeat")[0]
+    assert (beat["state"], beat["outbox"]) == (state, 1)

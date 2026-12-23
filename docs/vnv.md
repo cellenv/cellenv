@@ -99,9 +99,9 @@
 | 장비 에이전트 프로토콜 (hello, heartbeat, assign, ack/reject, progress, artifact_ready, complete, cancel) | `cellenv_protocol`, `services/agents.py` | `test_round_trip_and_direction`, `test_agent_runs_a_job_and_uploads_a_verified_result` | ✅ |
 | 하트비트가 끊긴 장비에는 새 배정 없음 | `schedule_once`, `watchdog` | `test_offline_device_gets_no_work` | ✅ |
 | 30분 무응답이면 FAILED (AGENT_LOST), 자동 재실행 없음 | `watchdog` | `test_silent_agent_fails_the_run_as_agent_lost_without_retry` | ✅ |
-| 실행 중 끊겨도 에이전트가 결과를 보관했다가 다시 보냄 | 에이전트 outbox | 코드와 `proto/v1/messages.md`만, 전용 테스트 없음 | 🟡 |
-| 리스 시간이 지나면 에이전트가 스스로 자극을 멈춤 | `lease_until` | 전용 테스트 없음 | 🟡 |
-| 에이전트가 가진 템플릿 버전과 맞을 때만 배정 | `schedule_once` | 코드 검토만 | 🟡 |
+| 실행 중 끊겨도 에이전트가 결과를 보관했다가 다시 보냄 | 에이전트 outbox | `test_a_result_outlives_the_connection_and_is_offered_again_after_reconnecting`, `test_a_result_the_gateway_has_not_acknowledged_is_kept_for_the_next_try` | ✅ |
+| 리스 시간이 지나면 에이전트가 스스로 자극을 멈춤 | `lease_until` | `test_a_lease_that_has_already_ended_stops_the_run_without_the_gateway_saying_so`, `test_a_lease_that_ends_during_a_run_stops_it_before_the_next_pulse` | ✅ |
+| 에이전트가 가진 템플릿 버전과 맞을 때만 배정 | `schedule_once` | `test_a_job_waits_until_its_agent_has_that_template_version` | ✅ |
 | 리스 = 추정 × 1.2 + 휴지(실기기 5분) | `lease_factor`, `rest_s_hardware` | 브라우저에서 휴지 시간이 대기열 추정에 반영되는 것 확인 | 🔎 |
 | 건강 점수 0.4/0.3/0.3, 0.5 미만이면 degraded로 배정 제외 | `inventory.py` | `test_roles_are_enforced`(degraded면 CULTURE_DEGRADED) | ✅ |
 | 정책 변경은 두 사람 (제안자 ≠ 승인자) | `policies.py` | `test_policy_change_needs_a_second_person` | ✅ |

@@ -3,7 +3,7 @@
 Where Cellenv is going and what "done" means for each release. Dates are not promised; the order is.
 Discuss changes in an issue before large pull requests.
 
-## v0.1.0: first public release (in progress)
+## v0.1.0: first public release
 
 Goal: a researcher who has never seen Cellenv reads only the README and, within five minutes, runs a
 template on the simulator, watches the envelope reject an unsafe job, and verifies an audit log.
@@ -17,10 +17,11 @@ template on the simulator, watches the envelope reject an unsafe job, and verifi
 - [x] English README and guides: getting started, concepts, CLI, safety envelope, templates, backends
 - [x] `make dist-smoke`: wheels in a fresh venv run the quickstart and examples (Python 3.11 to 3.14)
 - [x] Lint in CI and in `make verify`
-- [ ] `v0.1.0` tag, and `cellenv-envelope` and `cellenv` on PyPI. The other two names go up once
-      PyPI has a publisher for them, which it will not take while these two are still pending
-      ([docs/release/publishing.md](docs/release/publishing.md))
-- [ ] Public repository
+- [x] `v0.1.0` tag, and all four packages on PyPI: `cellenv`, `cellenv-envelope`, `cellenv-protocol`,
+      `cellenv-server`. `pip install cellenv-server` pulls the four of them
+      ([docs/release/publishing.md](docs/release/publishing.md) records what the release ran into:
+      a pending publisher is spent on creating a project, so new names go up one at a time)
+- [x] Public repository
 
 ## v0.2: community
 

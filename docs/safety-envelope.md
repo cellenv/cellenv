@@ -29,7 +29,7 @@ server, in each device agent and in `cellenv run`.
 | `max_width_us`, `width_step_us` | 400, 20 | Pulse width cap and the step it must be a multiple of, µs |
 | `max_channels_per_stim` | 8 | Channels in one pulse |
 | `max_pulses_per_channel_per_s` | 20 | Rate limit per channel |
-| `max_charge_per_run_nc` | 5000 | Charge over one run, nC (width × amplitude × channels) |
+| `max_charge_per_run_nc` | 5000 | Charge over one run, nC (2 × width × amplitude × channels ÷ 1000: both phases of a pulse count) |
 | `max_charge_per_culture_day_nc` | none | Charge per culture per day, across jobs and users |
 | `blocked_channels` | [] | Never stimulated |
 | `health_tiers` | [[0, 1]] | `[min_health, scale]` pairs: amplitude and charge limits are multiplied by the scale of the highest tier at or below the culture's health. A scale of 0 stops stimulation. A scale that falls as health rises is accepted with a warning |

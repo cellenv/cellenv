@@ -6,6 +6,7 @@ import pytest
 
 from cellenv import JobState, LocalRunner, load_backend
 from cellenv.cli import main
+from cellenv.envelope import Guard, Policy, Pulse
 from cellenv.templates import REGISTRY
 from cellenv.terms import CULTURE_FIELDS, describe_culture, parse_term, terms
 
@@ -82,6 +83,17 @@ def test_every_mapped_field_exists_and_every_measured_one_is_mapped(tmp_path):
 
 
 # ---------- in a run ----------
+
+def test_the_charge_is_defined_as_it_is_recorded():
+    """Both phases of a pulse count (SPEC section 2). A definition that says one is wrong by half."""
+    guard = Guard(Policy(), "C", 1.0)
+    guard.admit(0.0, [1, 2], Pulse(200, 1.5))
+    [pulse] = [e for e in guard.audit.entries if e["kind"] == "stim"]
+    assert pulse["charge_nc"] == 2 * pulse["amplitude_ua"] * pulse["width_us"] / 1000 * len(pulse["channels"])
+    t = terms()
+    assert "2 times amplitude times width times channels" in \
+        t["own"][t["fields"]["audit.jsonl"]["charge_nc"]["term"]]["definition"]
+
 
 def test_a_description_is_recorded_and_changes_nothing_else(tmp_path):
     got = []
