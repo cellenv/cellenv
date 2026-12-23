@@ -151,6 +151,34 @@ def test_offline_device_gets_no_work(server):
     assert c.get("/api/v1/devices").json()[1]["status"] != "online"
 
 
+def test_a_job_waits_until_its_agent_has_that_template_version(tmp_path):
+    """Assigned to an agent with another version, it would run a different protocol under the same name."""
+    from fastapi.testclient import TestClient
+    with TestClient(create_app(Settings(data_dir=tmp_path / "data", log_format="text"))) as c:
+        dev = c.post("/api/v1/devices", json={"name": "CL1-D", "kind": "cl1"}).json()
+        c.post("/api/v1/cultures", json={"label": "C-11", "device": "CL1-D"})
+        body = {"template": "stim_response", "device": "CL1-D", "culture": "C-11",
+                "params": {"channels": [27], "trials": 2, "baseline_s": 0}}
+        job = c.post("/api/v1/jobs", json=body, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+        lab, sent = c.app.state.lab, []
+        lab.jobs.send_to_agent = lambda device, msg: sent.append((device, msg["template"], msg["version"])) or True
+        schedule = lab.jobs.schedule_once
+        lab.jobs.schedule_once = lambda: None            # the server's own pass stays out of the way
+        lab.jobs.inv.connected.add(dev["id"])
+        want = job["template_version"]
+
+        def assigned_with(templates):
+            lab.db.update("devices", "id", dev["id"], last_seen=time.time(), templates=templates)
+            schedule()
+            return c.get(f"/api/v1/jobs/{job['id']}").json()["state"]
+
+        assert assigned_with({}) == "QUEUED"
+        assert assigned_with({"stim_response": want + ".other"}) == "QUEUED"
+        assert sent == []
+        assert assigned_with({"stim_response": want}) == "ASSIGNED"
+        assert sent == [(dev["id"], "stim_response", want)]
+
+
 def test_silent_agent_fails_the_run_as_agent_lost_without_retry(tmp_path):
     """A RUNNING job whose agent stays silent past agent_lost_after_s ends FAILED (AGENT_LOST), never re-queued."""
     from fastapi.testclient import TestClient

@@ -117,6 +117,28 @@ def test_a_lease_that_has_already_ended_stops_the_run_without_the_gateway_saying
     assert "LEASE_EXPIRED" in (record["error"] or "")
 
 
+def test_a_lease_that_ends_during_a_run_stops_it_before_the_next_pulse(tmp_path):
+    a, _ = make_agent(tmp_path)
+    job = assign(version=version_of("stim_response"),
+                 params={"channels": [1], "trials": 50, "iti_s": 0.2, "amplitude_ua": 1.5, "baseline_s": 0})
+    send = a.send
+
+    def the_lease_ends_at_the_first_progress(msg):
+        if msg["type"] == "progress":
+            job["lease_until"] = time.time() - 1
+        return send(msg)
+
+    a.send = the_lease_ends_at_the_first_progress
+    a._run(job)
+
+    record = json.loads((a.outbox / "run-1.json").read_text())
+    assert record["state"] == "FAILED" and record["error"].startswith("LEASE_EXPIRED")
+    with tarfile.open(a.outbox / "run-1.tar.gz") as tar:
+        pulses = tar.extractfile("stim_ledger.jsonl").read().splitlines()
+    assert 1 <= len(pulses) < 50, "what was delivered before the lease ended is on record, and nothing came after"
+    assert record["manifest"]["safety"]["unconfirmed"] == 0
+
+
 # ---------- a run does not depend on the connection ----------
 
 def test_a_result_outlives_the_connection_and_is_offered_again_after_reconnecting(tmp_path):
