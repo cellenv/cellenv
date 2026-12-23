@@ -27,14 +27,14 @@
   "nC": {"name": "nanocoulomb", "id": null}
  },
  "own": {
-  "cellenv:AdmittedPulse": {"definition": "A stimulation pulse the guard allowed. Its charge counts against every budget, delivered or not."},
+  "cellenv:AdmittedPulse": {"definition": "A stimulation pulse the guard allowed. Its charge, both phases, counts against every budget, delivered or not."},
   "cellenv:DeliveredPulse": {"definition": "An admitted pulse whose delivery the device's software reported.", "broader": {"id": "sosa:Actuation", "name": "Actuation"}},
   "cellenv:FailedPulse": {"definition": "An admitted pulse on which the device raised an error. Some or all of it may have been delivered."},
   "cellenv:UnconfirmedPulse": {"definition": "An admitted pulse with no word from the device, because the process stopped during it."},
   "cellenv:DeniedPulse": {"definition": "A stimulation request the guard refused. It never reached the device."},
   "cellenv:Policy": {"definition": "The numeric limits in force for a run: the intersection of the lab's, the device's and the template's."},
   "cellenv:CultureHealth": {"definition": "A score from 0 to 1 for the state of a culture. A policy may narrow its limits as it falls."},
-  "cellenv:ChargePerPhase": {"definition": "Charge of a pulse's one phase on every channel it used, summed: amplitude times width times channels."}
+  "cellenv:PulseCharge": {"definition": "Charge a pulse moves, both phases counted, summed over its channels: 2 times amplitude times width times channels."}
  },
  "fields": {
   "manifest.json": {
@@ -62,7 +62,7 @@
    "t_s": {"unit": "s"},
    "width_us": {"unit": "us"},
    "amplitude_ua": {"unit": "uA"},
-   "charge_nc": {"term": "cellenv:ChargePerPhase", "unit": "nC"}
+   "charge_nc": {"term": "cellenv:PulseCharge", "unit": "nC"}
   }
  }
 }
