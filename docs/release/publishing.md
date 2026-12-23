@@ -1,4 +1,4 @@
-# 공개·배포 절차 (v0.1.0)
+# 공개·배포 절차
 
 자동화는 끝나 있다. 아래는 계정이 있어야 하는 일만, 하는 순서대로 적었다. 한 번만 하면 되고, 다음 릴리스부터는
 "버전 올리기 → 태그" 두 단계다.
@@ -171,9 +171,10 @@ uv run --with huggingface_hub python hf/publish.py --org cellenv
 ## 다음 릴리스
 
 ```bash
-python3 scripts/check_versions.py --set 0.2.0   # 5개 패키지, __version__, 콘솔
-# CHANGELOG.md: [Unreleased] 아래 내용을 ## [0.2.0] 으로 옮기기, 패키지 간 >=0.1,<0.2 핀도 함께 올리기
-make verify && git commit -am "Release 0.2.0" && (태그 v0.2.0)
+python3 scripts/check_versions.py --set 0.3.0   # 4개 패키지, __version__, 콘솔, CITATION.cff
+# 패키지 간 >=0.2,<0.3 핀도 함께 올리고 uv lock
+# CHANGELOG.md: [Unreleased] 아래 내용을 ## [0.3.0] - 날짜 로 옮기고, 올리는 사람이 알아야 할 것을 먼저 적기
+make verify && git commit -am "Release 0.3.0" && (태그 v0.3.0)
 ```
 
 `check_versions.py`는 패키지 간 핀이 새 버전을 막으면 실패하므로, 핀을 잊으면 release가 시작 전에 멈춘다.

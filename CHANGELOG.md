@@ -4,6 +4,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+**Upgrade if you run 0.1.0, device agents included.** In 0.1.0 a template could reach the device without the guard,
+and several checks could be passed by a value they did not expect. The safety section below lists them.
+
+### Upgrading from 0.1.0
+
+- **Upgrade the device agents too.** A 0.1.0 agent keeps working with a 0.2.0 server, but the last safety check is the
+  agent's own, so the fixes below hold on a device only once its agent runs 0.2.0.
+- **Back up the server's data folder first.** The database moves to schema 3 when the server starts, and 0.1.0 refuses
+  to open it afterwards. Results, cultures, devices and tokens carry over; runs made by 0.1.0 can be shown and exported.
+- **A template or backend package made with `cellenv init` pins `cellenv>=0.1,<0.2`**, so it has to be released again
+  with `>=0.2,<0.3` before it installs beside this version.
+- **On a device agent a template sees only what `ctx` offers.** One that needs more fails there; `--no-isolate`
+  restores the old way of running it.
+- **A health score is a number from 0 to 1.** A script that passed a percentage is now refused.
+
 ### Safety: stimulations that used to go through and are now denied
 
 - **`ctx.device.stim` goes through the guard.** A template that called it instead of `ctx.stim` reached the
@@ -14,7 +31,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - **The daily culture budget holds when several processes share a ledger file.** Each used to count only what
   it had read at start, so two could each spend the whole budget. `CultureStore.spend` checks and records under
   a file lock (a `.lock` file beside the ledger).
-
 - **A device clock that reads NaN or infinity is denied with `RATE`.** Every comparison with NaN is false, so it
   switched the rate limit off, for that pulse and for the next one on the channel.
 - **A channel listed twice in one pulse is denied with `RATE`, and one that is not a whole number with
@@ -84,7 +100,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - A device agent assigned the same `run_id` again (its answer was lost on the way) offers the result it has, or
   repeats its `ack`, instead of stimulating the culture a second time. Two assignments arriving together can no
   longer both start.
-
 - A template file edited within a second of its last import could run as it was before the edit.
 
 ### Changed

@@ -1,6 +1,6 @@
 [project]
 name = "cellenv-server"
-version = "0.1.0"
+version = "0.2.0"
 description = "Lab server for Cellenv: job queue, policy preflight, audit and the built-in console."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -21,9 +21,9 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "cellenv>=0.1,<0.2",
-    "cellenv-envelope>=0.1,<0.2",
-    "cellenv-protocol>=0.1,<0.2",
+    "cellenv>=0.2,<0.3",
+    "cellenv-envelope>=0.2,<0.3",
+    "cellenv-protocol>=0.2,<0.3",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "pydantic-settings>=2",

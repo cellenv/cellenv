@@ -3,10 +3,6 @@
 Lab server for Cellenv: job queue, policy preflight, device registry, audit log and the built-in web console, in
 one process backed by SQLite.
 
-
-> Pre-release: `v0.1.0` is not on PyPI yet. Until it is, install from a checkout of
-> [the repository](https://github.com/cellenv/cellenv) with `uv sync --all-packages`.
-
 ```bash
 pip install cellenv-server
 cellenv-server            # http://127.0.0.1:8700

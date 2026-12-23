@@ -17,8 +17,10 @@ PYPROJECTS = ["packages/cellenv-envelope", "packages/cellenv-core", "packages/ce
 INITS = ["packages/cellenv-envelope/src/cellenv_envelope/__init__.py", "packages/cellenv-core/src/cellenv/__init__.py",
          "packages/cellenv-protocol/src/cellenv_protocol/__init__.py", "services/server/src/cellenv_server/__init__.py"]
 CONSOLE = "web/console/package.json"
+CITATION = "CITATION.cff"
 PY_RE = re.compile(r'^version = "([^"]+)"', re.M)
 INIT_RE = re.compile(r'^__version__ = "([^"]+)"', re.M)
+CFF_RE = re.compile(r"^version: (\S+)", re.M)
 DEP_RE = re.compile(r'"(cellenv(?:-[a-z]+)?)>=([0-9.]+),<([0-9.]+)"')
 
 
@@ -29,6 +31,7 @@ def found() -> dict[str, str]:
     for p in INITS:
         out[p] = INIT_RE.search((ROOT / p).read_text()).group(1)
     out[CONSOLE] = json.loads((ROOT / CONSOLE).read_text())["version"]
+    out[CITATION] = CFF_RE.search((ROOT / CITATION).read_text()).group(1)
     return out
 
 
@@ -41,7 +44,9 @@ def set_all(v: str) -> None:
         f.write_text(INIT_RE.sub(f'__version__ = "{v}"', f.read_text(), count=1))
     f = ROOT / CONSOLE
     f.write_text(re.sub(r'"version": "[^"]+"', f'"version": "{v}"', f.read_text(), count=1))
-    print(f"set {len(PYPROJECTS) + len(INITS) + 1} files to {v}; check the >=x,<y pins between packages")
+    f = ROOT / CITATION
+    f.write_text(CFF_RE.sub(f"version: {v}", f.read_text(), count=1))
+    print(f"set {len(PYPROJECTS) + len(INITS) + 2} files to {v}; check the >=x,<y pins between packages, then `uv lock`")
 
 
 def main(argv: list[str]) -> int:

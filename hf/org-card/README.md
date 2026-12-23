@@ -18,7 +18,7 @@ conformance suite that decides whether an implementation in any language conform
 repository or a dependency of it; each device adapter is its own package.
 
 - Code: [github.com/cellenv/cellenv](https://github.com/cellenv/cellenv) (Apache-2.0)
-- Install: not on PyPI yet. `v0.1.0` is unreleased; until then, install from a checkout of the repository.
+- Install: `pip install cellenv`, or `pip install cellenv-server` for the lab server and its console.
 - Try the safety envelope in your browser: [envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground)
 - Simulator runs of the built-in templates: [sim-runs](https://huggingface.co/datasets/cellenv/sim-runs)
 
