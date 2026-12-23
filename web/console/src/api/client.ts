@@ -1,5 +1,5 @@
 import type {
-  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, Results, Stack, TemplateInfo, Validation,
+  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, Results, ShareReview, Stack, TemplateInfo, Validation,
 } from './types'
 import { t } from '../i18n'
 
@@ -48,7 +48,10 @@ export async function request<T>(path: string, init: RequestInit & { extra?: Rec
 /** Download with the API token (a plain link cannot send the Authorization header). */
 export async function download(url: string, filename: string): Promise<void> {
   const res = await fetch(url, { headers: headers() })
-  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  if (!res.ok) {
+    const d = (await res.json().catch(() => null) as { detail?: { message?: string } | string } | null)?.detail
+    throw new ApiError(res.status, typeof d === 'string' ? d : d?.message ?? res.statusText)
+  }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(await res.blob())
   a.download = filename
@@ -94,6 +97,12 @@ export const api = {
   job: (id: string) => request<Job>(`/jobs/${id}`),
   cancel: (id: string, reason = '') => post<Job>(`/jobs/${id}:cancel`, { reason }),
   results: (id: string) => request<Results>(`/jobs/${id}/results`),
+  share: (id: string) => request<ShareReview>(`/jobs/${id}/share`),
+  crateUrl: (id: string, license: string, authors: string[]) => {
+    const p = new URLSearchParams(authors.map((a) => ['author', a]))
+    if (license) p.set('license', license)
+    return `${BASE}/jobs/${id}/crate${p.size ? `?${p}` : ''}`
+  },
   fileUrl: (id: string, name: string) => `${BASE}/jobs/${id}/files/${encodeURIComponent(name)}`,
   bundleUrl: (id: string) => `${BASE}/jobs/${id}/bundle`,
 

@@ -13,7 +13,7 @@
 | `make lab-check` | 로컬 스택이 실제로 끝까지 도는지, 결과 패키지가 스스로와 맞는지 | 게이트웨이·에이전트·프로토콜을 건드릴 때 |
 | `make properties` | 생성된 정책 전체에 대해 불변식이 성립하는지 (Hypothesis) | 엔벌로프 로직을 고칠 때마다 |
 | `make contracts` | 고정한 계약(proto/v1, 사유 코드, 공개 Python API)이 그대로인지 | 공개 인터페이스를 건드린 뒤 |
-| `make ui-smoke` | 떠 있는 서버의 콘솔 12개 화면을 Chrome으로 열어 렌더 오류, 실패한 API 호출, 콘솔 오류, 같은 요청 반복을 검사 | 화면을 고친 뒤 |
+| `make ui-smoke` | 떠 있는 서버의 콘솔 14개 화면을 Chrome으로 열어 렌더 오류, 실패한 API 호출, 콘솔 오류, 같은 요청 반복을 검사 | 화면을 고친 뒤 |
 
 `make ui-smoke`는 고치기 전 코드로 되돌리면 실패하는 것까지 확인했다(템플릿 화면 렌더 오류 2건, 작업 상세 요청 57회 반복).
 
@@ -85,6 +85,9 @@
 | 배양체 설명이 있어도 없어도 결과와 감사 기록이 같음 (안전 판단에 쓰지 않음) | `LocalRunner(culture_info=)` | `test_a_description_is_recorded_and_changes_nothing_else` | ✅ |
 | 읽을 수 없는 설명은 기록에서 빼고 실행은 계속함 | `Agent._culture_info` | `test_a_culture_description_is_recorded_or_left_out_and_never_stops_a_run` | ✅ |
 | 배양체 연대기는 실행을 UTC 날짜에 놓고, 그날 실제로 적용된 한도를 보여 줌. 실행이 없던 날의 한도는 비워 둠 | `Jobs.timeline` | `test_timeline_puts_a_run_on_its_day_with_the_cap_it_ran_under` | ✅ |
+| 공유하는 숫자마다 감사 기록에서 다시 세어 근거 기록과 함께 보여 줌 | `services/share.py` | `test_every_shared_number_is_counted_again_from_the_records` | ✅ |
+| 파일, 감사 체인, manifest, 적힌 숫자 중 하나라도 기록과 다르면 내보내지 않음 | `Jobs.export_crate` | `test_a_result_that_does_not_match_its_records_is_not_exported` | ✅ |
+| 적지 않은 라이선스와 저자를 지어내지 않고, 시뮬레이터 결과는 파일 이름에도 표시 | `GET /jobs/{id}/crate` | `test_crate_download_says_who_and_under_what_licence` | ✅ |
 | 결과가 없는 실행의 계획 전하를 준 전하로 표시하지 않음 | `Jobs.timeline` | `test_timeline_does_not_report_a_plan_as_charge` | ✅ |
 | 콘솔이 그리는 허용 공간이 가장 엄격한 한도를 따르고, 가장 가까운 허용 지점이 실제로 허용됨 | `web/console/src/app/space.ts` | `tests/ui/space.test.mjs` | ✅ |
 | 실행마다 배정 당시의 설명을 유지 | `Jobs.provenance`, `assign` | `test_a_culture_description_reaches_the_result_and_each_run_keeps_its_own` | ✅ |

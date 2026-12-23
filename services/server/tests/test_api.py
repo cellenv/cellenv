@@ -402,3 +402,66 @@ def test_timeline_does_not_report_a_plan_as_charge(tmp_path):
     with TestClient(create_app(s)) as c:
         run = c.get("/api/v1/cultures/SIM-01/timeline").json()["days"][-1]["runs"][0]
     assert run["charge_nc"] is None and run["planned_nc"] > 0 and run["code"] == "INTERRUPTED"
+
+
+# ---------------- sharing ----------------
+def test_every_shared_number_is_counted_again_from_the_records(client):
+    job = wait(client, submit(client, SR).json()["id"])
+    r = client.get(f"/api/v1/jobs/{job['id']}/share").json()
+    assert r["problems"] == [] and r["simulated"] and r["pulses"] == 5 and all(f["ok"] for f in r["files"])
+    assert set(r["missing"]) == {"species", "cell_line", "cell_type"}
+    n = {f["key"]: f for f in r["figures"]}
+    assert set(n) == {"total_charge_nc", "delivered_charge_nc", "unconfirmed", "failed", "denied", "health", "policy_digest",
+                      "mean_evoked_spikes_per_trial", "response_probability"}
+    assert n["total_charge_nc"]["counted"] == job["manifest"]["total_charge_nc"] and n["total_charge_nc"]["entries"] == 5
+    assert [e["kind"] for e in n["total_charge_nc"]["sample"]] == ["stim"] * 4 and n["total_charge_nc"]["sample"][-1]["seq"] == 9
+    assert client.get("/api/v1/jobs/nope/share").status_code == 404
+
+
+@pytest.mark.parametrize("change", ["file", "chain", "number", "manifest"])
+def test_a_result_that_does_not_match_its_records_is_not_exported(client, tmp_path, change):
+    """`number` is the one checksums cannot see: the manifest itself says something its log does not."""
+    from cellenv_server.db import Database
+    job = wait(client, submit(client, SR).json()["id"])
+    out = Path(job["output_dir"])
+    m = job["manifest"]
+    if change == "file":
+        (out / "events.jsonl").write_text("{}\n")
+    elif change == "chain":
+        log = (out / "audit.jsonl").read_text().splitlines(True)[:-1]
+        (out / "audit.jsonl").write_text("".join(log))
+        import hashlib
+        next(f for f in m["files"] if f["name"] == "audit.jsonl")["sha256"] = hashlib.sha256("".join(log).encode()).hexdigest()
+    elif change == "number":
+        m["total_charge_nc"] = 1.0
+    (out / "manifest.json").write_text(json.dumps({**m, "state": "FAILED"} if change == "manifest" else m))
+    db = Database(tmp_path / "data" / "cellenv.db")
+    db.update("jobs", "id", job["id"], manifest=m)
+    db.close()
+    want = {"file": "FILE_CHANGED: events.jsonl", "chain": "AUDIT_BROKEN", "number": "NUMBER_DIFFERS: total_charge_nc",
+            "manifest": "FILE_CHANGED: manifest.json"}[change]
+    assert any(p.startswith(want) for p in client.get(f"/api/v1/jobs/{job['id']}/share").json()["problems"])
+    r = client.get(f"/api/v1/jobs/{job['id']}/crate")
+    assert r.status_code == 409 and want in r.json()["detail"]["message"]
+
+
+def test_crate_download_says_who_and_under_what_licence(client):
+    import io
+    import zipfile
+    job = wait(client, submit(client, SR).json()["id"])
+    url = f"/api/v1/jobs/{job['id']}/crate"
+    r = client.get(url, params={"license": "https://spdx.org/licenses/CC-BY-4.0", "author": ["Ada Lovelace (0000-0002-1825-0097)", "B. Lee"]})
+    assert r.status_code == 200 and f"{job['id']}-SIMULATED.crate.zip" in r.headers["content-disposition"]
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    text = z.read("ro-crate-metadata.json").decode()
+    assert "CC-BY-4.0" in text and "0000-0002-1825-0097" in text and "B. Lee" in text
+    assert {f["name"] for f in job["manifest"]["files"]} < set(z.namelist())
+    assert "No licence stated" in zipfile.ZipFile(io.BytesIO(client.get(url).content)).read("ro-crate-metadata.json").decode()
+    assert client.get(url, params={"license": "CC-BY"}).status_code == 422
+
+
+def test_a_rejected_job_has_nothing_to_share(client):
+    job = submit(client, {"template": "stim_response", "params": {"channels": [0]}}).json()
+    assert job["state"] == "REJECTED"
+    assert client.get(f"/api/v1/jobs/{job['id']}/share").status_code == 409
+    assert client.get(f"/api/v1/jobs/{job['id']}/crate").status_code == 409

@@ -104,6 +104,17 @@ export interface Results {
   audit: AuditEntry[]; job_chain: (ChainStatus & { allowed: number; denied: number }) | null
 }
 
+/** A run checked before it is shared: each number as stated, and counted again from the run's own records. */
+export interface ShareFigure {
+  key: string; unit: string; stated: number | string; counted: number | string | null; ok: boolean
+  stated_in: string; counted_from: string; entries: number; sample: Record<string, unknown>[]
+}
+export interface ShareReview {
+  job_id: string; state: string; simulated: boolean; pulses: number; figures: ShareFigure[]
+  files: { name: string; bytes: number; sha256: string; ok: boolean }[]
+  problems: string[]; missing: string[]; chain: ChainStatus | null
+}
+
 export interface Overview {
   counts: Partial<Record<JobState, number>>; running: Job[]; queue: { length: number; wait_s: number }
   rejected_today: Record<string, number>; cultures: Culture[]; devices: Device[]; recent: Job[]

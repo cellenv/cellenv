@@ -1,10 +1,14 @@
 import asyncio
 import io
 import json
+import shutil
 import tarfile
+import tempfile
+from pathlib import Path
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.background import BackgroundTask
 
 from ...schemas import CancelRequest, JobRequest
 from ...services.jobs import TERMINAL, JobError
@@ -128,7 +132,6 @@ def bundle(job_id: str, lab: LabDep, user: User):
     job = lab.jobs.get(job_id)
     if job is None or not job["output_dir"]:
         raise HTTPException(404, "no result files")
-    from pathlib import Path
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         tar.add(Path(job["output_dir"]), arcname=job_id)
@@ -136,3 +139,30 @@ def bundle(job_id: str, lab: LabDep, user: User):
     buf.seek(0)
     return StreamingResponse(buf, media_type="application/gzip",
                              headers={"Content-Disposition": f'attachment; filename="{job_id}{tag}.tar.gz"'})
+
+
+@router.get("/{job_id}/share")
+def share(job_id: str, lab: LabDep, user: User) -> dict:
+    """The run checked before it is shared: each file against its checksum, each number counted again from the audit
+    log with the entries behind it, and what the result does not say. `problems` is empty if it can be exported."""
+    try:
+        return lab.jobs.share_review(job_id)
+    except JobError as e:
+        raise _err(e) from None
+
+
+@router.get("/{job_id}/crate")
+def crate(job_id: str, lab: LabDep, user: User, license: str | None = None, author: list[str] = Query(default=[])):
+    """The run as an RO-Crate zip, as `cellenv export` writes it. `license` is the address of a licence; repeat
+    `author` for each person, "Name" or "Name (ORCID iD)". Without them the crate says that nobody stated one."""
+    work = Path(tempfile.mkdtemp(prefix="cellenv-crate-"))
+    try:
+        name = lab.jobs.export_crate(job_id, work / "run.crate.zip", license, author)
+    except JobError as e:
+        shutil.rmtree(work, ignore_errors=True)
+        raise _err(e) from None
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return FileResponse(work / "run.crate.zip", media_type="application/zip", filename=name,
+                        background=BackgroundTask(shutil.rmtree, work, ignore_errors=True))

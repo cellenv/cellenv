@@ -153,6 +153,13 @@ cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 <sub>Simulator data: real runs on the built-in simulator, made with the clock set back day by day
 (`scripts/docs/demo_lab.py`). No living culture was involved.</sub>
 
+**Share or export** is how a run leaves the lab. It is told in sentences, and every number in them opens to the audit
+entries it was counted from. Before the download, a check says which files and numbers hold up and what nobody has
+stated yet, such as a licence. A run that does not match its own records is not exported. The download is an
+[RO-Crate](https://www.researchobject.org/ro-crate/), which research data repositories read.
+
+![the share page: the run in sentences with its numbers highlighted, the charge opened to the value stated, the value counted again and the audit entries behind it, and below it the checklist before export](docs/assets/console-share.png)
+
 The console is in English and Korean (switch at the bottom of the sidebar, or add `?lang=ko`).
 
 Containers, configuration, backups, upgrades and security: [docs/ops/operations.md](docs/ops/operations.md)

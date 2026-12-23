@@ -94,6 +94,8 @@ what the culture was and what the charge totals mean, without knowing Cellenv. F
 - Everything in the package goes along, including the parameters, the policy and the list of installed software.
   Look at it before you publish.
 
+The console offers the same export on a run's **Share or export** page, after checking its files, chain and numbers.
+
 `make crate-check` runs the community's validator over a described run, a bare one and a failed one.
 
 ## Server, agents and roles

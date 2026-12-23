@@ -24,6 +24,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from cellenv import JobState, LocalRunner, load_backend, recover_run
+from cellenv.crate import PackageError, export_crate
 from cellenv.templates import REGISTRY
 from cellenv_envelope import CultureStore, Policy, evaluate, verify_chain
 
@@ -35,6 +36,7 @@ from .audit import LabAudit
 from .inventory import Inventory
 from .policies import Policies, PolicyError
 from .security import new_id
+from .share import review
 from .users import can
 
 logger = logging.getLogger("cellenv.jobs")
@@ -684,6 +686,34 @@ class Jobs:
         if p.parent != base or not p.is_file():
             raise JobError(404, "no such file")
         return p
+
+    # ======================= sharing =======================
+    def _finished(self, job_id: str) -> tuple[dict, Path]:
+        job = self.get(job_id)
+        if job is None:
+            raise JobError(404, "no such job")
+        if not job["output_dir"] or not job["manifest"]:
+            raise JobError(409, "this job has no result to share")
+        return job, Path(job["output_dir"])
+
+    def share_review(self, job_id: str) -> dict:
+        job, out = self._finished(job_id)
+        return review(out, job["manifest"], self.s.audit_key_bytes)
+
+    def export_crate(self, job_id: str, dest: Path, license: str | None, authors: list[str]) -> str:
+        """Write the run as an RO-Crate zip at `dest` and return the name to give it. A result that does not hold up
+        is not exported, whoever asks."""
+        job, out = self._finished(job_id)
+        problems = review(out, job["manifest"], self.s.audit_key_bytes)["problems"]
+        if problems:
+            raise JobError(409, "this result does not match its own records and is not exported: " + "; ".join(problems))
+        try:
+            export_crate(out, dest, license=license or None, authors=[a for a in authors if a.strip()])
+        except PackageError as e:
+            raise JobError(409, str(e)) from None
+        except ValueError as e:
+            raise JobError(422, str(e)) from None
+        return f"{job_id}{'-SIMULATED' if job['simulated'] else ''}.crate.zip"
 
     # ======================= dashboard =======================
     def _day_caps(self, culture: dict) -> tuple[float | None, float | None]:
