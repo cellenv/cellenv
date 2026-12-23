@@ -77,6 +77,25 @@ ontology releases named in
 None of this reaches the guard. An ontology treats what it was not told as unknown; a safety check has to treat it
 as a reason to refuse. A description can be wrong or missing and no pulse is allowed or denied because of it.
 
+## Sharing a run
+
+`cellenv export <run> --license https://spdx.org/licenses/CC-BY-4.0 --author "Ada Lovelace (0000-0002-1825-0097)"`
+writes `<run folder>.crate.zip`: the result package plus `ro-crate-metadata.json`, which describes it as an
+[RO-Crate](https://www.researchobject.org/ro-crate/) (version 1.3, Process Run Crate profile 0.6). Data repositories
+and other tools that read RO-Crates can then tell what each file is, what ran with which parameters, how it ended,
+what the culture was and what the charge totals mean, without knowing Cellenv. For a run on a server, unpack what
+`cellenv download` gives you and export that folder.
+
+- The run is only read. Every file is compared with the manifest, and the audit chain with its head, before anything
+  is written; a package that does not match is not exported.
+- The description says when a run was simulated, in its first word.
+- It does not guess. Without `--license` it says that no licence was stated, and it does not name who operated the
+  run, because the result does not say.
+- Everything in the package goes along, including the parameters, the policy and the list of installed software.
+  Look at it before you publish.
+
+`make crate-check` runs the community's validator over a described run, a bare one and a failed one.
+
 ## Server, agents and roles
 
 `cellenv-server` adds what a lab shares: devices, cultures with health scores and rest periods, users with
