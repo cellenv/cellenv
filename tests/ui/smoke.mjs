@@ -24,7 +24,7 @@ const jobs = await api('/api/v1/jobs?limit=50').catch(() => [])
 const done = jobs.find((j) => j.state === 'COMPLETED')
 const routes = (routesFile ? JSON.parse(readFileSync(routesFile, 'utf8'))
   : ['/', '/catalog', '/compose', '/compose?template=reservoir_features', '/compose?template=baseline', '/compose?template=activity_clamp', '/compose?from=:job',
-     '/jobs', '/jobs/:job', '/jobs/:job/results', '/policy', '/audit', '/lab'])
+     '/jobs', '/jobs/:job', '/jobs/:job/results', '/jobs/:job/share', '/policy', '/audit', '/lab'])
   .filter((r) => !r.includes(':job') || done)
   .map((r) => r.replace(':job', done?.id ?? ''))
 

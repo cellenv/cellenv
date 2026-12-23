@@ -31,7 +31,8 @@ export function Results() {
         <div className="row">
           {r.previous && <Link className="btn ghost" to={`/jobs/${r.previous.id}/results`}>{t('이전 실행 보기', 'Previous run')}</Link>}
           <Link className="btn ghost" to={`/compose?from=${j.id}`}>{t('같은 설정으로 다시', 'Run again')}</Link>
-          <button className="btn" onClick={() => download(api.bundleUrl(j.id), `${j.id}${j.simulated ? '-SIMULATED' : ''}.tar.gz`)}>{t('번들 다운로드', 'Download bundle')}</button>
+          <button className="btn ghost" onClick={() => download(api.bundleUrl(j.id), `${j.id}${j.simulated ? '-SIMULATED' : ''}.tar.gz`)}>{t('번들 다운로드', 'Download bundle')}</button>
+          <Link className="btn" to={`/jobs/${j.id}/share`}>{t('공유·내보내기', 'Share or export')}</Link>
         </div>
       </div>
       {j.simulated && <div className="note">{t('시뮬레이터 데이터입니다. 실제 배양체 결과와 섞어 쓰지 마세요. 다운로드 파일 이름에도 SIMULATED가 붙습니다.', 'Simulator data. Do not mix it with results from real cultures. Downloaded file names carry SIMULATED too.')}</div>}

@@ -35,6 +35,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   and the experiment being written on top of today. Below it, pulse width against amplitude with the area every
   limit leaves open; drag the point, or let it move to the nearest allowed one. Pointing at an earlier run shows
   where it was. The server's check still decides and is shown beside it. Links to `/compose` work as before.
+- **Share or export a run from the console** (from a run's results). The run is told in sentences; select a number to
+  see where it is stated, the value counted again from the audit log, and the entries behind it. Below it, what to
+  settle before it leaves the lab: files, chain, numbers, and what nobody has stated yet (culture, licence, authors).
+  It downloads the RO-Crate that `cellenv export` writes; nothing is uploaded.
+- `GET /api/v1/jobs/{id}/share` and `GET /api/v1/jobs/{id}/crate`. A run whose files, audit chain or stated numbers do
+  not match its own records is not exported (409), whoever asks.
 - `GET /api/v1/cultures/{id}/timeline`: a culture day by day in UTC, which is how the daily budget counts, with the
   charge, the limit that was in force, health and the runs. A past day without a run has no limit on record.
 - **A result can say what was in the dish**: species, cell line and cell type, each a name and an identifier
