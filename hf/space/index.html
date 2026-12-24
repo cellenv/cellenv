@@ -272,7 +272,7 @@ def tamper():
 </script>
 <script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
 <script>
-const WHEEL = "cellenv_envelope-0.1.0-py3-none-any.whl";   // copied next to this page by hf/build_space.py
+const WHEEL = "cellenv_envelope-0.2.0-py3-none-any.whl";   // copied next to this page by hf/build_space.py
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const LABEL = { max_amplitude_ua: "Amplitude", max_width_us: "Width", max_pulses_per_channel_per_s: "Rate per channel",

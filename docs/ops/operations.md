@@ -92,6 +92,7 @@ cellenv env --save baseline.json             # 기준으로 저장해 두기
 2. 새 wheel 설치 또는 새 이미지로 교체
 3. 시작하면 `cellenv.db` 스키마가 자동으로 올라간다 (`db.py`의 `MIGRATIONS`, `PRAGMA user_version`)
 4. 마이그레이션은 앞으로만 간다. 되돌릴 때는 백업으로 복원한다
+5. 장비 에이전트도 같은 버전으로 올린다. 자극 직전의 마지막 안전 검사는 에이전트가 하므로, 서버만 올리면 안전 수정이 장비에는 적용되지 않는다
 
 이름 변경(Mosa → Cellenv) 전에 설치한 경우:
 - 데이터 폴더에 `mosa.db`만 있으면 첫 시작 때 `cellenv.db`로 이름을 바꿔 그대로 쓴다 (로그에 `adopted legacy database`).
