@@ -94,10 +94,17 @@
 | 파일, 감사 체인, manifest, 적힌 숫자 중 하나라도 기록과 다르면 내보내지 않음 | `Jobs.export_crate` | `test_a_result_that_does_not_match_its_records_is_not_exported` | ✅ |
 | 적지 않은 라이선스와 저자를 지어내지 않고, 시뮬레이터 결과는 파일 이름에도 표시 | `GET /jobs/{id}/crate` | `test_crate_download_says_who_and_under_what_licence` | ✅ |
 | 결과가 없는 실행의 계획 전하를 준 전하로 표시하지 않음 | `Jobs.timeline` | `test_timeline_does_not_report_a_plan_as_charge` | ✅ |
+| 펄스 그림의 한도는 그 실행의 정책과 건강 점수에서 나옴. 정책이 기록과 다르면 한도를 비워 둠 | `share.pulse_log` | `test_a_denied_pulse_says_which_limit_and_a_wrong_policy_gives_no_limits` | ✅ |
+| 거부된 펄스는 막 밖, 거부한 한도 앞에 그려지고, 한 번이라도 있었던 결과는 점으로 남음 | `app/cell.ts` | `tests/ui/terms.test.mjs` | ✅ |
 | 콘솔이 그리는 허용 공간이 가장 엄격한 한도를 따르고, 가장 가까운 허용 지점이 실제로 허용됨 | `web/console/src/app/space.ts` | `tests/ui/space.test.mjs` | ✅ |
 | 실행마다 배정 당시의 설명을 유지 | `Jobs.provenance`, `assign` | `test_a_culture_description_reaches_the_result_and_each_run_keeps_its_own` | ✅ |
 | 종류가 다른 식별자, 서로 맞지 않는 이름과 식별자 거부 | `parse_term` | `test_what_cannot_be_right_is_refused` | ✅ |
-| 용어표의 모든 식별자가 명시한 온톨로지 배포판에 있음 | `terms.json` | `make terms-check` | ✅ |
+| 용어표의 모든 식별자가 명시한 온톨로지 배포판에 있고, 상위 세포 종류가 거기서도 상위이며, 세포주의 종이 Cellosaurus와 같음 | `terms.json` | `make terms-check` | ✅ |
+| 적은 종이 아는 세포주의 종과 다르면 거부. 이미 저장된 설명은 거부하지 않아 실행이 멈추지 않음 | `describe_culture` | `test_a_cell_line_typed_with_the_wrong_species_is_refused`, `test_a_line_with_the_wrong_species_is_refused_and_one_already_on_record_still_runs` | ✅ |
+| 결과 항목은 모두 용어 하나에 속하고, 관계는 있는 용어끼리만 이어짐 | `terms.json` | `test_every_relation_and_kind_leads_to_a_concept_and_every_field_belongs_to_one` | ✅ |
+| 요청 = 허용 + 거부, 허용 = 전달 + 실패 + 미확인이 실제 실행에서 성립 | `terms.json` `one_of` | `test_the_kinds_of_pulse_add_up_in_a_real_run` | ✅ |
+| `cellenv:` 식별자가 가리키는 문서가 용어표와 같음 | `docs/terms.md` | `test_the_page_an_identifier_leads_to_is_up_to_date_and_has_it` | ✅ |
+| 온톨로지 화면은 기록에 없는 값을 0으로 그리지 않고, 비율대로 그림 | `web/console/src/app/terms.ts` | `tests/ui/terms.test.mjs` | ✅ |
 | 측정값 항목에는 모두 뜻과 단위가 있음 | `terms.json` | `test_every_mapped_field_exists_and_every_measured_one_is_mapped` | ✅ |
 
 ### 연구실 서버 (Part A 중 한 연구실 범위)

@@ -318,6 +318,22 @@ def test_a_culture_description_reaches_the_result_and_each_run_keeps_its_own(cli
     assert len(log) == 3
 
 
+def test_a_line_with_the_wrong_species_is_refused_and_one_already_on_record_still_runs(client):
+    r = client.put("/api/v1/cultures/SIM-01/description", json={"species": "human", "cell_line": "Neuro-2a (CVCL_0470)"})
+    assert r.status_code == 422 and "Mus musculus" in r.json()["detail"]["message"]
+    old = {"species": HUMAN, "cell_line": {"name": "Neuro-2a", "id": "RRID:CVCL_0470"}}     # saved before the check existed
+    client.app.state.lab.db.update("cultures", "id", "cul_sim01", description=old)
+    job = wait(client, submit(client, SR).json()["id"])
+    assert job["state"] == "COMPLETED" and job["manifest"]["culture"]["cell_line"] == old["cell_line"]
+
+
+def test_the_vocabulary_is_served_with_its_definitions(client):
+    from cellenv.terms import terms
+    r = client.get("/api/v1/terms").json()
+    assert set(r["concepts"]) == set(terms()["concepts"]) and all(c["definition"] for c in r["concepts"].values())
+    assert "definition" not in terms()["concepts"]["policy"]                   # the shared copy is not changed
+
+
 def test_a_culture_can_be_described_when_it_is_added(client):
     r = client.post("/api/v1/cultures", json={"label": "C-9", "device": "sim-01", "cell_type": "neuron"})
     assert r.status_code == 201 and r.json()["description"] == {"cell_type": {"name": "neuron", "id": "CL:0000540"}}
@@ -402,6 +418,37 @@ def test_timeline_does_not_report_a_plan_as_charge(tmp_path):
     with TestClient(create_app(s)) as c:
         run = c.get("/api/v1/cultures/SIM-01/timeline").json()["days"][-1]["runs"][0]
     assert run["charge_nc"] is None and run["planned_nc"] > 0 and run["code"] == "INTERRUPTED"
+
+
+# ---------------- pulses of a run ----------------
+def test_the_pulses_of_a_run_come_with_the_limits_they_were_held_to(client):
+    first = wait(client, submit(client, SR).json()["id"])
+    job = wait(client, submit(client, SR).json()["id"])
+    r = client.get(f"/api/v1/jobs/{job['id']}/pulses").json()
+    assert r["total"] == len(r["pulses"]) == 5 and {p["outcome"] for p in r["pulses"]} == {"delivered"}
+    assert [p["t_s"] for p in r["pulses"]] == sorted(p["t_s"] for p in r["pulses"])
+    assert round(sum(p["charge_nc"] for p in r["pulses"]), 4) == job["manifest"]["total_charge_nc"]
+    policy = json.loads((Path(job["output_dir"]) / "policy.json").read_text())
+    assert r["limits"]["max_amplitude_ua"] == policy["max_amplitude_ua"]          # health is high: nothing is narrowed
+    assert r["day_before_nc"] in (first["manifest"]["total_charge_nc"], 0, None)  # 0 or null only across midnight
+    assert client.get("/api/v1/jobs/nope/pulses").status_code == 404
+
+
+def test_a_denied_pulse_says_which_limit_and_a_wrong_policy_gives_no_limits(tmp_path):
+    from cellenv_envelope import AuditLog, EnvelopeViolation, Guard, Policy, Pulse
+    from cellenv_server.services.share import pulse_log
+    policy = Policy(max_amplitude_ua=2.0, health_tiers=((0.0, 0.5), (0.8, 1.0)))
+    g = Guard(policy, "c", 0.6, audit=AuditLog(path=tmp_path / "audit.jsonl"))
+    g.admit(1.0, [1], Pulse(amplitude_ua=1.0, width_us=200))
+    for t, ua in ((1.01, 1.0), (2.0, 1.5)):
+        with pytest.raises(EnvelopeViolation):
+            g.admit(t, [1], Pulse(amplitude_ua=ua, width_us=200))
+    (tmp_path / "policy.json").write_text(json.dumps(policy.to_dict()))
+    r = pulse_log(tmp_path)
+    assert [(p["outcome"], p["code"]) for p in r["pulses"]] == [("unconfirmed", None), ("denied", "RATE"), ("denied", "AMPLITUDE")]
+    assert r["limits"]["max_amplitude_ua"] == 1.0                                 # halved at this health
+    (tmp_path / "policy.json").write_text(json.dumps(Policy(max_amplitude_ua=3.0).to_dict()))
+    assert pulse_log(tmp_path)["limits"] is None
 
 
 # ---------------- sharing ----------------

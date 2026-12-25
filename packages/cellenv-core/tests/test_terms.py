@@ -1,5 +1,7 @@
 """What a culture is and what a field means: looked up, recorded, and kept out of every safety decision."""
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -8,7 +10,7 @@ from cellenv import JobState, LocalRunner, load_backend
 from cellenv.cli import main
 from cellenv.envelope import Guard, Policy, Pulse
 from cellenv.templates import REGISTRY
-from cellenv.terms import CULTURE_FIELDS, describe_culture, parse_term, terms
+from cellenv.terms import CULTURE_FIELDS, address, definition, describe_culture, find, parse_term, terms
 
 HUMAN = {"name": "Homo sapiens", "id": "NCBITaxon:9606"}
 RESULT_SCHEMA = Path(__file__).resolve().parents[3] / "proto/v1/result.schema.json"
@@ -51,7 +53,56 @@ def test_an_empty_description_is_none():
     assert describe_culture() is None and describe_culture(species="", cell_line=None) is None
 
 
+def test_a_cell_line_typed_with_the_wrong_species_is_refused():
+    with pytest.raises(ValueError, match=r"Neuro-2a.*Mus musculus.*not Homo sapiens"):
+        describe_culture(species="human", cell_line="Neuro-2a (CVCL_0470)")
+    for line in terms()["known_lines"]:
+        assert describe_culture(species=line["species"], cell_line=line["id"])
+    assert describe_culture(cell_line="CVCL_0470") == {"cell_line": {"name": None, "id": "RRID:CVCL_0470"}}   # not filled in
+    assert describe_culture(species="human", cell_line="CVCL_0001") and describe_culture(species="human", cell_line="Neuro-2a")
+
+
+def test_a_description_already_on_record_is_never_refused_for_its_species():
+    """It was accepted before the line was known. Refusing it now would stop a run, or drop it from the result."""
+    old = {"species": HUMAN, "cell_line": {"name": "Neuro-2a", "id": "RRID:CVCL_0470"}}
+    assert describe_culture(**old) == old
+
+
 # ---------- the vocabulary ----------
+
+def test_every_relation_and_kind_leads_to_a_concept_and_every_field_belongs_to_one():
+    t = terms()
+    concepts, ids = t["concepts"], {k["id"] for k in t["cell_type"]}
+    assert {x for r in t["relations"] for x in (r["from"], r["to"])} | {x for c in concepts.values() for x in c.get("one_of", [])} <= set(concepts)
+    held = {f for c in concepts.values() for f in c["fields"]}
+    assert held == {f"{file}/{name}" for file, fields in t["fields"].items() for name in fields}
+    assert all(k.get("broader", k["id"]) in ids for k in t["cell_type"])
+    assert {k["species"] for k in t["known_lines"]} <= {k["id"] for k in t["species"]}
+    for key, c in concepts.items():
+        assert definition(key) and find(key) == [key] and ("term" in c) != ("vocabulary" in c)
+        assert "term" not in c or address(c["term"]["id"]).startswith("http")
+
+
+def test_the_kinds_of_pulse_add_up_in_a_real_run(tmp_path):
+    """What `one_of` claims: each requested pulse is admitted or denied, each admitted one has one outcome."""
+    r = LocalRunner(load_backend("sim"), str(tmp_path), device_options={"seed": 1})
+    job = r.run_one(r.submit(REGISTRY["stim_response"], channels=[27], trials=5, baseline_s=0))
+    log = [json.loads(line) for line in (Path(job.output_dir) / "audit.jsonl").read_text().splitlines()]
+    safety = json.loads((Path(job.output_dir) / "manifest.json").read_text())["safety"]
+    of = {k: [e for e in log if e["kind"] == k] for k in ("stim", "stim_delivered", "stim_failed")}
+    outcomes = [e["stim_seq"] for e in of["stim_delivered"] + of["stim_failed"]]
+    assert len(outcomes) == len(set(outcomes)) and set(outcomes) <= {e["seq"] for e in of["stim"]}
+    assert len(of["stim"]) == len(outcomes) + safety["unconfirmed"] == 5
+    assert set(terms()["concepts"]["admitted"]["one_of"]) == {"delivered", "failed", "unconfirmed"}
+
+
+def test_the_page_an_identifier_leads_to_is_up_to_date_and_has_it():
+    root = Path(__file__).resolve().parents[3]
+    r = subprocess.run([sys.executable, root / "scripts/docs/gen_terms.py", "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    headings = {line[4:].lower() for line in (root / "docs/terms.md").read_text(encoding="utf-8").splitlines() if line.startswith("### ")}
+    assert {address(i).partition("#")[2] for i in terms()["own"]} <= headings
+
 
 def test_known_names_have_identifiers_of_their_field_and_lead_to_one_thing():
     for field in ("species", "cell_type"):
@@ -123,3 +174,11 @@ def test_cli_records_and_shows_the_culture(tmp_path, capsys):
 def test_cli_lists_the_terms(capsys):
     assert main(["terms"]) == 0 and "NCBITaxon:9606" in capsys.readouterr().out
     assert main(["terms", "--json"]) == 0 and json.loads(capsys.readouterr().out) == terms()
+
+
+def test_cli_explains_one_term(capsys):
+    assert main(["terms", "safety.failed"]) == 0
+    out = capsys.readouterr().out
+    assert "cellenv:FailedPulse" in out and "safety.failed" in out and "delivered pulses" not in out
+    assert main(["terms", "admitted", "--json"]) == 0 and json.loads(capsys.readouterr().out)["admitted"]["definition"]
+    assert main(["terms", "nothing"]) == 2 and "known:" in capsys.readouterr().err

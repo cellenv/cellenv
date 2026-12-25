@@ -34,7 +34,7 @@ export interface Culture {
 export interface TimelineRun {
   id: string; template: string; state: JobState; code: string | null; started_at: number; ended_at: number | null; project: string | null
   amplitude_ua: number | null; width_us: number | null
-  charge_nc: number | null; planned_nc: number | null; delivered_nc: number | null; unconfirmed: number | null; denied: number | null
+  charge_nc: number | null; planned_nc: number | null; delivered_nc: number | null; unconfirmed: number | null; denied: number | null; health?: number | null
 }
 /** A UTC day, which is the day the daily budget counts by. The cap is null on a past day without a run. */
 export interface TimelineDay {
@@ -106,6 +106,14 @@ export interface Results {
   audit: AuditEntry[]; job_chain: (ChainStatus & { allowed: number; denied: number }) | null
 }
 
+/** One pulse a run asked for. A denied one may carry a value that was not a number, which is why it was denied. */
+export interface Pulse {
+  t_s: number | string | null; outcome: 'delivered' | 'failed' | 'unconfirmed' | 'denied'; code: string | null
+  channels: (number | string)[]; amplitude_ua: number | string | null; width_us: number | string | null; charge_nc: number | null
+}
+/** A run's pulses in order, and the limits in force. `limits` is null when the run's own policy cannot be told. */
+export interface PulseLog { job_id: string; day_before_nc: number | null; limits: Record<string, number | null> | null; total: number; pulses: Pulse[] }
+
 /** A run checked before it is shared: each number as stated, and counted again from the run's own records. */
 export interface ShareFigure {
   key: string; unit: string; stated: number | string; counted: number | string | null; ok: boolean
@@ -134,3 +142,17 @@ export interface PolicyDiff {
 }
 export interface StackRow { item: string; unit: string; layers: (unknown | null)[]; effective: unknown; source: string[] }
 export interface Stack { layers: { kind: string; name: string; digest: string }[]; rows: StackRow[]; effective: Record<string, unknown> }
+
+/** What the words of a result mean (`cellenv terms --json`), and how they relate. */
+export interface Concept {
+  name: string; definition: string; term?: { id: string; name?: string; match?: 'close' | 'related' }
+  vocabulary?: string; one_of?: string[]; fields: string[]
+}
+export interface Relation { from: string; to: string; name: string; near?: { id: string; name: string } }
+export interface NamedTerm { name: string; id: string; also?: string[]; broader?: string; species?: string }
+export interface Vocabulary {
+  prefixes: Record<string, string>; sources: Record<string, { version: string }>
+  species: NamedTerm[]; cell_type: NamedTerm[]; known_lines: NamedTerm[]
+  concepts: Record<string, Concept>; relations: Relation[]
+  fields: Record<string, Record<string, { unit?: string }>>
+}

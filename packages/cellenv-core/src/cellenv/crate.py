@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .envelope import verify_chain
-from .terms import CULTURE_FIELDS, terms
+from .terms import CULTURE_FIELDS, address, terms
 
 SPEC, PROFILE = "https://w3id.org/ro/crate/1.3", "https://w3id.org/ro/wfrun/process/0.6"
 METADATA = "ro-crate-metadata.json"
@@ -121,6 +121,7 @@ def _describe(crate: Path, m: dict, license: str | None, people: list[dict]) -> 
                                              "safety.failed", "safety.unconfirmed")]
     measured = [x for x in measured if x]
     health = _field(m, "safety.health")
+    defined = _defined([*measured, *([health] if health else [])])
     simulation = _value("#simulated", "simulated", simulated)
     culture = _culture(m)
     device = {"@id": "#device", "@type": "IndividualProduct",
@@ -150,7 +151,7 @@ def _describe(crate: Path, m: dict, license: str | None, people: list[dict]) -> 
               "Nobody has stated a licence for this data. Ask its owner before reusing it."}
     root = {"@id": "./", "@type": "Dataset", "name": name, "description": what,
             "identifier": job, "datePublished": _time(dt.datetime.now(dt.UTC).timestamp()),
-            "conformsTo": {"@id": PROFILE}, "hasPart": [_ref(f) for f in files], "mentions": [_ref(action), _ref(device)],
+            "conformsTo": {"@id": PROFILE}, "hasPart": [_ref(f) for f in files], "mentions": [_ref(x) for x in (action, device, *defined)],
             "variableMeasured": [_ref(x) for x in measured], "additionalProperty": _ref(simulation),
             "license": _ref(rights)}
     if culture:
@@ -162,7 +163,7 @@ def _describe(crate: Path, m: dict, license: str | None, people: list[dict]) -> 
         root,
         {"@id": PROFILE, "@type": ["CreativeWork", "Profile"], "name": "Process Run Crate", "version": PROFILE.rsplit("/", 1)[1]},
         action, template, core, device, *culture, *files, *given, *([health] if health else []), *measured,
-        simulation, rights, *people]
+        *defined, simulation, rights, *people]
     for entity in graph:                # one reference is written as itself, not as a list of one
         for key, value in entity.items():
             if isinstance(value, list) and len(value) == 1:
@@ -211,16 +212,16 @@ def _field(m: dict, path: str) -> dict | None:
     if "unit" in f:
         out["unitText"] = f["unit"]
         if ident := t["units"][f["unit"]]["id"]:
-            out["unitCode"] = _address(ident)
+            out["unitCode"] = address(ident)
     return out
 
 
-def _address(ident: str) -> str:
-    """Where an identifier from `cellenv.terms` resolves."""
-    prefix, _, local = ident.partition(":")
-    if prefix == "RRID":
-        return f"https://www.cellosaurus.org/{local}"
-    return f"http://purl.obolibrary.org/obo/{prefix}_{local}"
+def _defined(values: list[dict]) -> list[dict]:
+    """The terms of Cellenv's own that `values` use, defined in the crate, so it can be read without looking them up."""
+    own = terms()["own"]
+    used = dict.fromkeys(v["propertyID"] for v in values if v.get("propertyID") in own)
+    return [{"@id": address(i), "@type": "DefinedTerm", "name": i.partition(":")[2], "termCode": i,
+             "description": own[i]["definition"]} for i in used]
 
 
 def _culture(m: dict) -> list[dict]:
@@ -235,7 +236,7 @@ def _culture(m: dict) -> list[dict]:
         if not term:
             continue
         ident = term.get("id")
-        entity = {"@id": _address(ident) if ident else f"#{field}",
+        entity = {"@id": address(ident) if ident else f"#{field}",
                   "@type": "Taxon" if field == "species" else "DefinedTerm", "name": term.get("name") or ident}
         if ident:
             entity["identifier" if field == "species" else "termCode"] = ident

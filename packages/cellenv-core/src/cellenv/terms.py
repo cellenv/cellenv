@@ -1,9 +1,9 @@
 """What the records mean, in terms other people's software already knows.
 
-`terms.json` holds three things: names for common species and cell types with their identifiers in public
-ontologies, what each measured field of a result is and its unit, and definitions of the few ideas no ontology
-has a term for (an admitted pulse, a denied one). `make terms-check` compares it with the ontology releases it
-names.
+`terms.json` holds names for common species and cell types with their identifiers in public ontologies, what each
+measured field of a result is and its unit, definitions of the few ideas no ontology has a term for (an admitted
+pulse, a denied one), and how the ideas a run is described with relate to each other (`concepts`, `relations`).
+`make terms-check` compares it with the ontology releases it names. docs/terms.md is written from it.
 
 This describes a run and never decides one. The guard does not see any of it: an ontology treats what it was
 not told as unknown, and a safety check has to treat it as a reason to refuse."""
@@ -74,9 +74,47 @@ def parse_term(field: str, value: str | dict) -> dict:
 
 
 def describe_culture(species=None, cell_line=None, cell_type=None) -> dict | None:
-    """The description a result carries: the fields that were given, each as `parse_term` returns it."""
-    given = {"species": species, "cell_line": cell_line, "cell_type": cell_type}
-    return {k: parse_term(k, v) for k, v in given.items() if v not in (None, "")} or None
+    """The description a result carries: the fields that were given, each as `parse_term` returns it. A species
+    typed with a cell line that is known to come from another one raises ValueError."""
+    given = {k: v for k, v in (("species", species), ("cell_line", cell_line), ("cell_type", cell_type)) if v not in (None, "")}
+    out = {k: parse_term(k, v) for k, v in given.items()}
+    # Only while someone is typing it. A description already on record is passed on as it is, so that a line
+    # added to terms.json later cannot stop a run or take the description out of its result.
+    if any(isinstance(v, str) for v in given.values()):
+        _same_species(out)
+    return out or None
+
+
+def _same_species(d: dict) -> None:
+    stated, line = d.get("species", {}).get("id"), d.get("cell_line", {}).get("id")
+    known = next((k for k in terms()["known_lines"] if k["id"] == line), None)
+    if known and stated not in (None, known["species"]):
+        origin = parse_term("species", known["species"])
+        raise ValueError(f"cell_line: {known['name']} ({line}) comes from {label(origin)}, not {label(d['species'])}")
+
+
+def address(ident: str) -> str:
+    """Where an identifier used here can be read about."""
+    prefix, _, local = ident.partition(":")
+    return terms()["prefixes"][prefix] + (local.lower() if prefix == "cellenv" else local)
+
+
+def definition(concept: str) -> str:
+    """What one of `terms()["concepts"]` means."""
+    c = terms()["concepts"][concept]
+    return c.get("definition") or terms()["own"][c["term"]["id"]]["definition"]
+
+
+def find(text: str) -> list[str]:
+    """The concepts `text` names: by their key, name, identifier, or a field of a result that holds them."""
+    want, out = text.strip().casefold(), []
+    for key, c in terms()["concepts"].items():
+        fields = [f.split("/", 1)[1] for f in c["fields"]]
+        ident = c.get("term", {}).get("id", "")
+        names = [key, c["name"], ident, ident.partition(":")[2], *fields, *(f.rpartition(".")[2] for f in fields)]
+        if want and want in (n.casefold() for n in names):
+            out.append(key)
+    return out
 
 
 def label(term: dict) -> str:

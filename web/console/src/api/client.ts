@@ -1,5 +1,5 @@
 import type {
-  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, Results, ShareReview, Stack, TemplateInfo, Validation,
+  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, PulseLog, Results, ShareReview, Stack, TemplateInfo, Validation, Vocabulary,
 } from './types'
 import { t } from '../i18n'
 
@@ -70,10 +70,13 @@ const qs = (p: Record<string, string | number | undefined | null>) => {
 
 export interface JobRequest { template: string; params: Record<string, unknown>; device?: string; culture?: string; project?: string }
 
+let vocabulary: Promise<Vocabulary> | null = null      // it changes only with the server's version
+
 export const api = {
   me: () => request<Me>('/me'),
   ready: () => request<{ ok: boolean; checks: Record<string, boolean> }>('/ready'),
   overview: () => request<Overview>('/overview'),
+  terms: () => (vocabulary ??= request<Vocabulary>('/terms').catch((e) => { vocabulary = null; throw e })),
   templates: () => request<TemplateInfo[]>('/templates'),
   template: (id: string) => request<TemplateInfo>(`/templates/${id}`),
   devices: () => request<Device[]>('/devices'),
@@ -97,6 +100,7 @@ export const api = {
   job: (id: string) => request<Job>(`/jobs/${id}`),
   cancel: (id: string, reason = '') => post<Job>(`/jobs/${id}:cancel`, { reason }),
   results: (id: string) => request<Results>(`/jobs/${id}/results`),
+  pulses: (id: string) => request<PulseLog>(`/jobs/${id}/pulses`),
   share: (id: string) => request<ShareReview>(`/jobs/${id}/share`),
   crateUrl: (id: string, license: string, authors: string[]) => {
     const p = new URLSearchParams(authors.map((a) => ['author', a]))

@@ -151,6 +151,16 @@ def share(job_id: str, lab: LabDep, user: User) -> dict:
         raise _err(e) from None
 
 
+@router.get("/{job_id}/pulses")
+def pulses(job_id: str, lab: LabDep, user: User) -> dict:
+    """Every pulse the run asked for, in order, with what became of it, and the limits in force. The first 20,000;
+    `total` is how many there were."""
+    try:
+        return lab.jobs.pulses(job_id)
+    except JobError as e:
+        raise _err(e) from None
+
+
 @router.get("/{job_id}/crate")
 def crate(job_id: str, lab: LabDep, user: User, license: str | None = None, author: list[str] = Query(default=[])):
     """The run as an RO-Crate zip, as `cellenv export` writes it. `license` is the address of a licence; repeat

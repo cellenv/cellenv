@@ -11,6 +11,7 @@ from cellenv.backends.sim import SimBackend
 from cellenv.cli import main
 from cellenv.crate import METADATA, PackageError, export_crate
 from cellenv.templates import REGISTRY
+from cellenv.terms import address
 
 
 class Broken(Template):
@@ -61,6 +62,10 @@ def test_a_crate_holds_the_whole_package_and_says_what_ran(tmp_path):
     assert g["#param-trials"]["value"] == 2 and json.loads(g["#param-channels"]["value"]) == [27, 28]
     assert (g["#total_charge_nc"]["value"], g["#total_charge_nc"]["unitText"]) == (m["total_charge_nc"], "nC")
     assert g["#total_charge_nc"]["propertyID"] == "cellenv:AdmittedPulse" and g["#total_charge_nc"]["description"]
+    assert address("cellenv:AdmittedPulse") in refs(g["./"]["mentions"])       # and the term itself is defined in the crate
+    for value in (e for e in g.values() if str(e.get("propertyID", "")).startswith("cellenv:")):
+        term = g[address(value["propertyID"])]
+        assert (term["termCode"], term["description"]) == (value["propertyID"], value["description"])
 
 
 def test_nothing_is_referred_to_that_is_not_described(tmp_path):
