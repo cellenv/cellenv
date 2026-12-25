@@ -4,6 +4,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Added
+
+- **A model and two datasets for Hugging Face.** `cellenv/sim-evoked`: 7,680 single-pulse trials on 24 simulated cultures,
+  split by culture. `cellenv/sim-evoked-baseline`: a small model of the evoked response trained on it, scored
+  against both ignoring the pulse and the simulator's own rates. `cellenv/envelope-conformance`: the conformance
+  suite, one row per case. The data and the model are simulated, not from living cells.
+- `make hf` checks what it builds (`hf/check.py`): the data agrees with itself, the model loads and gives the numbers in
+  its card, and the cards state the real counts. CI runs it on every pull request, and `--live` compares the Hub with the build.
+
+### Fixed
+
+- **`stim_response` lists `top_channels` in the same order on every machine.** Channels with equal means came out in an
+  order that depended on the processor, so the same seed could give two different summaries. Ties now go to the lower channel.
+- The `sim-runs` card said `control` had a row per control window. It has every second one, and its `spikes` are from that
+  window, not the one before. The card now also says that runs sharing a seed share part of their noise, and the README
+  gives the right number of runs (120).
+
 ## [0.2.0] - 2026-12-24
 
 **Upgrade if you run 0.1.0, device agents included.** In 0.1.0 a template could reach the device without the guard,

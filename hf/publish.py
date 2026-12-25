@@ -1,7 +1,7 @@
-"""Create or update the Hugging Face repositories from hf/out (build them first).
+"""Create or update the Hugging Face repositories from hf/out (build and check them first: `make hf`).
 
-    uv run python hf/build_space.py && uv run python hf/dataset/generate.py
-    uv run --with huggingface_hub python hf/publish.py --org cellenv            # all three
+    make hf
+    uv run --with huggingface_hub python hf/publish.py --org cellenv            # all of them
     uv run --with huggingface_hub python hf/publish.py --org cellenv --only space --dry-run
 
 Token: HF_TOKEN, or the one saved by `hf auth login`. It needs write access to the organization.
@@ -19,7 +19,7 @@ OUT = ROOT / "hf" / "out"
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--org", default="cellenv")
-    ap.add_argument("--only", choices=["card", "space", "dataset"], action="append")
+    ap.add_argument("--only", choices=["space", "dataset", "conformance", "evoked", "model", "card"], action="append")
     ap.add_argument("--message", default=None, help="commit message")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
@@ -28,16 +28,19 @@ def main() -> int:
     version = (ROOT / "packages/cellenv-core/src/cellenv/__init__.py").read_text().split('__version__ = "')[1].split('"')[0]
     msg = a.message or f"cellenv {version}"
     targets = {
-        "card": (f"{a.org}/README", "space", ROOT / "hf" / "org-card"),
         "space": (f"{a.org}/envelope-playground", "space", OUT / "space"),
         "dataset": (f"{a.org}/sim-runs", "dataset", OUT / "dataset"),
+        "conformance": (f"{a.org}/envelope-conformance", "dataset", OUT / "conformance"),
+        "evoked": (f"{a.org}/sim-evoked", "dataset", OUT / "evoked"),
+        "model": (f"{a.org}/sim-evoked-baseline", "model", OUT / "model"),
+        "card": (f"{a.org}/README", "space", ROOT / "hf" / "org-card"),   # last: it links to the others
     }
     api = HfApi()
     for key in a.only or list(targets):
         repo, kind, folder = targets[key]
         if not (folder / "README.md").is_file():
             sys.exit(f"publish: {folder} is not built (README.md missing)")
-        print(f"{'would upload' if a.dry_run else 'uploading'} {folder} -> {kind}s/{repo}")
+        print(f"{'would upload' if a.dry_run else 'uploading'} {folder} -> {kind} {repo}")
         if a.dry_run:
             continue
         api.create_repo(repo, repo_type=kind, space_sdk="static" if kind == "space" else None, exist_ok=True)

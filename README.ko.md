@@ -191,8 +191,13 @@ make start        # 콘솔을 빌드하고 http://127.0.0.1:8700 에서 API와 �
 
 ## 데이터와 데모
 
-- [cellenv/sim-runs](https://huggingface.co/datasets/cellenv/sim-runs): 내장 템플릿의 시뮬레이터 실행 104개, 시행 2,160개.
+- [cellenv/sim-runs](https://huggingface.co/datasets/cellenv/sim-runs): 내장 템플릿의 시뮬레이터 실행 120개, 시행 2,160개.
   [hf/dataset/generate.py](hf/dataset/generate.py)로 똑같이 다시 만들 수 있습니다 (CC-BY-4.0).
+- [cellenv/sim-evoked](https://huggingface.co/datasets/cellenv/sim-evoked): 시뮬레이션 배양 24개에 단일 펄스를 준 시행 7,680개.
+  모델 학습용으로 배양 단위로 나눴습니다 (CC-BY-4.0). 비교 기준이 되는 작은 모델은
+  [cellenv/sim-evoked-baseline](https://huggingface.co/cellenv/sim-evoked-baseline)입니다.
+- [cellenv/envelope-conformance](https://huggingface.co/datasets/cellenv/envelope-conformance): `cellenv-envelope/1` 적합성
+  테스트를 한 행에 한 건씩 담았습니다.
 - [cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): 실제 `cellenv-envelope` wheel을
   Pyodide에서 실행합니다.
 
