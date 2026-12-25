@@ -7,8 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from cellenv.backends.sim import SimDevice
 from cellenv_server.core.config import Settings
 from cellenv_server.main import create_app
+from cellenv_server.services.inventory import activity_drop
 
 ROOT = Path(__file__).resolve().parents[3]
 LAB_POLICY = ROOT / "examples/policies/lab-policy.example.json"   # 2.5 uA, blocks 0, 7, 56, 63
@@ -110,6 +112,99 @@ def test_job_runs_to_completion_with_results_and_audit_trail(client):
     assert client.get(f"/api/v1/jobs/{second['id']}/results").json()["previous"]["id"] == job["id"]
     cul = client.get("/api/v1/cultures").json()[0]
     assert cul["health"] is not None and cul["history"]
+
+
+# ---------------- a template that leaves a culture less active ----------------
+@pytest.fixture
+def fading(monkeypatch):
+    """Every pulse takes away a fifth of the simulated culture's activity: four pulses leave 41% of it."""
+    stim = SimDevice.stim
+
+    def weaken(self, channels, pulse):
+        self.base = self.base * 0.8
+        return stim(self, channels, pulse)
+    monkeypatch.setattr(SimDevice, "stim", weaken)
+    return monkeypatch
+
+
+FADE = {"template": "stim_response", "params": {"channels": [27], "trials": 4, "baseline_s": 5}}
+
+
+def test_a_template_that_leaves_a_culture_less_active_is_held_until_an_operator_releases_it(client, fading):
+    job = wait(client, submit(client, FADE).json()["id"])
+    assert job["state"] == "COMPLETED"                              # the run itself went as planned
+    assert next(e for e in job["events"] if e["kind"] == "hold")["data"]["drop"] == pytest.approx(0.59, abs=0.05)
+    culture = client.get("/api/v1/cultures").json()[0]
+    held = culture["holds"][0]
+    assert (held["template"], held["job_id"], len(culture["holds"])) == ("stim_response", job["id"], 1)
+
+    r = client.post("/api/v1/jobs:validate", json=FADE).json()
+    assert not r["allowed"] and r["denied"] == ["TEMPLATE_HELD"]
+    assert submit(client, FADE).json()["state"] == "REJECTED"
+    # another template still runs, and so does looking at the culture without stimulating it
+    quiet = {"template": "baseline", "params": {"duration_s": 2}}
+    assert wait(client, submit(client, quiet).json()["id"])["state"] == "COMPLETED"
+    # and another culture is not affected
+    client.post("/api/v1/cultures", json={"label": "C-02", "device": "sim-01"})
+    assert client.post("/api/v1/jobs:validate", json={**FADE, "culture": "C-02"}).json()["allowed"]
+
+    u, url = _users(client), f"/api/v1/cultures/{culture['id']}/holds/stim_response:release"
+    assert client.post(url, json={"note": "ok"}, headers=u["res"]).status_code == 403
+    assert client.post(url, json={"note": "  "}, headers=u["ops"]).status_code == 422                # say what was checked
+    assert client.post(url, json={"note": "activity is back"}, headers=u["ops"]).json()["holds"] == []
+    assert client.post(url, json={"note": "again"}, headers=u["ops"]).status_code == 409
+    assert client.post("/api/v1/jobs:validate", json=FADE).json()["allowed"]
+    entries = [e for e in client.get("/api/v1/audit").json()["items"] if e["stage"] == "health" and "template" in e["message"]]
+    assert {(e["decision"], e["code"]) for e in entries} == {("deny", "TEMPLATE_HELD"), ("record", None)}
+    assert any("by ops: activity is back" in e["message"] for e in entries)
+    assert client.get("/api/v1/audit/verify").json()["ok"]
+    # it is judged again each time it runs
+    wait(client, submit(client, FADE).json()["id"])
+    assert len(client.get("/api/v1/cultures").json()[0]["holds"]) == 1
+
+
+def test_a_run_already_queued_waits_for_the_release(client, fading):
+    jobs = [submit(client, FADE).json()["id"] for _ in range(2)]
+    wait(client, jobs[0])
+    time.sleep(1.5)                                                 # longer than one scheduler pass
+    waiting = client.get(f"/api/v1/jobs/{jobs[1]}").json()
+    assert waiting["state"] == "QUEUED" and waiting["queue"]["held"]
+    client.post("/api/v1/cultures/cul_sim01/holds/stim_response:release", json={"note": "checked"})
+    assert wait(client, jobs[1])["state"] == "COMPLETED"
+
+
+def test_a_hold_survives_a_restart(tmp_path, fading):
+    with TestClient(create_app(settings(tmp_path))) as c:
+        wait(c, submit(c, FADE).json()["id"])
+    with TestClient(create_app(settings(tmp_path))) as c:
+        assert c.post("/api/v1/jobs:validate", json=FADE).json()["denied"] == ["TEMPLATE_HELD"]
+
+
+def test_the_drop_that_holds_is_a_setting_and_1_never_holds(tmp_path, fading):
+    with TestClient(create_app(settings(tmp_path, activity_drop_hold=1))) as c:
+        wait(c, submit(c, FADE).json()["id"])
+        assert c.get("/api/v1/cultures").json()[0]["holds"] == []
+    with pytest.raises(ValidationError):
+        settings(tmp_path, activity_drop_hold=0)
+
+
+def test_a_drop_is_told_from_counting_noise():
+    def stats(hz, seconds=10.0, channels=64):
+        return {"mean_rate_hz": hz, "duration_s": seconds, "per_channel_hz": [hz] * channels}
+    assert activity_drop(stats(2.0), stats(1.0)) == pytest.approx(0.5)
+    assert activity_drop(stats(2.0), stats(0.0)) == 1.0
+    assert activity_drop(stats(2.0), stats(3.0)) is None
+    assert activity_drop(stats(0.0), stats(0.0)) is None
+    assert activity_drop(None, stats(1.0)) is None and activity_drop(stats(1.0), None) is None
+    assert activity_drop(stats(0.02, 5), stats(0.01, 5)) is None    # 6 spikes, then 3
+    with pytest.raises(ValueError):
+        activity_drop(stats(float("nan")), stats(1.0))
+
+
+def test_a_run_whose_activity_record_cannot_be_read_is_not_completed(client, monkeypatch):
+    monkeypatch.setattr("cellenv.runner.firing_stats", lambda w: {"mean_rate_hz": 1.0})
+    job = wait(client, submit(client, FADE).json()["id"])
+    assert (job["state"], job["code"]) == ("FAILED", "RESULT_CORRUPT")
 
 
 def test_rejected_submission_is_recorded_with_reason(client):

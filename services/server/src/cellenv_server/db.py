@@ -1,9 +1,10 @@
 """SQLite store for the lab server (stdlib, one file under data_dir). Result files stay on disk in
 runs/; the database indexes them. Schema changes go through MIGRATIONS, applied in order on start
-and never edited once released (0.1.0 released 1 and 2; 0.2.0 added 3; 0.3.0 added 4).
+and never edited once released (0.1.0 released 1 and 2; 0.2.0 added 3; 0.3.0 added 4;
+5 is not released yet).
 
 Tables, scoped to one lab:
-users, devices, cultures, health_samples, policies, jobs, job_events, audit.
+users, devices, cultures, health_samples, template_holds, policies, jobs, job_events, audit.
 """
 from __future__ import annotations
 
@@ -67,6 +68,14 @@ MIGRATIONS: list[str] = [
     # 4: which key signed an entry, so a key can be replaced
     """
     ALTER TABLE audit ADD COLUMN key_id TEXT;
+    """,
+    # 5: a template held on a culture after a run that left it much less active; open until released
+    """
+    CREATE TABLE template_holds (
+        job_id TEXT PRIMARY KEY, culture_id TEXT NOT NULL REFERENCES cultures(id), template TEXT NOT NULL,
+        pre_hz REAL NOT NULL, post_hz REAL NOT NULL, created_at REAL NOT NULL,
+        released_at REAL, released_by TEXT, note TEXT);
+    CREATE INDEX holds_by_culture ON template_holds(culture_id, released_at);
     """,
 ]
 

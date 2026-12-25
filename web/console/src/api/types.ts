@@ -23,12 +23,15 @@ export interface Device {
 }
 export interface Term { name: string | null; id: string | null }
 export interface CultureDescription { species?: Term; cell_line?: Term; cell_type?: Term }
+/** A template held on a culture because a run of it left the culture much less active. */
+export interface Hold { template: string; job_id: string; pre_hz: number; post_hz: number; created_at: number }
 export interface Culture {
   id: string; label: string; device_id: string; plated_at: number | null; health: number | null
   status: 'active' | 'resting' | 'degraded' | 'retired'; simulated: boolean; rest_until: number; notes: string | null
   description: CultureDescription | null
   budget?: { used_nc: number; cap_nc: number | null; pct: number | null }
   history?: { ts: number; health: number; job_id: string | null }[]
+  holds?: Hold[]
 }
 /** One run on a culture's timeline. `charge_nc` is what was admitted; without a result there is only `planned_nc`. */
 export interface TimelineRun {
@@ -73,7 +76,7 @@ export interface Job {
   started_at: number | null; ended_at: number | null; lease_until: number | null
   summary: Record<string, unknown> | null; manifest: Manifest | null
   policy: { digest: string | null; layers: { kind: string; name: string; digest: string }[]; denied: string[] }
-  queue?: { position: number; wait_s: number; culture_rest_s?: number }
+  queue?: { position: number; wait_s: number; culture_rest_s?: number; held?: boolean }
   events?: JobEvent[]
   provenance?: Provenance | null
 }
