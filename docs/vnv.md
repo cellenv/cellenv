@@ -59,6 +59,11 @@
 | 같은 예산 파일을 쓰는 여러 프로세스가 합쳐서 하루 상한을 지킴 | `CultureStore.spend` | `test_culture_budget_holds_across_processes`, `test_budget_spent_between_check_and_record_is_denied` | ✅ (Linux에서 확인) |
 | 장비가 자극 중 실패하면 따로 기록하고 전하량은 유지 | `Guard.stim_failed` | `test_device_failure_is_recorded_and_its_charge_stays_counted` | ✅ |
 | 감사 로그 끝이 잘리면 `audit_head`와 대조해 발견 | `verify_chain(head=)` | `test_entries_missing_from_the_end_are_caught_with_the_head`, `test_show_reports_an_audit_log_cut_short` | ✅ |
+| 서명 키를 바꿔도 이전 기록이 검증됨, 없는 키는 이름으로 알림 | `verify_chain`, `LabAudit.begin` | `test_a_replaced_key_still_checks_what_it_signed`, `test_a_replaced_key_keeps_the_whole_chain_verifiable`, `test_a_chain_signed_by_0_2_0_verifies_and_goes_on` | ✅ |
+| 서명을 떼거나 교체된 키로 끝에 덧붙이면 발견 | `verify_chain`, `LabAudit.verify` | `test_a_signature_cannot_be_taken_off_quietly`, `test_a_replaced_key_cannot_write_the_end_of_the_chain`, `test_a_signed_lab_does_not_go_on_unsigned` | ✅ |
+| 연구실 감사 기록의 끝이 잘리거나 이전 상태로 바뀌면 외부 파일과 대조해 발견 | `Witness` | `test_entries_cut_from_the_end_are_caught_by_the_witness`, `test_a_data_folder_put_back_to_an_earlier_copy_is_caught`, `test_a_witness_that_cannot_be_written_does_not_stop_the_lab_and_catches_up` | ✅ (외부 파일을 고칠 수 없는 곳에 두는 것은 운영자 몫) |
+| 실행 기록과 매니페스트를 함께 고쳐도 서버의 기록과 대조해 발견 | `verify_run` | `test_a_run_rewritten_together_with_its_manifest_is_caught` | ✅ |
+| 서명을 확인할 수 없는 에이전트에는 작업을 주지 않음 | `AgentHub` | `test_an_agent_whose_signatures_cannot_be_checked_gets_no_work` | ✅ |
 | 건강이 나쁠수록 상한이 높아지는 정책은 경고 | `Policy.warnings` | `test_tiers_that_fall_as_health_rises_are_accepted_with_a_warning` | ✅ |
 
 ### 실행 기록 (어떻게 끝나든 남는 기록)

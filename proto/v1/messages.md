@@ -15,7 +15,7 @@ message are generated into `messages.schema.json`.
 
 | type | from | fields | meaning |
 |---|---|---|---|
-| `hello` | agent | protocol, agent_version, backend, device_kind, channel_count, limits, templates, running | first frame; `limits` is the device's own policy (`envelope.schema.json`), `templates` maps id → version the agent can run |
+| `hello` | agent | protocol, agent_version, backend, device_kind, channel_count, limits, templates, running, audit_key_id | first frame; `audit_key_id` names the key the agent signs its audit logs with, or is null; `limits` is the device's own policy (`envelope.schema.json`), `templates` maps id → version the agent can run |
 | `welcome` | gateway | device_id, heartbeat_s | accepted |
 | `heartbeat` | agent | run_id, state, outbox | every `heartbeat_s` (5 s) |
 | `assign` | gateway | run_id, job_id, template, version, params, culture_id, health, policy, lease_until | run this; `policy` is lab ∩ project as approved when the job was submitted. Optional `culture`: species, cell_line and cell_type, each `{name, id}`, recorded in the result and used for nothing else |

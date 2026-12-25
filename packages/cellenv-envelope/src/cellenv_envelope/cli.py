@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from .audit import verify_chain
+from .audit import unknown_key, verify_chain
 from .policy import Policy
 
 
@@ -15,7 +15,8 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("show", help="print a policy, as in force at a health score"); s.add_argument("policy"); s.add_argument("--health", type=float)
     c = sub.add_parser("combine", help="intersect policies (strictest wins)"); c.add_argument("policies", nargs="+")
-    v = sub.add_parser("verify", help="verify an audit log hash chain"); v.add_argument("log"); v.add_argument("--key")
+    v = sub.add_parser("verify", help="verify an audit log hash chain"); v.add_argument("log")
+    v.add_argument("--key", action="append", help="a signing key; repeat it for a log signed with more than one")
     v.add_argument("--head", help="hash the log must end at (default: audit_head in a manifest.json beside the log)")
     k = sub.add_parser("conformance", help="run the cellenv-envelope/1 conformance suite against this implementation")
     k.add_argument("--suite", help="directory of case files (default: the suite that ships with this package)")
@@ -52,9 +53,12 @@ def main(argv=None) -> int:
         head, manifest = a.head, Path(a.log).with_name("manifest.json")
         if head is None and manifest.is_file():
             head = (json.loads(manifest.read_text()).get("safety") or {}).get("audit_head")
-        bad = verify_chain(entries, a.key.encode() if a.key else None, head)
+        keys = [k.encode() for k in a.key or ()]
+        bad = verify_chain(entries, keys, head)
+        missing = unknown_key(entries[bad], keys) if keys and bad is not None and bad < len(entries) else None
         print("intact" if bad is None else f"broken at seq {bad}"
-              + (" (the log does not end at the recorded head)" if bad == len(entries) else ""))
+              + (" (the log does not end at the recorded head)" if bad == len(entries) else "")
+              + (f" (signed with key {missing}, which was not given)" if missing else ""))
         return 0 if bad is None else 1
     return 0
 

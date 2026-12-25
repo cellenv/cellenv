@@ -173,6 +173,11 @@ An entry's body is its fields except `hash` and `sig`:
 `hash` is the SHA-256, lowercase hexadecimal, of the body's canonical JSON (section 3.1). With a key, `sig`
 is the HMAC-SHA-256 of the `hash`'s hexadecimal text.
 
+A signed entry may carry `key_id` in its body, naming the key that signed it. A log can then be checked after a
+key was replaced: a verifier holding several keys uses the one an entry names, and one that lacks it can say which
+is missing. The name is opaque. Because it is part of the body, an entry that has `key_id` and no `sig` has lost its
+signature, and a verifier should report it even without a key.
+
 Verification walks the entries: for each, `seq` must equal its index, `prev` must equal the previous
 `hash`, and the body must hash to `hash`. The result is the index of the first bad entry, or nothing if the
 chain is intact. A verifier must report *where* the chain broke, not just that it did.

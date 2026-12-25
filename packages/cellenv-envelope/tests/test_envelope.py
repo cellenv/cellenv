@@ -1,9 +1,10 @@
+import hashlib
 import json
 import multiprocessing
 
 import pytest
 
-from cellenv_envelope import AuditLog, CultureStore, EnvelopeViolation, Guard, Policy, Pulse, verify_chain
+from cellenv_envelope import AuditLog, CultureStore, EnvelopeViolation, Guard, Policy, Pulse, key_id, unknown_key, verify_chain
 
 P = Pulse(200, 1.0)   # 0.4 nC per channel
 
@@ -263,3 +264,59 @@ def test_a_log_that_cannot_be_written_stops_stimulation(tmp_path):
     with pytest.raises(OSError):
         g.admit(1.0, [2], Pulse(200, 1.0))
     assert g.entries == []
+
+
+def _log(*parts):
+    """One log written with a different key (or none) for each part, as a process restarted with another key would."""
+    entries = []
+    for key, n in parts:
+        a = AuditLog(key)
+        a.entries = entries
+        for _ in range(n):
+            a.append({"kind": "note"})
+    return [dict(e) for e in entries]
+
+
+def test_a_replaced_key_still_checks_what_it_signed():
+    log = _log((b"old", 2), (b"new", 2))
+    assert verify_chain(log, [b"new", b"old"]) is None
+    assert verify_chain(log, b"new") == 0 and unknown_key(log[0], b"new") == key_id(b"old")
+    assert verify_chain(log, b"old") == 2 and unknown_key(log[0], b"old") is None
+    swapped = [dict(e) for e in log]
+    swapped[3]["sig"] = AuditLog(b"old").append({"kind": "note"})["sig"]
+    assert verify_chain(swapped, [b"new", b"old"]) == 3
+
+
+def test_a_log_signed_before_keys_had_names_still_verifies():
+    from cellenv_envelope.audit import _canon, sign
+    prev, log = "0" * 64, []
+    for i in range(3):                               # as 0.2.0 wrote it
+        body = {"seq": i, "prev": prev, "kind": "note"}
+        prev = hashlib.sha256(_canon(body)).hexdigest()
+        log.append({**body, "hash": prev, "sig": sign(b"old", prev)})
+    assert verify_chain(log, b"old") is None and verify_chain(log, [b"new", b"old"]) is None
+    assert verify_chain(log, b"new") == 0
+
+
+def test_a_signature_cannot_be_taken_off_quietly():
+    log = _log((b"k", 3))
+    del log[1]["sig"]
+    assert verify_chain(log) == 1                    # even without the key
+    del log[1]["key_id"]
+    assert verify_chain(log) == 1                    # and the name is part of what was hashed
+
+
+def test_unsigned_entries_are_accepted_only_before_signing_began():
+    log = _log((None, 2), (b"k", 2))
+    assert verify_chain(log, b"k") == 0
+    assert verify_chain(log, b"k", signed_from=2) is None
+    assert verify_chain(_log((b"k", 2), (None, 1)), b"k") == 2
+
+
+def test_verify_takes_several_keys_and_names_a_missing_one(tmp_path, capsys):
+    from cellenv_envelope.cli import main
+    f = tmp_path / "audit.jsonl"
+    f.write_text("".join(json.dumps(e) + "\n" for e in _log((b"old", 1), (b"new", 1))))
+    assert main(["verify", str(f), "--key", "new", "--key", "old"]) == 0
+    assert main(["verify", str(f), "--key", "new"]) == 1
+    assert key_id(b"old") in capsys.readouterr().out

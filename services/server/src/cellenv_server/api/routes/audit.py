@@ -41,9 +41,10 @@ def verify_job(job_id: str, lab: LabDep, user: User) -> dict:
 def export(lab: LabDep, user: User):
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["seq", "time", "stage", "job", "culture", "decision", "code", "message", "hash", "prev", "sig"])
+    w.writerow(["seq", "time", "stage", "job", "culture", "decision", "code", "message", "hash", "prev", "sig", "key_id"])
     for e in lab.audit.entries():
         w.writerow([e["seq"], time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(e["ts"])), e["stage"], e["job_id"] or "",
-                    e["culture_id"] or "", e["decision"], e["code"] or "", e["message"], e["hash"], e["prev"], e.get("sig") or ""])
+                    e["culture_id"] or "", e["decision"], e["code"] or "", e["message"], e["hash"], e["prev"], e.get("sig") or "",
+                    e.get("key_id") or ""])
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": 'attachment; filename="cellenv-audit.csv"'})
