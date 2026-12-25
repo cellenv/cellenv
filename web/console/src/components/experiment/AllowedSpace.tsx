@@ -52,8 +52,8 @@ export function AllowedSpace({ s, at, onMove, runs, active, step = 0.05 }: {
   const wider = s.layers.filter((l) => !drawn(l))
   const boxes = [...s.layers.filter(drawn).reduce((m, l) => m.set(`${l.width}/${l.amplitude}`, [...(m.get(`${l.width}/${l.amplitude}`) ?? []), l]), new Map<string, Space['layers']>()).values()]
   const why: Record<Bound, string> = {
-    amplitude: s.amplitudeSource[0] === 'health' ? t('건강 점수로 줄어든 진폭 한도', 'the amplitude limit, lowered by the health score') : `${s.amplitudeSource.map(ln).join(' ∩ ')} ${t('진폭 한도', 'amplitude limit')}`,
-    width: t('펄스 폭 한도', 'the width limit'), run: t('실행 한 번의 전하 한도', "one run's charge limit"), day: t('오늘 남은 전하', "what is left of today's charge"),
+    amplitude: s.amplitudeSource[0] === 'health' ? t('건강 점수에 따라 줄어든 진폭 한도', 'the amplitude limit, lowered by the health score') : `${s.amplitudeSource.map(ln).join(' · ')} ${t('진폭 한도', 'amplitude limit')}`,
+    width: t('펄스 폭 한도', 'the width limit'), run: t('실행 한 번의 전하 한도', "one run's charge limit"), day: t('오늘 남은 전하 한도', "what is left of today's charge"),
   }
   const top = ceiling(s, Math.min(at.width, s.width))
   return (
@@ -81,20 +81,20 @@ export function AllowedSpace({ s, at, onMove, runs, active, step = 0.05 }: {
         })}
         {near && <><path d={`M${x(at.width)},${y(at.amplitude)} L${x(near.width)},${y(near.amplitude)}`} className="sp-way" /><circle cx={x(near.width)} cy={y(near.amplitude)} r="5" className="sp-near" /></>}
         <g tabIndex={0} role="group" aria-roledescription={t('2차원 조절점', 'two-way control')} onKeyDown={key} className={`sp-at ${stop ? 'bad' : ''}`}
-           aria-label={`${num(at.amplitude)} µA, ${at.width} µs, ${stop ? t('범위 밖', 'outside the allowed area') : t('범위 안', 'inside the allowed area')}. ${t('방향키로 옮깁니다', 'Arrow keys move it')}`}>
+           aria-label={`${num(at.amplitude)} µA, ${at.width} µs, ${stop ? t('허용 범위 밖', 'outside the allowed area') : t('허용 범위 안', 'inside the allowed area')}. ${t('방향키로 옮깁니다', 'Arrow keys move it')}`}>
           <circle cx={x(at.width)} cy={y(at.amplitude)} r="16" className="sp-hit" /><circle cx={x(at.width)} cy={y(at.amplitude)} r="8" />
         </g>
       </svg>
       <div className="row between small" style={{ minHeight: 32 }}>
         {stop
-          ? <span className="tl-low"><b>{t('범위 밖입니다.', 'Outside the allowed area.')}</b> {t('막는 것', 'Stopped by')}: {why[stop]}</span>
-          : <span>{t(`이 폭에서는 ${num(Math.floor(top.amplitude * 100) / 100)} µA까지 됩니다.`, `At this width you can go up to ${num(Math.floor(top.amplitude * 100) / 100)} µA.`)} <span className="muted">{t('그 위를 막는 것', 'Above that')}: {why[top.by]}</span></span>}
+          ? <span className="tl-low"><b>{t('허용 범위를 벗어났습니다.', 'Outside the allowed area.')}</b> {t('넘은 한도', 'Limit exceeded')}: {why[stop]}</span>
+          : <span>{t(`이 펄스 폭에서는 진폭을 ${num(Math.floor(top.amplitude * 100) / 100)} µA까지 올릴 수 있습니다.`, `At this width you can go up to ${num(Math.floor(top.amplitude * 100) / 100)} µA.`)} <span className="muted">{t('기준', 'Set by')}: {why[top.by]}</span></span>}
         {stop && (near
-          ? <button type="button" className="btn sm ghost" onClick={() => onMove(near)}>{t(`가장 가까운 곳으로: ${num(near.amplitude)} µA × ${near.width} µs`, `Move to the nearest allowed: ${num(near.amplitude)} µA × ${near.width} µs`)}</button>
-          : <span className="tl-low">{t('지금은 허용되는 자극이 없습니다.', 'Nothing is allowed right now.')}</span>)}
+          ? <button type="button" className="btn sm ghost" onClick={() => onMove(near)}>{t(`가장 가까운 허용 값으로 옮기기: ${num(near.amplitude)} µA × ${near.width} µs`, `Move to the nearest allowed: ${num(near.amplitude)} µA × ${near.width} µs`)}</button>
+          : <span className="tl-low">{t('지금은 어떤 자극도 허용되지 않습니다.', 'Nothing is allowed right now.')}</span>)}
       </div>
-      {wider.length > 0 && <div className="small muted">{wider.map((l) => `${ln(l.kind)} ${num(l.amplitude)} µA × ${l.width} µs`).join(', ')}{t('까지 허용하는 한도는 그림 밖에 있습니다.', ' is outside this drawing.')}</div>}
-      {past.length > 0 && <div className="small muted">{t('회색 점: 이 배양체에서 같은 템플릿으로 실행한 곳. 위 목록의 실행에 올리면 커집니다.', 'Grey dots: where this template has run on this culture. Point at a run in the list above to find it.')}</div>}
+      {wider.length > 0 && <div className="small muted">{t('그래프보다 넓어 그리지 않은 한도', 'Limits too wide to draw')}: {wider.map((l) => `${ln(l.kind)} ${num(l.amplitude)} µA × ${num(l.width)} µs`).join(', ')}</div>}
+      {past.length > 0 && <div className="small muted">{t('회색 점은 이 배양체에서 같은 템플릿으로 실행했던 값입니다. 위 목록에서 실행에 마우스를 올리면 해당하는 점이 커집니다.', 'Grey dots: values this template has already run with on this culture. Point at a run in the list above to find it.')}</div>}
     </div>
   )
 }

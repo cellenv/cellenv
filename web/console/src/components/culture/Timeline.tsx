@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { CultureTimeline, TimelineDay, TimelineRun } from '../../api/types'
 import { num } from '../../app/format'
-import { LOCALE, t } from '../../i18n'
+import { LOCALE, reason, t, templateName } from '../../i18n'
 import { StatusBadge } from '../experiment/StatusBadge'
 
 const H = 170
@@ -26,7 +26,7 @@ export function Timeline({ data, draft, active, onActive }: {
   const px = (v: number) => (v / top) * H
   return (
     <div className="stack">
-      <div ref={row} className="tl" role="group" aria-label={t('배양체 연대기, 날짜를 고르면 그날의 실행이 아래에 나옵니다', 'Culture timeline. Pick a day to list its runs below')}>
+      <div ref={row} className="tl" role="group" aria-label={t('날짜별 자극 이력. 날짜를 고르면 그날의 실행이 아래에 나옵니다', 'Culture timeline. Pick a day to list its runs below')}>
         {data.days.map((d) => {
           const today = d === last, add = today ? draft ?? 0 : 0
           const over = d.cap_nc !== null && add > 0 && d.charge_nc + add > d.cap_nc
@@ -48,11 +48,11 @@ export function Timeline({ data, draft, active, onActive }: {
         })}
       </div>
       <div className="row small muted" style={{ gap: '4px 16px' }}>
-        <span className="key"><i className="tl-run" />{t('쓴 전하', 'charge used')}</span>
-        {data.days.some((d) => d.runs.some((r) => cutOff(r) && r.charge_nc)) && <span className="key"><i className="tl-run cut" />{t('끊긴 실행', 'cut off')}</span>}
-        <span className="key"><i className="tl-draft" />{t('지금 쓰는 실험', 'the experiment you are writing')}</span>
-        {data.days.some((d) => (d.full_cap_nc ?? 0) > (d.cap_nc ?? Infinity)) && <span className="key"><i className="tl-lost" />{t('건강이 낮아 줄어든 한도', 'limit lost to low health')}</span>}
-        <span>{t(`하루 예산은 UTC 기준이라 ${clock(data.resets_at)}에 새로 시작합니다`, `The daily budget counts UTC days: it restarts at ${clock(data.resets_at)} your time`)}</span>
+        <span className="key"><i className="tl-run" />{t('사용한 전하', 'charge used')}</span>
+        {data.days.some((d) => d.runs.some((r) => cutOff(r) && r.charge_nc)) && <span className="key"><i className="tl-run cut" />{t('도중에 끝난 실행', 'cut off')}</span>}
+        <span className="key"><i className="tl-draft" />{t('지금 작성 중인 실험', 'the experiment you are writing')}</span>
+        {data.days.some((d) => (d.full_cap_nc ?? 0) > (d.cap_nc ?? Infinity)) && <span className="key"><i className="tl-lost" />{t('건강 점수가 낮아 줄어든 한도', 'limit lost to low health')}</span>}
+        <span>{t(`하루 한도는 UTC 날짜를 따르며, 여기 시각으로 ${clock(data.resets_at)}에 초기화됩니다`, `The daily budget counts UTC days: it restarts at ${clock(data.resets_at)} your time`)}</span>
       </div>
       <DayRuns day={day} today={day === last} active={active} onActive={onActive} />
     </div>
@@ -85,17 +85,17 @@ function DayRuns({ day, today, active, onActive }: { day: TimelineDay; today: bo
   return (
     <div className="tl-list">
       <table>
-        <thead><tr><th>{today ? t('오늘의 실행', "Today's runs") : t(`${dayLabel(day.day)}의 실행`, `Runs on ${dayLabel(day.day)}`)}</th><th>{t('자극', 'Pulse')}</th><th>{t('허용한 전하', 'Charge admitted')}</th><th>{t('장비가 확인', 'Confirmed by device')}</th><th></th></tr></thead>
+        <thead><tr><th>{today ? t('오늘의 실행', "Today's runs") : t(`${dayLabel(day.day)}의 실행`, `Runs on ${dayLabel(day.day)}`)}</th><th>{t('자극', 'Pulse')}</th><th>{t('허용한 전하', 'Charge admitted')}</th><th>{t('장비가 확인한 전하', 'Confirmed by device')}</th><th></th></tr></thead>
         <tbody>{[...day.runs].reverse().map((r) => (
           <tr key={r.id} className={active === r.id ? 'on' : ''} onMouseEnter={() => onActive(r.id)} onMouseLeave={() => onActive(null)} onFocus={() => onActive(r.id)} onBlur={() => onActive(null)}>
-            <td><Link to={`/jobs/${r.id}`}>{clock(r.started_at)} · {r.template}</Link> {r.state !== 'COMPLETED' && <StatusBadge s={r.state} />}{r.code && <span className="small muted"> {r.code}</span>}</td>
-            <td className="small">{r.amplitude_ua !== null && r.width_us !== null ? `${num(r.amplitude_ua)} µA × ${r.width_us} µs` : '—'}</td>
+            <td><Link to={`/jobs/${r.id}`}>{clock(r.started_at)} · {templateName(r.template)}</Link> {r.state !== 'COMPLETED' && <StatusBadge s={r.state} />}{r.code && <div className="small muted">{reason(r.code)?.text}</div>}</td>
+            <td className="small">{r.amplitude_ua !== null && r.width_us !== null ? `${num(r.amplitude_ua)} µA × ${num(r.width_us)} µs` : '—'}</td>
             <td className="small">{r.charge_nc !== null ? `${num(r.charge_nc, 1)} nC` : <span className="muted">{t('결과 없음', 'no result')}{r.planned_nc !== null && ` (${t('계획', 'planned')} ${num(r.planned_nc, 1)})`}</span>}</td>
-            <td className="small">{r.delivered_nc === null ? '—' : `${num(r.delivered_nc, 1)} nC`}{!!r.unconfirmed && <b className="tl-low"> · {t(`미확인 펄스 ${r.unconfirmed}개`, `${r.unconfirmed} unconfirmed`)}</b>}</td>
-            <td><Link className="small" to={`/compose?from=${r.id}`}>{t('이 값 불러오기', 'Use these values')}</Link></td>
+            <td className="small">{r.delivered_nc === null ? '—' : `${num(r.delivered_nc, 1)} nC`}{!!r.unconfirmed && <b className="tl-low"> · {t(`확인되지 않은 펄스 ${r.unconfirmed}개`, `${r.unconfirmed} unconfirmed`)}</b>}</td>
+            <td><Link className="small" to={`/compose?from=${r.id}`}>{t('이 설정 불러오기', 'Use these values')}</Link></td>
           </tr>))}</tbody>
       </table>
-      {day.charge_nc - known > 0.01 * day.charge_nc + 0.01 && <div className="small muted">{t(`이 밖에 ${nc(day.charge_nc - known)} nC가 예산에 기록되어 있습니다 (결과가 없는 실행이나 날짜를 넘긴 실행).`, `The budget also counted ${nc(day.charge_nc - known)} nC that no result here explains (a run without a result, or one that crossed midnight).`)}</div>}
+      {day.charge_nc - known > 0.01 * day.charge_nc + 0.01 && <div className="small muted">{t(`이 밖에 ${nc(day.charge_nc - known)} nC가 더 집계되었습니다. 결과가 없거나 자정을 넘긴 실행의 전하입니다.`, `The budget also counted ${nc(day.charge_nc - known)} nC that no result here explains (a run without a result, or one that crossed midnight).`)}</div>}
     </div>
   )
 }

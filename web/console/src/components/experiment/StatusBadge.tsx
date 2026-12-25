@@ -7,14 +7,15 @@ const CLS: Record<string, string> = {
   pending: 'b-run', approved: 'b-ok', rejected: 'b-bad', superseded: 'b-idle',
   pass: 'b-ok', deny: 'b-bad', record: 'b-idle',
 }
-const KO: Record<string, string> = {
-  ...STATE, online: t('연결됨', 'Online'), unreachable: t('연결 끊김', 'Unreachable'), never_connected: t('연결 전', 'Never connected'), disabled: t('사용 중지', 'Disabled'),
-  active: t('활성', 'Active'), resting: t('휴식', 'Resting'), degraded: t('상태 저하', 'Degraded'), retired: t('폐기', 'Retired'),
-  pending: t('승인 대기', 'Pending approval'), approved: t('적용 중', 'In force'), rejected: t('반려', 'Rejected'), superseded: t('이전 버전', 'Superseded'), pass: t('통과', 'Pass'), deny: t('거부', 'Deny'), record: t('기록', 'Record'),
+/** Every state on screen, in words. */
+export const STATUS: Record<string, string> = {
+  ...STATE, online: t('연결됨', 'Online'), unreachable: t('연결 끊김', 'Unreachable'), never_connected: t('연결된 적 없음', 'Never connected'), disabled: t('사용 안 함', 'Disabled'),
+  active: t('활성', 'Active'), resting: t('휴식 중', 'Resting'), degraded: t('상태 나쁨', 'Degraded'), retired: t('폐기', 'Retired'),
+  pending: t('승인 대기', 'Pending approval'), approved: t('적용 중', 'In force'), rejected: t('반려됨', 'Rejected'), superseded: t('이전 버전', 'Superseded'), pass: t('통과', 'Pass'), deny: t('거부', 'Deny'), record: t('기록', 'Record'),
 }
 
 export function StatusBadge({ s }: { s: string }) {
-  return <span className={`badge ${CLS[s] ?? 'b-idle'}`}>{KO[s] ?? s}</span>
+  return <span className={`badge ${CLS[s] ?? 'b-idle'}`}>{STATUS[s] ?? s}</span>
 }
 
 /** Every screen that shows simulator data says so, so it is never mistaken for a real culture. */

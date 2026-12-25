@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router'
 import { api, download } from '../api/client'
 import type { CultureDescription, Job, ShareFigure, ShareReview } from '../api/types'
 import { useApi } from '../api/useApi'
+import { Copy } from '../components/Copy'
 import { num, short } from '../app/format'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
-import { LANG, LOCALE, TEMPLATE_TITLE, t } from '../i18n'
+import { LANG, LOCALE, TEMPLATE_TITLE, t, templateName } from '../i18n'
 
 const NAME: Record<string, string> = {
   total_charge_nc: t('허용한 전하', 'Charge admitted'), delivered_charge_nc: t('장비가 확인한 전하', 'Charge the device confirmed'),
@@ -19,8 +20,8 @@ const HOW: Record<string, string> = {
   unconfirmed: t('허용했지만 전달도 실패도 보고되지 않은 펄스 수입니다.', 'Pulses that were admitted and never reported as delivered or failed.'),
   failed: t('장비가 전달하지 못했다고 보고한 펄스 수입니다.', 'Pulses the device reported it could not deliver.'),
   denied: t('안전 검사가 막은 펄스 수입니다.', 'Pulses the safety check stopped.'),
-  health: t('감사 기록의 첫 줄에 남은 값입니다. 한도를 줄일지가 이 값으로 정해졌습니다.', 'From the first entry of the audit log. It decided whether the limits were lowered.'),
-  policy_digest: t('저장된 한도(policy.json)에서 다시 계산한 지문입니다.', 'The fingerprint worked out again from the stored limits (policy.json).'),
+  health: t('감사 기록의 첫 줄에 남은 값입니다. 이 값에 따라 한도를 줄일지 정했습니다.', 'From the first entry of the audit log. It decided whether the limits were lowered.'),
+  policy_digest: t('저장된 한도(policy.json)로 다시 계산한 지문입니다.', 'The fingerprint worked out again from the stored limits (policy.json).'),
   mean_evoked_spikes_per_trial: t('반복마다 기록된 스파이크 수의 평균입니다.', 'The mean of the spike counts recorded for each trial.'),
   response_probability: t('스파이크가 하나라도 나온 반복의 비율입니다.', 'The share of trials with at least one spike.'),
 }
@@ -44,16 +45,16 @@ export function Share() {
   const picked = r.figures.find((f) => f.key === open) ?? r.figures[0]
   return (
     <>
-      <div className="crumb"><Link to="/jobs">{t('작업', 'Jobs')}</Link> / <Link to={`/jobs/${id}`}>{id}</Link> / <Link to={`/jobs/${id}/results`}>{t('결과', 'Results')}</Link> / {t('공유', 'Share')}</div>
+      <div className="crumb"><Link to="/jobs">{t('실행 기록', 'Runs')}</Link> / <Link to={`/jobs/${id}`}>{id}</Link> / <Link to={`/jobs/${id}/results`}>{t('결과', 'Results')}</Link> / {t('공유', 'Share')}</div>
       <div className="head">
-        <div><h1 className="row">{t('공유·내보내기', 'Share or export')} · {j.template} <StatusBadge s={j.state} /> <SimulatedTag on={r.simulated} /></h1>
-          <p className="muted">{t('숫자를 누르면 그 숫자가 어느 기록에서 나왔는지 볼 수 있습니다.', 'Select a number to see the records it comes from.')}</p></div>
+        <div><h1 className="row">{t('공유·내보내기', 'Share or export')} · {templateName(j.template)} <StatusBadge s={j.state} /> <SimulatedTag on={r.simulated} /></h1>
+          <p className="muted">{t('숫자를 누르면 어떤 기록에서 나온 값인지 볼 수 있습니다.', 'Select a number to see the records it comes from.')}</p></div>
       </div>
-      {r.problems.length > 0 && <div className="alert" style={{ display: 'block' }}><b>{t('이 결과는 자기 기록과 맞지 않아 내보낼 수 없습니다.', 'This result does not match its own records, so it cannot be exported.')}</b>
+      {r.problems.length > 0 && <div className="alert" style={{ display: 'block' }}><b>{t('결과가 원본 기록과 맞지 않아 내보낼 수 없습니다.', 'This result does not match its own records, so it cannot be exported.')}</b>
         <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{r.problems.map((p) => <li key={p} className="mono">{p}</li>)}</ul></div>}
       <div className="grid2">
         <section className="card stack">
-          <div className="row between"><h2 style={{ margin: 0 }}>{t('이 실행을 설명하는 글', 'What this run says')}</h2><Copy text={plain(j, r)} /></div>
+          <div className="row between"><h2 style={{ margin: 0 }}>{t('실행 요약', 'This run in words')}</h2><Copy text={plain(j, r)} label={t('요약 복사', 'Copy text')} /></div>
           <Story j={j} r={r} open={picked?.key} onOpen={setOpen} />
         </section>
         {picked ? <Evidence f={picked} id={id} chain={r.chain} /> : <aside className="card muted">{t('감사 기록이 없어 숫자를 확인할 수 없습니다.', 'There is no audit log to check the numbers against.')}</aside>}
@@ -75,7 +76,7 @@ function sentences(j: Job, r: ShareReview): Part[][] {
   const out: Part[][] = []
   const with_ = (...parts: (Part | undefined)[]) => { if (parts.every((x) => x !== undefined)) out.push(parts as Part[]) }
   const title = `${TEMPLATE_TITLE[j.template] ?? j.template} (${j.template} ${j.template_version})`
-  if (r.simulated) out.push([t('시뮬레이터에서 실행했습니다. 살아 있는 배양체는 쓰지 않았습니다.', 'This was run on a simulator. No living culture was involved.')])
+  if (r.simulated) out.push([t('시뮬레이터에서 실행했으며, 살아 있는 배양체는 사용하지 않았습니다.', 'This was run on a simulator. No living culture was involved.')])
   out.push([t(`${when(j.started_at)}에 ${j.device_name}의 배양체 ${j.culture_label}에서 ${title} 템플릿을 실행했습니다.`, `The template ${title} was run on culture ${j.culture_label} on ${j.device_name}, starting ${when(j.started_at)}.`)])
   const dish = j.manifest?.culture as CultureDescription | undefined
   const what = [dish?.species, dish?.cell_line, dish?.cell_type].filter((x) => x?.name ?? x?.id).map((x) => (x!.name && x!.id ? `${x!.name} (${x!.id})` : x!.name ?? x!.id)).join(', ')
@@ -88,7 +89,7 @@ function sentences(j: Job, r: ShareReview): Part[][] {
   with_(t('시작할 때 건강 점수는 ', 'The health score at the start was '), f('health'), t('였습니다.', '.'))
   with_(t('적용한 정책의 지문은 ', 'The policy in force has the fingerprint '), f('policy_digest'), t('입니다.', '.'))
   with_(t('반복당 평균 ', 'A mean of '), f('mean_evoked_spikes_per_trial'), t('개의 스파이크가 나왔고, 반응 확률은 ', ' spikes followed each trial, and the response probability was '), f('response_probability'), t('입니다.', '.'))
-  if (j.state !== 'COMPLETED') out.push([t(`이 실행은 끝까지 가지 못했습니다: ${j.error ?? j.state}`, `This run did not finish: ${j.error ?? j.state}`)])
+  if (j.state !== 'COMPLETED') out.push([t(`이 실행은 도중에 끝났습니다: ${j.error ?? j.state}`, `This run did not finish: ${j.error ?? j.state}`)])
   return out
 }
 const plain = (j: Job, r: ShareReview) => `${sentences(j, r).map((s) => s.map((x) => (typeof x === 'string' ? x : x.key === 'policy_digest' ? String(x.stated) : shown(x))).join('')).join(' ')} (${j.id})`
@@ -99,14 +100,6 @@ function Story({ j, r, open, onOpen }: { j: Job; r: ShareReview; open?: string; 
       <button key={k} type="button" className={`fig ${x.ok ? '' : 'bad'}`} aria-pressed={x.key === open} onClick={() => onOpen(x.key)}>{shown(x)}</button>))}</p>))}</div>
 }
 
-function Copy({ text }: { text: string }) {
-  const [done, setDone] = useState<boolean | null>(null)
-  return <button type="button" className="btn sm ghost" onClick={() => {
-    // The clipboard is missing on plain http from another machine, which is how a lab often opens this.
-    (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => setDone(true), () => setDone(false))
-  }}>{done === null ? t('글 복사', 'Copy text') : done ? t('복사했습니다', 'Copied') : t('복사할 수 없습니다. 직접 선택하세요', 'Cannot copy here. Select the text')}</button>
-}
-
 function Evidence({ f, id, chain }: { f: ShareFigure; id: string; chain: ShareReview['chain'] }) {
   return (
     <aside className="card stack" aria-live="polite">
@@ -115,15 +108,15 @@ function Evidence({ f, id, chain }: { f: ShareFigure; id: string; chain: ShareRe
       <p style={{ margin: 0 }}>{HOW[f.key]}</p>
       <ol className="trace">
         <li><b>{t('결과에 적힌 값', 'Stated in the result')}</b><span className="mono">{f.stated_in}</span><span>{shown(f)}</span></li>
-        <li><b>{t('다시 센 값', 'Counted again')}</b><span className="mono">{f.counted_from}</span><span className={f.ok ? '' : 'tl-low'}>{f.counted === null ? '—' : shown(f, f.counted)}</span></li>
+        <li><b>{t('기록에서 다시 계산한 값', 'Counted again from the records')}</b><span className="mono">{f.counted_from}</span><span className={f.ok ? '' : 'tl-low'}>{f.counted === null ? '—' : shown(f, f.counted)}</span></li>
         <li><b>{t(`근거 기록 ${f.entries.toLocaleString(LOCALE)}줄`, `${f.entries.toLocaleString(LOCALE)} entries behind it`)}</b>
-          {f.sample.length === 0 && <span className="small muted">{t('해당하는 기록이 없어 0입니다.', 'There are none, so it is 0.')}</span>}
+          {f.sample.length === 0 && <span className="small muted">{t('해당하는 기록이 없으므로 0입니다.', 'There are none, so it is 0.')}</span>}
           {f.sample.map((e, i) => <span key={i} style={{ display: 'contents' }}>
             {i === f.sample.length - 1 && f.entries > f.sample.length && <span className="small muted">⋮</span>}
             <code>{line(e)}</code></span>)}</li>
-        {chain && f.counted_from === 'audit.jsonl' && <li><b>{chain.ok ? t('해시 체인이 온전함', 'Hash chain intact') : t('해시 체인이 끊김', 'Hash chain broken')}</b><span className="small muted">{t(`${chain.entries.toLocaleString(LOCALE)}줄, 끝 값`, `${chain.entries.toLocaleString(LOCALE)} entries, ending in`)} <span className="mono">{short(chain.head, 12)}</span></span></li>}
+        {chain && f.counted_from === 'audit.jsonl' && <li><b>{chain.ok ? t('감사 기록이 온전함', 'Audit log intact') : t('감사 기록이 끊김', 'Audit log broken')}</b><span className="small muted">{t(`${chain.entries.toLocaleString(LOCALE)}줄, 마지막 해시`, `${chain.entries.toLocaleString(LOCALE)} entries, ending in`)} <span className="mono">{short(chain.head, 12)}</span></span></li>}
       </ol>
-      <a className="small" href={api.fileUrl(id, f.counted_from)} onClick={(e) => { e.preventDefault(); download(api.fileUrl(id, f.counted_from), f.counted_from) }}>{t(`${f.counted_from} 전체 받기`, `Download all of ${f.counted_from}`)}</a>
+      <a className="small" href={api.fileUrl(id, f.counted_from)} onClick={(e) => { e.preventDefault(); download(api.fileUrl(id, f.counted_from), f.counted_from) }}>{t(`${f.counted_from} 전체 내려받기`, `Download all of ${f.counted_from}`)}</a>
     </aside>
   )
 }
@@ -145,7 +138,7 @@ function Export({ j, r }: { j: Job; r: ShareReview }) {
   const people = authors.split('\n').map((a) => a.trim()).filter(Boolean)
   const good = r.files.filter((f) => f.ok).length, same = r.figures.filter((f) => f.ok).length
   const item = (ok: boolean | null, title: string, note?: React.ReactNode) => (
-    <li><span className={`badge ${ok === null ? 'b-idle' : ok ? 'b-ok' : 'b-bad'}`}>{ok === null ? t('비어 있음', 'Not stated') : ok ? t('확인', 'OK') : t('문제', 'Problem')}</span><div><b>{title}</b>{note && <div className="small muted">{note}</div>}</div></li>)
+    <li><span className={`badge ${ok === null ? 'b-idle' : ok ? 'b-ok' : 'b-bad'}`}>{ok === null ? t('미입력', 'Not stated') : ok ? t('확인', 'OK') : t('문제', 'Problem')}</span><div><b>{title}</b>{note && <div className="small muted">{note}</div>}</div></li>)
   async function save() {
     setBusy(true); setErr(null)
     try { await download(api.crateUrl(j.id, licence, people), `${j.id}${r.simulated ? '-SIMULATED' : ''}.crate.zip`) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
@@ -156,12 +149,12 @@ function Export({ j, r }: { j: Job; r: ShareReview }) {
       <div className="cols">
         <ul className="ready">
           {item(good === r.files.length, t(`파일 ${good}/${r.files.length}개가 체크섬과 일치`, `${good} of ${r.files.length} files match their checksum`))}
-          {r.chain && item(r.chain.ok, r.chain.ok ? t('펄스 감사 체인이 온전함', 'The pulse audit chain is intact') : t('펄스 감사 체인이 끊김', 'The pulse audit chain is broken'))}
-          {r.figures.length > 0 && item(same === r.figures.length, t(`숫자 ${same}/${r.figures.length}개를 기록에서 다시 세어 확인`, `${same} of ${r.figures.length} numbers counted again from the records`))}
+          {r.chain && item(r.chain.ok, r.chain.ok ? t('펄스 감사 기록이 온전함', 'The pulse audit log is intact') : t('펄스 감사 기록이 끊김', 'The pulse audit log is broken'))}
+          {r.figures.length > 0 && item(same === r.figures.length, t(`숫자 ${same}/${r.figures.length}개가 원본 기록과 일치`, `${same} of ${r.figures.length} numbers counted again from the records`))}
           {r.missing.length > 0
-            ? item(null, t(`배양체 설명: ${r.missing.map((m) => MISSING[m]).join(', ')}`, `About the culture: ${r.missing.map((m) => MISSING[m]).join(', ')}`), <>{t('이미 끝난 실행에는 더할 수 없습니다. 다음 실행부터 남도록', 'It cannot be added to a finished run. For the next ones,')} <Link to="/lab">{t('배양체·장비에서 적어 두세요', 'describe it under Cultures and devices')}</Link>.</>)
-            : item(true, t('배양체의 종, 세포주, 세포 종류가 적혀 있음', 'Species, cell line and cell type are stated'))}
-          {item(licence ? true : null, licence ? t('라이선스를 적음', 'A licence is given') : t('라이선스', 'Licence'), !licence && t('정하지 않으면 "라이선스 없음"이라고 적혀 나갑니다. 받은 사람은 다시 쓸 수 없습니다.', 'Without one the export says so, and nobody may reuse the data.'))}
+            ? item(null, t(`배양체 설명: ${r.missing.map((m) => MISSING[m]).join(', ')}`, `About the culture: ${r.missing.map((m) => MISSING[m]).join(', ')}`), <>{t('끝난 실행에는 추가할 수 없습니다. 다음 실행부터 남기려면', 'It cannot be added to a finished run. For the next ones,')} <Link to="/lab">{t('배양체·장비 화면에서 입력하세요', 'describe it under Cultures and devices')}</Link>.</>)
+            : item(true, t('배양체의 종, 세포주, 세포 종류가 입력됨', 'Species, cell line and cell type are stated'))}
+          {item(licence ? true : null, licence ? t('라이선스를 정함', 'A licence is given') : t('라이선스', 'Licence'), !licence && t('정하지 않으면 라이선스가 없다고 표시되어, 받은 사람이 데이터를 재사용할 수 없습니다.', 'Without one the export says so, and nobody may reuse the data.'))}
           {item(people.length ? true : null, people.length ? t(`저자 ${people.length}명`, `${people.length} author(s)`) : t('저자', 'Authors'))}
         </ul>
         <div className="stack">
@@ -172,8 +165,8 @@ function Export({ j, r }: { j: Job; r: ShareReview }) {
             <textarea rows={3} placeholder="Ada Lovelace (0000-0002-1825-0097)" value={authors} onChange={(e) => setAuthors(e.target.value)} /></label>
           {err && <div className="alert">{err}</div>}
           <div className="row"><button type="button" className="btn" disabled={busy || r.problems.length > 0 || (choice === 'other' && !licence)} onClick={save}>{t('RO-Crate 내려받기', 'Download RO-Crate')}</button></div>
-          <div className="small muted">{t('RO-Crate는 연구 데이터 저장소가 읽는 형식입니다. 결과 파일 전부와 그 설명이 zip 하나에 들어갑니다. 내려받기만 하며 어디에도 올리지 않습니다.', 'RO-Crate is a format research data repositories read: all result files and a description of them in one zip. This only downloads it; nothing is uploaded anywhere.')}
-            {r.simulated && ` ${t('시뮬레이터 데이터라고 표시되어 나갑니다.', 'It is marked as simulator data.')}`}</div>
+          <div className="small muted">{t('RO-Crate는 연구 데이터 저장소에서 널리 읽는 형식으로, 모든 결과 파일과 설명을 zip 하나에 담습니다. 이 컴퓨터로 내려받을 뿐 외부에 올리지 않습니다.', 'RO-Crate is a format research data repositories read: all result files and a description of them in one zip. This only downloads it; nothing is uploaded anywhere.')}
+            {r.simulated && ` ${t('시뮬레이터 데이터라는 표시가 함께 들어갑니다.', 'It is marked as simulator data.')}`}</div>
         </div>
       </div>
     </section>

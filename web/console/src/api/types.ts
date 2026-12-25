@@ -91,7 +91,9 @@ export interface Manifest {
   total_charge_nc?: number; safety?: { policy: { id: string; version: string; digest: string }; audit_head: string; denied?: number }
   [k: string]: unknown
 }
-export interface ChainStatus { ok: boolean; broken_at: number | null; entries: number; head: string | null; signed: boolean; checked_at?: number }
+export interface ChainStatus { ok: boolean; broken_at: number | null; entries: number; head: string | null; signed: boolean; checked_at?: number
+  /** The copy of the last hash kept outside the database; absent or null when none is set up. */
+  witness?: { ok: boolean; error?: string | null } | null }
 export interface AuditEntry {
   seq: number; ts: number; stage: string; job_id: string | null; culture_id: string | null
   decision: 'pass' | 'deny' | 'record'; code: string | null; message: string; hash: string; data?: Record<string, unknown>

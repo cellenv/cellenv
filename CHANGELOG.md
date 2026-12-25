@@ -30,6 +30,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - `cellenv-server user add`, `device add` and `culture` commands, used while the server was running a job on its built-in
   simulator, marked that job as interrupted.
 
+### Console
+
+- **Nothing runs off the side any more.** At phone and small-laptop widths, tables left their cards and the page
+  scrolled sideways, and the workbench cut off what its menus had selected. `make ui-smoke` now checks every screen for
+  this at 1280, 1024 and 390 px. The language switch is also there on a phone.
+- **The Korean text is rewritten, and the English follows it.** One word for one thing on every screen (a submitted
+  experiment is a run, "실행"), template and parameter descriptions in Korean, reasons in sentences instead of codes,
+  numbers with separators, and the same units everywhere. Audit entries stay as they were recorded.
+- **The reservoir and activity-clamp templates open ready to submit.** Their input and sense channels started empty, so
+  the workbench began with an error and said it was waiting for a check.
+- **A run waiting for a device that is not connected says so,** on its page and before submitting. It used to say
+  it would start soon.
+- **Loading an earlier run shows the allowed range** also when that run left its pulse at the defaults.
+- **A run's page lists its settings by name and unit** instead of raw JSON, and its history without a line per trial.
+- **A policy for a new project** is picked from the list and named there; typing a name and pressing Enter gave no sign
+  of having worked.
+
 ## [0.2.0] - 2026-12-24
 
 **Upgrade if you run 0.1.0, device agents included.** In 0.1.0 a template could reach the device without the guard,

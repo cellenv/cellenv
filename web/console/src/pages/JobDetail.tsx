@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, streamEvents } from '../api/client'
 import type { Job, JobEvent } from '../api/types'
 import { useApi } from '../api/useApi'
-import { dur, time } from '../app/format'
+import { dur, num, PARAM_UNIT, short, time } from '../app/format'
 import { Bars } from '../components/charts/Series'
 import { DescriptionText } from '../components/experiment/CultureDescription'
+import { Denied } from '../components/experiment/Denied'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
-import { reason, t } from '../i18n'
+import { CHOICE, PARAM, reason, STATE, t, templateName } from '../i18n'
 
-const STEPS = [t('제출', 'Submitted'), t('사전 판정', 'Preflight'), t('대기열', 'Queue'), t('장비 승인', 'Device check'), t('실행', 'Run'), t('결과 전달', 'Result')]
+const STEPS = [t('제출', 'Submitted'), t('사전 검사', 'Preflight'), t('대기열', 'Queue'), t('장비 검사', 'Device check'), t('실행', 'Run'), t('결과 전달', 'Result')]
 
 function stepState(j: Job): ('done' | 'now' | 'fail' | '')[] {
   const s: ('done' | 'now' | 'fail' | '')[] = ['done', '', '', '', '', '']
@@ -27,17 +28,25 @@ function stepState(j: Job): ('done' | 'now' | 'fail' | '')[] {
   return s
 }
 
-const EVENT_KO: Record<string, (d: Record<string, unknown>) => string> = {
-  state: (d) => `${t('상태', 'State')} → ${d.state}${d.code ? ` (${d.code})` : ''}${d.device ? ` · ${d.device}` : ''}`,
+const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
+  state: (d) => `${STATE[String(d.state)] ?? d.state}${d.code ? `: ${reason(String(d.code))?.text}` : ''}${d.device ? ` · ${d.device}` : ''}`,
   progress: (d) => `${d.phase === 'recording' ? t('기록', 'recording') : t('반복', 'trial')} ${d.done}/${d.total}`,
-  trial: (d) => t(`반복 ${Number(d.i) + 1}: 스파이크 ${d.spikes}`, `Trial ${Number(d.i) + 1}: ${d.spikes} spikes`),
-  cancel_requested: (d) => t(`${d.by}님이 중단 요청`, `${d.by} asked to stop`),
-  health: (d) => t(`배양체 건강 점수 갱신: ${Number(d.health).toFixed(2)}`, `Culture health updated: ${Number(d.health).toFixed(2)}`),
+  trial: (d) => t(`반복 ${Number(d.i) + 1}회째: 스파이크 ${d.spikes}개`, `Trial ${Number(d.i) + 1}: ${d.spikes} spikes`),
+  cancel_requested: (d) => t(`${d.by} 님이 중단을 요청함`, `${d.by} asked to stop`),
+  health: (d) => t(`배양체 건강 점수: ${Number(d.health).toFixed(2)}`, `Culture health score: ${Number(d.health).toFixed(2)}`),
+}
+
+function value(k: string, v: unknown): string {
+  if (typeof v === 'boolean') return v ? t('예', 'yes') : t('아니요', 'no')
+  if (Array.isArray(v) && v.some(Array.isArray)) return JSON.stringify(v)
+  const u = PARAM_UNIT[k] ?? ''
+  return `${typeof v === 'string' ? CHOICE[v] ?? v : num(v)}${/^[a-zµ]/i.test(u) ? ' ' : ''}${u}`
 }
 
 export function JobDetail() {
   const { id = '' } = useParams()
   const { data: job, reload, setData } = useApi(() => api.job(id), [id])
+  const devices = useApi(api.devices, [], 10000)
   const [events, setEvents] = useState<JobEvent[]>([])
   const dlg = useRef<HTMLDialogElement>(null)
   const [cancelReason, setCancelReason] = useState('')
@@ -63,6 +72,7 @@ export function JobDetail() {
   const pct = job.progress ? (100 * job.progress.done) / Math.max(job.progress.total, 1) : job.state === 'COMPLETED' ? 100 : 0
   const live = ['QUEUED', 'ASSIGNED', 'RUNNING'].includes(job.state)
   const r = reason(job.code)
+  const offline = devices.data?.some((d) => d.id === job.device_id && d.status !== 'online') ?? false
 
   async function cancel() {
     setData(await api.cancel(id, cancelReason))
@@ -71,15 +81,15 @@ export function JobDetail() {
 
   return (
     <>
-      <div className="crumb"><Link to="/jobs">{t('작업', 'Jobs')}</Link> / {job.id}</div>
+      <div className="crumb"><Link to="/jobs">{t('실행 기록', 'Runs')}</Link> / {job.id}</div>
       <div className="head">
         <div>
-          <h1 className="row">{job.template} <span className="mono muted">v{job.template_version}</span> <StatusBadge s={job.state} /> <SimulatedTag on={job.simulated} /></h1>
-          <p className="muted">{job.device_name} · {job.culture_label}{job.project ? ` · ${t('프로젝트', 'project')} ${job.project}` : ''} · {t('제출', 'submitted')} {time(job.created_at)}</p>
+          <h1 className="row">{templateName(job.template)} <StatusBadge s={job.state} /> <SimulatedTag on={job.simulated} /></h1>
+          <p className="muted"><span className="mono">{job.template}@{job.template_version}</span> · {job.device_name} · {job.culture_label}{job.project ? ` · ${t('프로젝트', 'project')} ${job.project}` : ''} · {t('제출', 'submitted')} {time(job.created_at)}</p>
         </div>
         <div className="row">
-          {live && <button className="btn danger" disabled={job.cancel_requested} onClick={() => dlg.current?.showModal()}>{job.cancel_requested ? t('중단 요청됨', 'Stop requested') : t('중단', 'Stop')}</button>}
-          <Link className="btn ghost" to={`/compose?from=${job.id}`}>{t('같은 설정으로 다시', 'Run again')}</Link>
+          {live && <button className="btn danger" disabled={job.cancel_requested} onClick={() => dlg.current?.showModal()}>{job.cancel_requested ? t('중단 요청함', 'Stop requested') : t('중단', 'Stop')}</button>}
+          <Link className="btn ghost" to={`/compose?from=${job.id}`}>{t('이 설정으로 새 실험', 'Reuse these settings')}</Link>
           {job.manifest && <Link className="btn" to={`/jobs/${job.id}/results`}>{t('결과 보기', 'Results')}</Link>}
         </div>
       </div>
@@ -89,56 +99,64 @@ export function JobDetail() {
       </section>
 
       {r && job.state !== 'COMPLETED' && (
-        <div className="alert"><div><b>{job.code}</b> · {r.text} {r.fix && <span>{r.fix}</span>}<div className="small">{job.error}</div></div>
-          {job.state === 'REJECTED' && <Link className="btn sm" to={`/compose?from=${job.id}`}>{t('수정해서 다시 제출', 'Fix and resubmit')}</Link>}</div>
+        <div className="alert"><div><b>{r.text}</b> {r.fix}<Denied job={job} /></div>
+          {job.state === 'REJECTED' && <Link className="btn sm" to={`/compose?from=${job.id}`}>{t('고쳐서 다시 제출', 'Fix and resubmit')}</Link>}</div>
       )}
 
       <div className="grid2">
         <div className="stack">
           <section className="card stack">
             <div className="row between"><h2 style={{ margin: 0 }}>{t('진행', 'Progress')}</h2>
-              <span className="small muted">{job.progress ? `${job.progress.done}/${job.progress.total}` : ''} · {t('예상', 'estimate')} {dur(job.estimate_s)}</span></div>
+              <span className="small muted">{job.progress && `${num(job.progress.done)}/${num(job.progress.total)} · `}{t('예상 소요 시간', 'expected time')} {dur(job.estimate_s)}</span></div>
             <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
-            {job.state === 'QUEUED' && job.queue && <div className="small muted">{t(`대기열 ${job.queue.position}번째`, `Position ${job.queue.position} in the queue`)} · {t('예상 대기', 'expected wait')} {dur(job.queue.wait_s)}{job.queue.culture_rest_s ? ` (${t(`배양체 휴식 ${dur(job.queue.culture_rest_s)} 남음`, `culture rests ${dur(job.queue.culture_rest_s)} more`)})` : ''}</div>}
+            {job.state === 'QUEUED' && job.queue && <div className="small muted">{t(`대기열 ${job.queue.position}번째`, `Position ${job.queue.position} in the queue`)} · {offline ? t(`${job.device_name} 장비가 연결되어 있지 않습니다. 연결되면 시작합니다`, `${job.device_name} is not connected. The run starts once it is`) : job.queue.wait_s ? t(`약 ${dur(job.queue.wait_s)} 뒤 시작`, `starts in about ${dur(job.queue.wait_s)}`) : t('곧 시작', 'starts soon')}{job.queue.culture_rest_s ? ` (${t(`배양체 휴식이 ${dur(job.queue.culture_rest_s)} 남음`, `culture rests ${dur(job.queue.culture_rest_s)} more`)})` : ''}</div>}
             {counts ? (<><div className="small muted">{t('마지막 반복의 채널별 스파이크 (주황: 자극 채널)', 'Spikes per channel in the last trial (orange: stimulated)')}</div><Bars values={counts} highlight={stim} /></>)
-              : <div className="small muted">{job.state === 'RUNNING' ? t('첫 반복을 기다리는 중', 'Waiting for the first trial') : t('채널별 실시간 값 없음', 'No live values per channel')}</div>}
+              : <div className="small muted">{job.state === 'RUNNING' ? t('첫 반복을 기다리고 있습니다.', 'Waiting for the first trial.') : live ? t('실행이 시작되면 채널별 스파이크가 여기에 나옵니다.', 'Spikes per channel appear here once the run starts.') : t('채널별로 표시할 기록이 없습니다.', 'There is nothing to show per channel.')}</div>}
           </section>
           <section className="card">
-            <h2>{t('이벤트', 'Events')}</h2>
-            <table><tbody>{[...events].reverse().slice(0, 60).map((e) => (
-              <tr key={e.seq}><td className="small muted" style={{ width: 150 }}>{time(e.ts)}</td>
-                <td className="small">{EVENT_KO[e.kind]?.(e.data) ?? `${e.kind} ${JSON.stringify(e.data)}`}</td></tr>))}</tbody></table>
+            <h2>{t('지나온 과정', 'What happened')}</h2>
+            <table><tbody>{[...events].reverse().filter((e) => e.kind !== 'progress' && (e.kind !== 'trial' || e === lastTrial)).slice(0, 60).map((e) => (
+              <tr key={e.seq}><td className="small muted nowrap" style={{ width: 150 }}>{time(e.ts)}</td>
+                <td className="small">{EVENT[e.kind]?.(e.data) ?? `${e.kind} ${JSON.stringify(e.data)}`}</td></tr>))}</tbody></table>
           </section>
         </div>
         <aside className="stack">
           <section className="card stack">
-            <h2 style={{ margin: 0 }}>{t('장비 상태', 'Device')}</h2>
-            <div className="small">{t('장비', 'Device')} {job.device_name} · {t('배양체', 'culture')} {job.culture_label}</div>
-            <div className="small muted">{t('배정', 'Assigned')} {time(job.assigned_at)} · {t('장비 승인', 'device check')} {time(job.acked_at)}</div>
-            <div className="small muted">{t('시작', 'Started')} {time(job.started_at)} · {t('종료', 'ended')} {time(job.ended_at)}</div>
-            {job.lease_until && <div className="small muted">{t('예약 종료', 'Lease ends')} {time(job.lease_until)} ({t('넘으면 장비가 스스로 멈춤', 'the device stops by itself after that')})</div>}
+            <h2 style={{ margin: 0 }}>{t('실행 정보', 'Run details')}</h2>
+            <dl className="kv">
+              <dt>{t('장비', 'Device')}</dt><dd>{job.device_name}</dd>
+              <dt>{t('배양체', 'Culture')}</dt><dd>{job.culture_label}</dd>
+              {([[t('배정', 'Assigned'), job.assigned_at], [t('장비 검사', 'Device check'), job.acked_at], [t('시작', 'Started'), job.started_at], [t('종료', 'Ended'), job.ended_at]] as const)
+                .filter(([, at]) => at).map(([label, at]) => <Fragment key={label}><dt>{label}</dt><dd>{time(at)}</dd></Fragment>)}
+              {job.lease_until && live && <><dt>{t('예약 종료', 'Reserved until')}</dt><dd>{time(job.lease_until)}<div className="small muted">{t('이 시각을 넘기면 장비가 자동으로 멈춥니다.', 'The device stops by itself after that.')}</div></dd></>}
+            </dl>
           </section>
           <section className="card stack">
-            <h2 style={{ margin: 0 }}>{t('값', 'Values')}</h2>
-            <pre>{JSON.stringify(job.params, null, 2)}</pre>
-            <div className="small muted">{t('정책', 'Policy')} digest <span className="mono">{job.policy.digest?.slice(0, 16)}</span></div>
-            {job.provenance && (
-              <div className="small muted">
-                {t('실행 기록: 배양체', 'Provenance: culture')} {job.provenance.culture.label}{job.provenance.culture.description && <> (<DescriptionText d={job.provenance.culture.description} />)</>}
-                {job.provenance.culture.div_days !== null && ` · DIV ${job.provenance.culture.div_days.toFixed(1)}${t('일', ' days')}`}
-                {t(` · 직전 자극 오늘 ${job.provenance.stimulation_before_nc.today} nC, 어제 ${job.provenance.stimulation_before_nc.yesterday} nC`, ` · prior stimulation today ${job.provenance.stimulation_before_nc.today} nC, yesterday ${job.provenance.stimulation_before_nc.yesterday} nC`)}
-                {job.provenance.device.agent_version && ` · ${t('에이전트', 'agent')} ${job.provenance.device.agent_version}`}
-              </div>)}
+            <h2 style={{ margin: 0 }}>{t('설정 값', 'Settings')}</h2>
+            <dl className="kv">{Object.entries(job.params).map(([k, v]) => <Fragment key={k}><dt>{PARAM[k] ?? k}</dt><dd>{value(k, v)}</dd></Fragment>)}</dl>
+          </section>
+          <section className="card stack">
+            <h2 style={{ margin: 0 }}>{t('제출 당시 조건', 'Conditions at the time')}</h2>
+            <dl className="kv">
+              <dt>{t('정책 지문', 'Policy fingerprint')}</dt><dd className="mono">{short(job.policy.digest, 16)}</dd>
+              {job.provenance && <>
+                {job.provenance.culture.description && <><dt>{t('배양체 설명', 'About the culture')}</dt><dd><DescriptionText d={job.provenance.culture.description} /></dd></>}
+                {job.provenance.culture.div_days !== null && <><dt>{t('배양 일수 (DIV)', 'Days in vitro')}</dt><dd>{t(`${job.provenance.culture.div_days.toFixed(1)}일`, job.provenance.culture.div_days.toFixed(1))}</dd></>}
+                <dt>{t('그날 먼저 준 전하', 'Charge earlier that day')}</dt><dd>{num(job.provenance.stimulation_before_nc.today, 1)} nC</dd>
+                <dt>{t('전날 준 전하', 'Charge the day before')}</dt><dd>{num(job.provenance.stimulation_before_nc.yesterday, 1)} nC</dd>
+                {job.provenance.device.agent_version && <><dt>{t('에이전트 버전', 'Agent version')}</dt><dd>{job.provenance.device.agent_version}</dd></>}
+              </>}
+            </dl>
           </section>
         </aside>
       </div>
 
       <dialog ref={dlg} aria-labelledby="cancel-title">
         <h2 id="cancel-title">{t('실행을 중단할까요?', 'Stop this run?')}</h2>
-        <p className="small">{job.state === 'QUEUED' ? t('대기열에서 바로 빠집니다.', 'It leaves the queue right away.') : t('다음 자극 사이에 멈춥니다. 그때까지의 기록과 감사 로그는 남습니다. 같은 배양체에서 자동으로 다시 실행하지 않습니다.', 'It stops between the next pulses. Records and the audit log up to then are kept. It is not rerun on the same culture automatically.')}</p>
-        <label className="field">{t('사유 (선택)', 'Reason (optional)')}<input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} /></label>
+        <p className="small">{job.state === 'QUEUED' ? t('대기열에서 바로 빠지고 실행되지 않습니다.', 'It leaves the queue right away.') : t('다음 자극을 주기 전에 멈춥니다. 그때까지의 결과와 감사 기록은 남고, 자동으로 다시 실행하지 않습니다.', 'It stops before the next pulse. Records and the audit log up to then are kept. It is not rerun on the same culture automatically.')}</p>
+        <label className="field">{t('이유 (선택)', 'Reason (optional)')}<input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} /></label>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
-          <button className="btn ghost" onClick={() => dlg.current?.close()}>{t('계속 실행', 'Keep running')}</button>
+          <button className="btn ghost" onClick={() => dlg.current?.close()}>{t('중단하지 않기', 'Keep it')}</button>
           <button className="btn danger" onClick={cancel}>{t('중단', 'Stop')}</button>
         </div>
       </dialog>
