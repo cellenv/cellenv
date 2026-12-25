@@ -26,7 +26,8 @@ from pydantic import ValidationError
 from cellenv import JobState, LocalRunner, load_backend, recover_run
 from cellenv.crate import PackageError, export_crate
 from cellenv.templates import REGISTRY
-from cellenv_envelope import CultureStore, Policy, evaluate, verify_chain
+from cellenv_envelope import CultureStore, Policy, evaluate, unknown_key, verify_chain
+from cellenv_envelope.audit import is_signed
 
 from .. import __version__
 from ..core.config import Settings
@@ -36,7 +37,7 @@ from .audit import LabAudit
 from .inventory import Inventory
 from .policies import Policies, PolicyError
 from .security import new_id
-from .share import review
+from .share import review, verify_run
 from .users import can
 
 logger = logging.getLogger("cellenv.jobs")
@@ -534,11 +535,13 @@ class Jobs:
         head = None
         if audit_file.exists():
             entries = [json.loads(line) for line in audit_file.read_text().splitlines() if line.strip()]
-            bad = verify_chain(entries, self.s.audit_key_bytes if entries and "sig" in entries[0] else None,
-                               (manifest.get("safety") or {}).get("audit_head"))
+            keys = self.s.audit_keys if entries and is_signed(entries[0]) else []
+            bad = verify_chain(entries, keys, (manifest.get("safety") or {}).get("audit_head"))
             head = entries[-1]["hash"] if entries else None
             if bad is not None:
-                state, code, error = "FAILED", "AUDIT_BROKEN", f"AUDIT_BROKEN: per-pulse audit chain breaks at seq {bad}"
+                missing = unknown_key(entries[bad], keys) if keys and bad < len(entries) else None
+                state, code, error = "FAILED", "AUDIT_BROKEN", f"AUDIT_BROKEN: per-pulse audit chain breaks at seq {bad}" + (
+                    f": signed with key {missing}, which is not in CELLENV_AUDIT_VERIFY_KEYS" if missing else "")
         charge = float(manifest.get("total_charge_nc") or 0)
         if not charge_counted and charge:
             self.store.add(job["culture_id"], time.time(), charge)   # agents keep their own ledger; mirror it here
@@ -669,9 +672,9 @@ class Jobs:
         if not p.exists():
             return None
         entries = [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
-        signed = bool(entries) and "sig" in entries[0]
-        bad = verify_chain(entries, self.s.audit_key_bytes if signed else None,
-                           ((job["manifest"] or {}).get("safety") or {}).get("audit_head"))
+        signed = bool(entries) and is_signed(entries[0])
+        bad = verify_run(entries, self.s.audit_keys, ((job["manifest"] or {}).get("safety") or {}).get("audit_head"),
+                         self.audit.run_head(job_id))
         return {"ok": bad is None, "broken_at": bad, "entries": len(entries), "signed": signed,
                 "head": entries[-1]["hash"] if entries else None,
                 "allowed": sum(1 for e in entries if e.get("kind") == "stim"),
@@ -698,13 +701,13 @@ class Jobs:
 
     def share_review(self, job_id: str) -> dict:
         job, out = self._finished(job_id)
-        return review(out, job["manifest"], self.s.audit_key_bytes)
+        return review(out, job["manifest"], self.s.audit_keys, self.audit.run_head(job_id))
 
     def export_crate(self, job_id: str, dest: Path, license: str | None, authors: list[str]) -> str:
         """Write the run as an RO-Crate zip at `dest` and return the name to give it. A result that does not hold up
         is not exported, whoever asks."""
         job, out = self._finished(job_id)
-        problems = review(out, job["manifest"], self.s.audit_key_bytes)["problems"]
+        problems = review(out, job["manifest"], self.s.audit_keys, self.audit.run_head(job_id))["problems"]
         if problems:
             raise JobError(409, "this result does not match its own records and is not exported: " + "; ".join(problems))
         try:

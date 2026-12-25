@@ -3,6 +3,7 @@ cellenv-server user add NAME --role researcher|approver|operator|admin   prints 
 cellenv-server device add NAME [--kind cl1]                             prints the device agent token once
 cellenv-server culture add LABEL --device ID|NAME                       a device cannot run a job without one
 cellenv-server culture describe LABEL [--species S] [--cell-line L] [--cell-type T]
+cellenv-server audit verify                                             check the lab's audit chain, its signatures and its witness
 """
 import argparse
 import sys
@@ -16,6 +17,37 @@ from .core.config import get_settings
 
 def _described(a) -> dict:
     return {"species": a.species, "cell_line": a.cell_line, "cell_type": a.cell_type}
+
+
+def _verify_audit(s) -> int:
+    """Adds nothing to the chain, so it can run beside the server, or on a copy of the data folder."""
+    from .db import Database
+    from .services.audit import LabAudit
+    from .services.witness import Witness
+    if not s.db_path.is_file():
+        print(f"no lab database at {s.db_path}", file=sys.stderr)
+        return 2
+    db = Database(s.db_path)
+    try:
+        v = LabAudit(db, s.audit_key_bytes, s.audit_keys, Witness(s.audit_witness) if s.audit_witness else None).verify()
+    finally:
+        db.close()
+    print(f"entries   {v['entries']}, " + ("chain intact" if v["ok"] else f"broken at seq {v['broken_at']}"))
+    if v["unknown_key"]:
+        print(f"          signed with key {v['unknown_key']}: add it to CELLENV_AUDIT_VERIFY_KEYS")
+    print("signed    " + ("no" if v["signed_from"] is None else f"from seq {v['signed_from']}"
+                          + ("" if s.audit_keys else ", not checked: no key is set")))
+    w = v["witness"]
+    if w is None:
+        print("witness   none (CELLENV_AUDIT_WITNESS)")
+    elif w["error"]:
+        print(f"witness   cannot be read: {w['error']}")
+    elif w["differs_at"] is not None:
+        print(f"witness   was told of an entry {w['differs_at']} that is gone or is not the one in the chain")
+    else:
+        print(f"witness   agrees, {w['lines']} lines, up to seq {w['last_seq']}")
+    print(f"head      {v['head']}")
+    return 0 if v["ok"] and (w is None or w["ok"]) else 1
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -45,10 +77,17 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("label")
     c.add_argument("--device", required=True, help="device id or name")
     c.add_argument("--notes", default=None)
+    sub.add_parser("audit").add_subparsers(dest="op", required=True).add_parser("verify")
     a = ap.parse_args(argv)
+    if a.what == "audit":
+        raise SystemExit(_verify_audit(get_settings()))
+    from .services.audit import AuditKeyError
     from .services.inventory import InventoryError
     from .services.lab import Lab
-    lab = Lab(get_settings())
+    try:
+        lab = Lab(get_settings(), serving=False)
+    except AuditKeyError as e:
+        raise SystemExit(str(e)) from None
     try:
         if a.what == "user":
             user, token = lab.users.create(a.name, a.role)
@@ -70,4 +109,5 @@ def main(argv: list[str] | None = None) -> None:
     except InventoryError as e:
         raise SystemExit(str(e)) from None
     finally:
+        lab.audit.close()
         lab.db.close()

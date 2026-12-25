@@ -61,6 +61,7 @@ Commands that take a template accept both, merged in this order:
 | --- | --- | --- |
 | `cellenv-envelope show POLICY [--health X]` | cellenv-envelope | A policy as in force at a health score, with its digest |
 | `cellenv-envelope combine A B ...` | cellenv-envelope | Intersection of policies |
-| `cellenv-envelope verify AUDIT.jsonl [--key K]` | cellenv-envelope | Check an audit hash chain (and HMAC signatures) |
+| `cellenv-envelope verify AUDIT.jsonl [--key K]...` | cellenv-envelope | Check an audit hash chain and its signatures. Repeat `--key` for a log signed with more than one |
 | `cellenv-server` | cellenv-server | Lab server; `cellenv-server device add NAME` prints an agent token |
+| `cellenv-server audit verify` | cellenv-server | Check the lab's audit log, its signatures and its witness. Exit code 1 if anything does not match |
 | `cellenv-agent --backend sim ...` | cellenv-protocol | A device agent for any installed backend |

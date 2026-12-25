@@ -24,10 +24,11 @@ def free_port() -> int:
 
 
 @pytest.fixture
-def server(tmp_path):
+def server(tmp_path, request):
     port = free_port()
     s = Settings(data_dir=tmp_path / "data", policy_file=ROOT / "examples/policies/lab-policy.example.json",
-                 log_format="text", port=port, heartbeat_s=0.5, rest_s_hardware=0)
+                 log_format="text", port=port, heartbeat_s=0.5, rest_s_hardware=0,
+                 **getattr(request, "param", {}))
     srv = uvicorn.Server(uvicorn.Config(create_app(s), host="127.0.0.1", port=port, log_level="warning"))
     t = threading.Thread(target=srv.run, daemon=True)
     t.start()
@@ -43,9 +44,9 @@ def server(tmp_path):
     t.join(10)
 
 
-def start_agent(url, token, tmp_path, policy=None):
+def start_agent(url, token, tmp_path, policy=None, **kw):
     cfg = AgentConfig(gateway=url, token=token, backend="sim", device_kind="cl1",
-                      device_policy=policy or default_limits("cl1"), work_dir=tmp_path / "agent", device_options={"seed": 1})
+                      device_policy=policy or default_limits("cl1"), work_dir=tmp_path / "agent", device_options={"seed": 1}, **kw)
     agent = Agent(cfg)
     threading.Thread(target=agent.run_forever, daemon=True).start()
     return agent
@@ -199,3 +200,40 @@ def test_silent_agent_fails_the_run_as_agent_lost_without_retry(tmp_path):
         lab.jobs.watchdog()
         assert c.get(f"/api/v1/jobs/{job['id']}").json()["state"] == "FAILED"      # stays failed, no retry
         assert any(a["code"] == "AGENT_LOST" for a in c.get(f"/api/v1/audit?job={job['id']}").json()["items"])
+
+
+@pytest.mark.parametrize("server", [{"audit_key": "lab", "audit_verify_keys": ["agent"]}], indirect=True)
+def test_an_agent_that_signs_with_its_own_key_is_checked_with_it(server, tmp_path):
+    c = httpx.Client(base_url=server)
+    dev = c.post("/api/v1/devices", json={"name": "CL1-A", "kind": "cl1"}).json()
+    c.post("/api/v1/cultures", json={"label": "C-07", "device": "CL1-A"})
+    agent = start_agent(server, dev["token"], tmp_path, audit_key=b"agent")
+    try:
+        r = c.post("/api/v1/jobs", headers={"Idempotency-Key": uuid.uuid4().hex},
+                   json={"template": "stim_response", "device": "CL1-A", "culture": "C-07",
+                         "params": {"channels": [27], "trials": 3, "baseline_s": 1}})
+        jid = r.json()["id"]
+        job = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{jid}").json())["state"] in ("COMPLETED", "FAILED") and j)
+        assert job["state"] == "COMPLETED", job["error"]
+        v = c.get(f"/api/v1/audit/jobs/{jid}/verify").json()
+        assert v["ok"] and v["signed"]
+    finally:
+        agent.stop()
+
+
+@pytest.mark.parametrize("server", [{"audit_key": "lab"}], indirect=True)
+def test_an_agent_whose_signatures_cannot_be_checked_gets_no_work(server, tmp_path, caplog):
+    c = httpx.Client(base_url=server)
+    dev = c.post("/api/v1/devices", json={"name": "CL1-A", "kind": "cl1"}).json()
+    c.post("/api/v1/cultures", json={"label": "C-07", "device": "CL1-A"})
+    agent = start_agent(server, dev["token"], tmp_path, audit_key=b"nobody told the server")
+    try:
+        wait_for(lambda: "CELLENV_AUDIT_VERIFY_KEYS" in caplog.text)          # the agent's own log says what to do
+        r = c.post("/api/v1/jobs", headers={"Idempotency-Key": uuid.uuid4().hex},
+                   json={"template": "stim_response", "device": "CL1-A", "culture": "C-07",
+                         "params": {"channels": [27], "trials": 3, "baseline_s": 1}})
+        time.sleep(1)
+        job = c.get(f"/api/v1/jobs/{r.json()['id']}").json()
+        assert job["state"] == "QUEUED" and not list((tmp_path / "agent").rglob("audit.jsonl"))
+    finally:
+        agent.stop()

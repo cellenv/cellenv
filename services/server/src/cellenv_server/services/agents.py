@@ -11,6 +11,7 @@ import logging
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from cellenv_envelope import key_id
 from cellenv_protocol import LEGACY_PROTOCOLS, PROTOCOL, ProtocolError, decode, encode, make
 
 from ..core.logging import log
@@ -79,6 +80,15 @@ class AgentHub:
             if msg["protocol"] != PROTOCOL and msg["protocol"] not in LEGACY_PROTOCOLS:
                 await ws.send_text(encode(make("error", message=f"protocol {msg['protocol']} not supported, need {PROTOCOL}")))
                 await ws.close(code=4400)
+                return
+            # Refused before it is given a run: with a key this server cannot check, every result would be turned down
+            # after the culture had been stimulated for it.
+            kid, keys = msg.get("audit_key_id"), self.audit.keys
+            if kid and keys and kid not in {key_id(k) for k in keys}:
+                log(logger, logging.ERROR, "agent refused: it signs with a key this server does not have", device=name, key=kid)
+                await ws.send_text(encode(make("error", message=f"this agent signs its audit log with key {kid}, which the "
+                                                                "server does not have: add it to CELLENV_AUDIT_VERIFY_KEYS there")))
+                await ws.close(code=4403, reason="unknown audit key")
                 return
             self.inv.hello(did, msg)
             await ws.send_text(encode(make("welcome", device_id=did, heartbeat_s=self.heartbeat_s)))

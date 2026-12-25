@@ -98,8 +98,8 @@ culture, and each device agent keeps its own ledger.
 ## Audit log
 
 Each admit and deny is appended to an `AuditLog`: `seq`, `prev` (hash of the previous entry), the record,
-and `hash`. With a key (`CELLENV_AUDIT_KEY` on the server), each entry is HMAC-signed. `verify_chain` returns
-the first bad entry; `cellenv show` and `cellenv-envelope verify` print it.
+and `hash`. With a key (`CELLENV_AUDIT_KEY` on the server, `CELLENV_AGENT_AUDIT_KEY` on a device agent), each entry
+is HMAC-signed and names its key in `key_id`. `verify_chain` returns the first bad entry; `cellenv show` and `cellenv-envelope verify` print it.
 
 `stim` says a pulse was allowed. What the device did with it is a second entry, naming the pulse's `seq` as
 `stim_seq`:
@@ -123,13 +123,40 @@ when it starts, and sends the result to the server. A run that is still going is
 Entries are handed to the operating system one by one and synced to disk when the run ends. They survive the
 process, but a power cut can lose the last moments before it.
 
+### Replacing a signing key
+
+Put the new key in `CELLENV_AUDIT_KEY`, move the old one to `CELLENV_AUDIT_VERIFY_KEYS`, and restart the server. New
+entries are signed with the new key, old ones are still checked with the old, and the lab's log records the change.
+A replaced key only checks: an entry at the end of the lab's log that it signed is reported.
+
+- Leave the old key out and verification says which key is missing. Nothing is lost, and adding it back is enough.
+- Signing can start on a lab that has been running. `signed_from` says from which entry.
+- Once a log is signed the server does not start without a key, because an unsigned entry after a signed one cannot be
+  told from a forged one. If the key is lost, set a new one: the entries before it stay chained, and their signatures
+  can no longer be checked.
+- An agent that signs with its own key needs that key in the server's `CELLENV_AUDIT_VERIFY_KEYS`. Otherwise it is
+  refused when it connects, before it stimulates anything.
+
+These are shared secrets: whoever can check a signature can also make one. They show that an entry was written by
+someone who had the key, not who.
+
 ### Cutting the log short
 
-A chain cannot show that entries were cut from its end. The manifest's `audit_head` can, so `cellenv show`, the
-server and `cellenv-envelope verify` (with a `manifest.json` beside the log, or `--head`) compare the two. The
-manifest itself is not signed: someone who can rewrite both files, and has the key or finds the log unsigned,
-can still make them agree. Where that matters, copy each run's `audit_head` somewhere the machine cannot rewrite,
-and keep `CELLENV_AUDIT_KEY` out of the data folder.
+A chain cannot show that entries were cut from its end, so where it ends has to be recorded somewhere else.
+
+- **One run.** The manifest's `audit_head` says where its log ends. `cellenv show`, the server and `cellenv-envelope
+  verify` (with a `manifest.json` beside the log, or `--head`) compare the two. The manifest is not signed, so the
+  server also compares with the head it wrote in the lab's own log when it accepted the result.
+- **The lab's log.** Set `CELLENV_AUDIT_WITNESS` to a file outside the data folder, and the server appends the head of
+  its log there after new entries. Entries that are cut, or a data folder put back to an earlier copy, then no longer
+  match, and entries added later do not hide it. `cellenv-server audit verify` and the console's check compare the two.
+
+A witness is worth as much as its place. On the same disk, whoever can rewrite the log can rewrite it too. Use a share
+that another machine keeps, or a file the system only lets grow (`chattr +a` on Linux). It holds sequence numbers and
+hashes, and nothing about the experiments. If it cannot be written the lab goes on, the check says so, and the next
+line that is written covers the gap. An entry made just before both are lost may not have reached it.
+
+Without a server, copy a run's `audit_head` somewhere the machine cannot rewrite.
 
 See [examples/03_safety_envelope.py](https://github.com/cellenv/cellenv/blob/main/examples/03_safety_envelope.py) for all of this in thirty lines.
 A way around any of these checks is a security issue: report it as [SECURITY.md](https://github.com/cellenv/cellenv/blob/main/SECURITY.md) describes.

@@ -6,12 +6,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Added
 
+- **A signing key can be replaced.** Signed audit entries name their key (`key_id`), and `CELLENV_AUDIT_VERIFY_KEYS`
+  holds the keys that only check: the ones replaced, and those device agents sign with. Changing `CELLENV_AUDIT_KEY`
+  used to make the whole lab log read as broken, and so did setting one on a lab that had been running unsigned.
+  `verify_chain` takes several keys, and `cellenv-envelope verify` several `--key`.
+- **The end of the lab's audit log can be recorded outside the data folder.** With `CELLENV_AUDIT_WITNESS`, entries cut
+  from the end, or a data folder put back to an earlier copy, are found
+  ([docs/safety-envelope.md](docs/safety-envelope.md)).
+- `cellenv-server audit verify`: check the lab's log, its signatures and its witness, beside a running server or on a
+  copy of the data.
 - **A model and two datasets for Hugging Face.** `cellenv/sim-evoked`: 7,680 single-pulse trials on 24 simulated cultures,
   split by culture. `cellenv/sim-evoked-baseline`: a small model of the evoked response trained on it, scored
   against both ignoring the pulse and the simulator's own rates. `cellenv/envelope-conformance`: the conformance
   suite, one row per case. The data and the model are simulated, not from living cells.
 - `make hf` checks what it builds (`hf/check.py`): the data agrees with itself, the model loads and gives the numbers in
   its card, and the cards state the real counts. CI runs it on every pull request, and `--live` compares the Hub with the build.
+
+### Changed
+
+- **A server whose audit log is signed does not start without a key**, nor does a `cellenv-server` command. Either used
+  to add unsigned entries, after which the log no longer verified with its key.
+- A device agent that signs with a key the server does not have is refused when it connects. Its results used to be
+  turned down after the culture had been stimulated.
+- A run's log is also compared with the head the server recorded when it accepted the result, so a log rewritten
+  together with its manifest is found, and not exported.
 
 ### Fixed
 
@@ -20,6 +38,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - The `sim-runs` card said `control` had a row per control window. It has every second one, and its `spikes` are from that
   window, not the one before. The card now also says that runs sharing a seed share part of their noise, and the README
   gives the right number of runs (120).
+- `cellenv-server user add`, `device add` and `culture` commands, used while the server was running a job on its built-in
+  simulator, marked that job as interrupted.
 
 ## [0.2.0] - 2026-12-24
 

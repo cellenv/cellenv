@@ -1774,6 +1774,12 @@
        "clock?"
       ]
      },
+     "key_id": {
+      "kind": "function",
+      "params": [
+       "key"
+      ]
+     },
      "scale_for": {
       "kind": "function",
       "params": [
@@ -1788,12 +1794,20 @@
        "health?"
       ]
      },
+     "unknown_key": {
+      "kind": "function",
+      "params": [
+       "entry",
+       "key"
+      ]
+     },
      "verify_chain": {
       "kind": "function",
       "params": [
        "entries",
        "key?",
-       "head?"
+       "head?",
+       "signed_from?"
       ]
      }
     },
@@ -1809,8 +1823,10 @@
      "chain_is_intact",
      "effective",
      "evaluate",
+     "key_id",
      "scale_for",
      "stack",
+     "unknown_key",
      "verify_chain"
     ]
    },
@@ -1854,12 +1870,39 @@
        "head?"
       ]
      },
+     "is_signed": {
+      "kind": "function",
+      "params": [
+       "entry"
+      ]
+     },
+     "key_id": {
+      "kind": "function",
+      "params": [
+       "key"
+      ]
+     },
+     "sign": {
+      "kind": "function",
+      "params": [
+       "key",
+       "entry_hash"
+      ]
+     },
+     "unknown_key": {
+      "kind": "function",
+      "params": [
+       "entry",
+       "key"
+      ]
+     },
      "verify_chain": {
       "kind": "function",
       "params": [
        "entries",
        "key?",
-       "head?"
+       "head?",
+       "signed_from?"
       ]
      }
     },
@@ -1867,6 +1910,10 @@
      "AuditLog",
      "GENESIS",
      "chain_is_intact",
+     "is_signed",
+     "key_id",
+     "sign",
+     "unknown_key",
      "verify_chain"
     ]
    },
