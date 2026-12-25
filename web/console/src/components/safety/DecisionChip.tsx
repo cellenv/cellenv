@@ -3,18 +3,19 @@ import { CHECK_LABEL, REASON, t } from '../../i18n'
 import { num, unit } from '../../app/format'
 import { useLayerName } from '../../app/text'
 
-/** Korean sentence from the check's numbers; falls back to the server's English message. */
+/** A sentence from the check's numbers; falls back to the server's English message. */
 export function say(c: Check): string {
   if ((c.value === null || c.value === undefined) && (c.limit === null || c.limit === undefined))
     return c.ok ? t('확인됨', 'OK') : `${REASON[c.code]?.text ?? c.message} (${c.message})`
   const u = c.unit ? ` ${unit(c.unit)}` : ''
   const vl = `${num(c.value)}${u}`, lm = `${num(c.limit)}${u}`
+  const score = typeof c.value === 'number' ? c.value.toFixed(2) : num(c.value)
   switch (c.code) {
-    case 'CHANNELS': return c.ok ? t(`${c.selected?.length ?? 0}개, 금지 채널 없음`, `${c.selected?.length ?? 0} channels, none blocked`) : c.blocked?.length ? t(`금지 채널 포함: ${c.blocked.join(', ')}`, `Blocked channels included: ${c.blocked.join(', ')}`) : t(`채널 ${vl}, 한도 ${lm}`, `${vl} channels, limit ${lm}`)
-    case 'HEALTH': return (c.scale ?? 1) >= 1 ? t(`건강 ${num(c.value)} · 한도 그대로`, `health ${num(c.value)}: limits unchanged`) : t(`건강 ${num(c.value)} · 진폭과 전하 한도 ×${num(c.scale)}`, `health ${num(c.value)}: amplitude and charge limits ×${num(c.scale)}`)
-    case 'CULTURE_BUDGET': return c.ok ? t(`오늘 ${vl} 사용 예정, 한도 ${lm}`, `${vl} today with this run, limit ${lm}`) : t(`오늘 누적 ${vl}가 한도 ${lm}를 넘습니다`, `${vl} today would exceed the limit ${lm}`)
-    case 'CULTURE_UNAVAILABLE': case 'CULTURE_DEGRADED': return c.message
-    default: return c.ok ? t(`${vl} (한도 ${lm})`, `${vl} (limit ${lm})`) : t(`요청 ${vl}가 한도 ${lm}를 넘습니다`, `${vl} exceeds the limit ${lm}`)
+    case 'CHANNELS': return c.ok ? t(`${c.selected?.length ?? 0}개, 금지 채널 없음`, `${c.selected?.length ?? 0} channels, none blocked`) : c.blocked?.length ? t(`금지 채널 포함: ${c.blocked.join(', ')}`, `Blocked channels included: ${c.blocked.join(', ')}`) : t(`한 번에 ${vl}, 한도 ${lm}`, `${num(c.value)} channels, limit ${num(c.limit)}`)
+    case 'HEALTH': return (c.scale ?? 1) >= 1 ? t(`건강 점수 ${score}, 한도 조정 없음`, `score ${score}, limits unchanged`) : t(`건강 점수 ${score}, 진폭과 전하 한도를 ${num(c.scale)}배로 줄임`, `score ${score}, amplitude and charge limits ×${num(c.scale)}`)
+    case 'CULTURE_BUDGET': return c.ok ? t(`이번 실행까지 ${vl} (한도 ${lm})`, `${vl} with this run (limit ${lm})`) : t(`이번 실행까지 ${vl}, 한도 ${lm}를 넘습니다`, `${vl} today would exceed the limit ${lm}`)
+    case 'CULTURE_UNAVAILABLE': case 'CULTURE_DEGRADED': return `${REASON[c.code]?.text ?? c.message}`
+    default: return c.ok ? t(`${vl} (한도 ${lm})`, `${vl} (limit ${lm})`) : t(`${vl}, 한도 ${lm}를 넘습니다`, `${vl} exceeds the limit ${lm}`)
   }
 }
 
@@ -26,10 +27,10 @@ export function DecisionChip({ check, fix, onFix }: { check: Check; fix?: Fix; o
       <span className={`badge ${check.ok ? 'b-ok' : 'b-bad'}`} style={{ textAlign: 'center' }}>{check.ok ? t('통과', 'Pass') : t('거부', 'Deny')}</span>
       <div>
         <div className="row between">
-          <b>{CHECK_LABEL[check.code] ?? check.code} <span className="mono muted">{check.code}</span></b>
-          {check.source.length > 0 && <span className="small muted">{t('출처', 'Set by')}: {check.source.map(ln).join(', ')}</span>}
+          <b>{CHECK_LABEL[check.code] ?? check.code}</b>
+          {check.source.length > 0 && <span className="small muted">{t('기준', 'Set by')}: {check.source.map(ln).join(', ')}</span>}
         </div>
-        <div className="small" style={{ color: check.ok ? 'var(--body)' : 'var(--bad)', marginTop: 2 }} title={check.message}>{say(check)}</div>
+        <div className="small" style={{ color: check.ok ? 'var(--body)' : 'var(--bad)', marginTop: 2 }} title={`${check.code}: ${check.message}`}>{say(check)}</div>
         {!check.ok && fix && onFix && (
           <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => onFix(fix)}>
             {fix.param === 'trials' ? t(`반복을 ${fix.value}회로 줄이기`, `Reduce to ${fix.value} trials`)

@@ -9,6 +9,9 @@ export const DEFAULT_TEXT: ConsoleText = {
 export const TextCtx = createContext<ConsoleText>(DEFAULT_TEXT)
 export const useText = () => useContext(TextCtx)
 
+/** A layer's own name without the words its kind already says: "Lab 2026-12" is shown after "Lab". */
+export const layerDetail = (name: string) => name.replace(/^Lab /, '').replace(/ defaults$/, t(' 기본값', ' defaults'))
+
 /** Name of a policy layer (device, lab, project, ...), with the embedding app's renames. */
 export function useLayerName() {
   const t = useText()

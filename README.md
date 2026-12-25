@@ -143,7 +143,7 @@ cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 
 - **Culture timeline.** One column per day, as tall as that day's charge limit. The blocks are runs; hatched blocks
   were cut off; the orange one is the experiment you are writing. When the health score drops, so does the limit.
-- **Allowed space.** Pulse width against amplitude. The blue area is what the device, lab, project and template
+- **Values and what is allowed.** Pulse width against amplitude. The blue area is what the device, lab, project and template
   limits, the health score and today's remaining charge leave open. Drag the point; if it leaves the area, the
   console names the limit it crossed and the nearest point that is allowed. Grey dots are earlier runs.
 - **Safety panel.** The server's own answer: every check, the layer that set the limit, and a fix.

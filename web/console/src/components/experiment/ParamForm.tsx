@@ -1,11 +1,9 @@
 import type { Check, ParamSchema, TemplateInfo } from '../../api/types'
-import { PARAM, t } from '../../i18n'
-import { unit } from '../../app/format'
+import { CHOICE, PARAM, PARAM_ABOUT, t } from '../../i18n'
+import { num, PARAM_UNIT as UNIT, unit } from '../../app/format'
 import { say } from '../safety/DecisionChip'
 
 const FIELD_CHECK: Record<string, string> = { amplitude_ua: 'AMPLITUDE', width_us: 'WIDTH', iti_s: 'RATE', trials: 'RUN_BUDGET' }
-const UNIT: Record<string, string> = { amplitude_ua: 'µA', width_us: 'µs', iti_s: t('초', 's'), window_ms: 'ms', baseline_s: t('초', 's'), duration_s: t('초', 's'),
-  stim_window_ms: 'ms', rest_ms: 'ms', trials: t('회', '') }
 
 function base(s: ParamSchema): ParamSchema {
   return s.anyOf?.find((x) => x.type !== 'null') ?? s
@@ -26,8 +24,8 @@ export function ParamForm({ tpl, params, onChange, checks, skip }: {
         const v = params[k] ?? s.default ?? ''
         const limits = [s.minimum ?? s.exclusiveMinimum, s.maximum ?? s.exclusiveMaximum]
         const hint = bad ? say(check!)
-          : check ? `${t('한도', 'limit')} ${check.limit} ${unit(check.unit)}`.trim()
-          : limits[1] !== undefined ? `${limits[0] ?? ''}–${limits[1]} ${UNIT[k] ?? ''}` : (s.description ?? '')
+          : check ? `${t('한도', 'limit')} ${num(check.limit)} ${unit(check.unit)}`.trim()
+          : limits[1] !== undefined ? `${limits[0] ?? ''}–${num(limits[1])} ${UNIT[k] ?? ''}`.trim() : PARAM_ABOUT[k] ?? s.description ?? raw.description ?? ''
         return (
           <label key={k} className="field">
             <span>{PARAM[k] ?? s.title ?? k} {UNIT[k] && <span className="muted small">({UNIT[k]})</span>}</span>
@@ -38,7 +36,7 @@ export function ParamForm({ tpl, params, onChange, checks, skip }: {
                      onChange={(e) => onChange({ ...params, [k]: e.target.value.split(/[\s,]+/).filter(Boolean).map(Number).filter((x) => Number.isInteger(x)) })} />
             ) : s.enum ? (
               <select value={String(v)} onChange={(e) => onChange({ ...params, [k]: e.target.value })}>
-                {s.enum.map((o) => <option key={String(o)}>{String(o)}</option>)}
+                {s.enum.map((o) => <option key={String(o)} value={String(o)}>{CHOICE[String(o)] ?? String(o)}</option>)}
               </select>
             ) : (
               <input type="number" className={bad ? 'bad' : ''} value={v === null ? '' : String(v)}

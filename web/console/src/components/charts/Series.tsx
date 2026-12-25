@@ -1,6 +1,6 @@
 import { t } from '../../i18n'
 /** Simple line chart for per-trial values, with an optional previous run in grey. */
-export function Series({ a, b, height = 140, label }: { a: number[]; b?: number[]; height?: number; label: string }) {
+export function Series({ a, b, height = 140, label, bare }: { a: number[]; b?: number[]; height?: number; label: string; bare?: boolean }) {
   const all = [...a, ...(b ?? [])]
   if (!all.length) return <div className="muted small">{t('데이터 없음', 'No data')}</div>
   const max = Math.max(...all, 1), n = Math.max(a.length, b?.length ?? 0), w = 560
@@ -10,7 +10,7 @@ export function Series({ a, b, height = 140, label }: { a: number[]; b?: number[
       <line x1="10" x2={w - 10} y1={height - 10} y2={height - 10} stroke="#E3E1DA" />
       {b && b.length > 0 && <polyline points={pts(b)} fill="none" stroke="#C9C6BC" strokeWidth="2" />}
       <polyline points={pts(a)} fill="none" stroke="#2F6FDB" strokeWidth="2" />
-      <text x="10" y="14" fontSize="11" fill="#5B6473">{t('최대', 'max')} {max}</text>
+      {!bare && <text x="10" y="14" fontSize="13" fill="#5B6473">{t('최대', 'max')} {max}</text>}
     </svg>
   )
 }

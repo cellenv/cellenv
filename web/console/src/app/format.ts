@@ -21,10 +21,18 @@ export function ago(ts: number | null | undefined): string {
 }
 export const short = (h: string | null | undefined, n = 8) => (h ? `${h.slice(0, n)}…` : '—')
 export function num(v: unknown, d = 2): string {
-  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(d)
+  if (typeof v === 'number') return v.toLocaleString(LOCALE, { maximumFractionDigits: d })
   if (Array.isArray(v)) return v.length ? v.join(', ') : t('없음', 'none')
   if (v === null || v === undefined) return '—'
   return String(v)
 }
+
+export const bytes = (n: number) => (n < 1024 ? `${n} B` : `${num(n / 1024, 1)} KB`)
+
+/** Units of the template parameters and of the policy limits. */
+export const PARAM_UNIT: Record<string, string> = { amplitude_ua: 'µA', width_us: 'µs', iti_s: t('초', 's'), window_ms: 'ms', baseline_s: t('초', 's'), duration_s: t('초', 's'),
+  stim_window_ms: 'ms', rest_ms: 'ms', trials: t('회', '') }
+export const LIMIT_UNIT: Record<string, string> = { max_amplitude_ua: 'µA', max_width_us: 'µs', width_step_us: 'µs', max_pulses_per_channel_per_s: 'Hz',
+  max_charge_per_run_nc: 'nC', max_charge_per_culture_day_nc: 'nC' }
 
 export const unit = (u: string) => (u === 'uA' ? 'µA' : u === 'us' ? 'µs' : u === 'nC' ? 'nC' : u === 'ch' ? t('개', 'ch') : u)

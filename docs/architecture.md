@@ -30,7 +30,7 @@ cellenv/
 │        └─ audit.py            연구실 감사 체인 (해시 연결 + HMAC)
 ├─ web/console/                 frontend: 연구실 콘솔 (Vite + React + TypeScript)
 │  ├─ src/app/                  라우터, 레이아웃, 포맷
-│  ├─ src/pages/                대시보드, 템플릿, 실험 작성, 작업, 작업 상세, 결과, 안전 정책, 감사 로그, 배양체·장비
+│  ├─ src/pages/                대시보드, 템플릿, 작업대, 실행 기록, 실행 상세, 결과, 공유·내보내기, 안전 정책, 감사 로그, 배양체·장비
 │  ├─ src/components/safety/    SafetyPanel, DecisionChip, PolicyStackView, BudgetMeter, ChainStatus
 │  ├─ src/components/experiment/ ChannelGrid, ParamForm, StatusBadge, SimulatedTag
 │  ├─ src/components/charts/    Heatmap, Series, Bars

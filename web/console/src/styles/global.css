@@ -16,10 +16,10 @@ button { font-family:inherit; font-size:inherit }
 .side .group { font-size:11px; color:var(--muted); padding:14px 12px 4px; letter-spacing:.04em }
 .brand { display:flex; gap:10px; align-items:center; padding:4px 10px 14px }
 .logo { width:28px; height:28px; border-radius:8px; background:var(--ink); color:#fff; display:grid; place-items:center; font-weight:800 }
-.foot { margin-top:auto; padding:10px; font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:4px }
+.foot { margin-top:auto; padding:10px; font-size:12px; color:var(--muted); display:flex; flex-direction:column; align-items:flex-start; gap:6px }
 main { flex:1; padding:26px 32px 48px; display:flex; flex-direction:column; gap:16px; min-width:0; max-width:1320px }
 .head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap }
-.head p { margin:4px 0 0 }
+.head > div:first-child { flex:1 1 260px } .head p { margin:4px 0 0 }
 .crumb { font-size:12px; color:var(--muted) } .crumb a { color:var(--muted) }
 h1 { margin:0; font-size:22px } h2 { margin:0 0 12px; font-size:15px } h3 { margin:0 0 8px; font-size:14px }
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; min-width:0 }
@@ -27,6 +27,8 @@ h1 { margin:0; font-size:22px } h2 { margin:0 0 12px; font-size:15px } h3 { marg
 .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px }
 .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px }
 .kpi .v { font-size:26px; font-weight:800; margin-top:4px } .kpi .l { font-size:12px; color:var(--muted) }
+.scroll { overflow-x:auto } .scroll th,.nowrap { white-space:nowrap }
+.kv { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 14px; margin:0; font-size:13px } .kv dt { color:var(--muted) } .kv dd { margin:0; overflow-wrap:anywhere }
 .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap } .between { justify-content:space-between }
 .stack { display:flex; flex-direction:column; gap:10px }
 .muted { color:var(--muted) } .small { font-size:12px } .mono { font-family:ui-monospace,Menlo,monospace; font-size:12px }
@@ -42,8 +44,10 @@ h1 { margin:0; font-size:22px } h2 { margin:0 0 12px; font-size:15px } h3 { marg
 .alert { background:var(--bad-bg); color:var(--bad); border:1px solid #F3C4A6; padding:12px 14px; border-radius:10px; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap }
 .note { background:var(--accent-bg); color:var(--accent); padding:10px 14px; border-radius:10px; font-size:13px }
 table { width:100%; border-collapse:collapse } th,td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top }
-th { font-size:12px; color:var(--muted); font-weight:700 } tr.click { cursor:pointer } tr.click:hover td { background:#FBFAF7 }
+th { font-size:12px; color:var(--muted); font-weight:700 } a.plain { font-weight:700; color:var(--ink); text-decoration:none } a.plain:hover { text-decoration:underline }
+tr.click { cursor:pointer } tr.click:hover td { background:#FBFAF7 }
 .form { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px }
+.form.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .field { display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:700 }
 .field .hint { font-weight:400; font-size:12px; color:var(--muted) } .field .hint.bad { color:var(--bad) }
 input,select,textarea { font:inherit; padding:8px 10px; border:1px solid var(--line2); border-radius:8px; background:#fff; color:var(--ink); min-width:0 }
@@ -53,7 +57,7 @@ pre { background:#F3F2EE; padding:12px; border-radius:8px; overflow:auto; font-s
 .tabs button.on { color:var(--accent); border-color:var(--accent); font-weight:700 }
 
 /* safety */
-.check { display:grid; grid-template-columns:46px 1fr; gap:10px; padding:9px 0; border-bottom:1px solid var(--soft) }
+.check { display:grid; grid-template-columns:auto 1fr; align-items:start; gap:10px; padding:9px 0; border-bottom:1px solid var(--soft) }
 .check:last-child { border:0 }
 .meter { height:10px; background:var(--soft); border-radius:999px; overflow:hidden; display:flex }
 .meter .used { background:#8A96AB } .meter .add { background:var(--primary) } .meter .over { background:var(--warn) }
@@ -69,7 +73,7 @@ pre { background:#F3F2EE; padding:12px; border-radius:8px; overflow:auto; font-s
 .heat div.stim { outline:2px solid var(--warn); outline-offset:-2px }
 
 /* culture timeline */
-.tl { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(74px,1fr); gap:6px; overflow-x:auto; padding:2px }
+.tl { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(74px,130px); gap:6px; overflow-x:auto; padding:2px }
 .tl-day { background:none; border:1px solid transparent; border-radius:10px; padding:8px 6px; display:flex; flex-direction:column; gap:6px; text-align:left; cursor:pointer; color:var(--ink); min-width:0 }
 .tl-day:hover { background:#FBFAF7 } .tl-day[aria-pressed=true] { border-color:var(--line2); background:#FBFAF7 }
 .tl-head { display:flex; flex-direction:column; font-size:12px; line-height:17px; white-space:nowrap } .tl-low { color:var(--bad) }
@@ -112,9 +116,12 @@ pre { background:#F3F2EE; padding:12px; border-radius:8px; overflow:auto; font-s
 .bar { height:8px; background:var(--soft); border-radius:999px; overflow:hidden } .bar > div { height:100%; background:var(--primary) }
 dialog { border:0; border-radius:14px; padding:22px; max-width:440px; box-shadow:0 20px 60px rgba(0,0,0,.2) } dialog::backdrop { background:rgba(22,33,58,.35) }
 
-@media (min-width: 901px) { .side-panel { position:sticky; top:16px } }
+@media (min-width: 1121px) { .side-panel { position:sticky; top:16px } }
+@media (max-width: 1120px) { .left { text-align:left } .grid2 { grid-template-columns:minmax(0,1fr) } }
 @media (max-width: 900px) {
   .shell { flex-direction:column } .side { width:auto; height:auto; position:static; flex-direction:row; flex-wrap:wrap }
-  .left { text-align:left }
-  .side .group,.foot { display:none } main { padding:16px } .grid2 { grid-template-columns:1fr } .steps { grid-template-columns:repeat(3,1fr) }
+  .side { border-right:0; border-bottom:1px solid var(--line); padding:12px } .side .brand { width:100%; padding-bottom:6px } .side a { padding:7px 10px }
+  .side .group { display:none } .foot { width:100%; margin:0; padding:6px 10px 0; flex-direction:row; flex-wrap:wrap; align-items:center }
+  main { padding:16px } .steps { grid-template-columns:repeat(3,1fr) }
 }
+@media (max-width: 600px) { .form.two { grid-template-columns:minmax(0,1fr) } .opt { display:none } .card { padding:14px } }

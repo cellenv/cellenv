@@ -1,16 +1,16 @@
 // English text for the console. Same keys as ko.ts.
 export const CHECK_LABEL: Record<string, string> = {
   HEALTH: 'Culture health', CHANNELS: 'Channels', AMPLITUDE: 'Amplitude', WIDTH: 'Pulse width', RATE: 'Rate',
-  RUN_BUDGET: 'Run charge', CULTURE_BUDGET: 'Culture budget', CULTURE_UNAVAILABLE: 'Culture', CULTURE_DEGRADED: 'Culture health', SPEC_INVALID: 'Input',
+  RUN_BUDGET: 'Charge per run', CULTURE_BUDGET: 'Culture charge today', CULTURE_UNAVAILABLE: 'Culture', CULTURE_DEGRADED: 'Culture health', SPEC_INVALID: 'Input',
   REAL_ACCESS: 'Real device access', QUOTA_EXCEEDED: 'Monthly quota',
 }
 
 export const REASON: Record<string, { text: string; fix: string }> = {
-  SPEC_INVALID: { text: 'Some values do not match the template.', fix: 'Fix the fields marked in red.' },
-  SAFETY_ENVELOPE: { text: 'A value exceeds a safety policy limit.', fix: 'Use the fix buttons in the safety panel to bring it within limits.' },
-  CHANNELS: { text: 'A blocked channel is included, or too many channels are used at once.', fix: 'Remove the blocked channels.' },
+  SPEC_INVALID: { text: 'Some values do not match the template.', fix: 'Fix the values listed in the workbench\'s safety panel.' },
+  SAFETY_ENVELOPE: { text: 'A value exceeds a safety policy limit.', fix: 'Bring it within the limits in the workbench safety panel.' },
+  CHANNELS: { text: 'A blocked channel is included, or too many channels are used at once.', fix: 'Remove the blocked channels or use fewer.' },
   AMPLITUDE: { text: 'The amplitude exceeds the limit.', fix: 'Lower the amplitude to the limit.' },
-  WIDTH: { text: 'The pulse width exceeds the limit or is not an allowed step.', fix: 'Use an allowed step.' },
+  WIDTH: { text: 'The pulse width exceeds the limit or does not fall on an allowed step.', fix: 'Pick a value on an allowed step within the limit.' },
   RATE: { text: 'The stimulation rate per channel exceeds the limit.', fix: 'Increase the interval between pulses.' },
   RUN_BUDGET: { text: 'The total charge of this run exceeds the limit.', fix: 'Reduce the number of trials.' },
   CULTURE_BUDGET: { text: 'This culture would exceed its charge limit for today.', fix: 'Pick another culture or run it tomorrow.' },
@@ -33,14 +33,14 @@ export const REASON: Record<string, { text: string; fix: string }> = {
 }
 
 export const STATE: Record<string, string> = {
-  QUEUED: 'Queued', ASSIGNED: 'Assigned', RUNNING: 'Running', COMPLETED: 'Completed', FAILED: 'Failed', REJECTED: 'Rejected', CANCELLED: 'Cancelled',
+  QUEUED: 'Queued', ASSIGNED: 'Assigned', RUNNING: 'Running', COMPLETED: 'Completed', FAILED: 'Failed', REJECTED: 'Rejected', CANCELLED: 'Stopped',
 }
 export const STAGE: Record<string, string> = {
   preflight: 'Preflight', submit: 'Submit', assign: 'Assign', admit: 'Device check', progress: 'Progress', result: 'Result',
-  cancel: 'Cancel', health: 'Health', policy: 'Policy', device: 'Device',
+  cancel: 'Stop', health: 'Culture', policy: 'Policy', device: 'Device', audit: 'Audit log',
 }
 export const ROLE: Record<string, string> = { researcher: 'Researcher', approver: 'Approver', operator: 'Operator', admin: 'Admin' }
-export const LAYER: Record<string, string> = { device: 'Device', lab: 'Lab', project: 'Project', template: 'Template', health: 'Health',
+export const LAYER: Record<string, string> = { device: 'Device', lab: 'Lab', project: 'Project', template: 'Template', health: 'Health score',
   organization: 'Organization', billing: 'Usage' }
 export const ITEM: Record<string, string> = {
   max_amplitude_ua: 'Max amplitude', max_width_us: 'Max pulse width', max_pulses_per_channel_per_s: 'Max rate per channel',
@@ -48,7 +48,7 @@ export const ITEM: Record<string, string> = {
   max_charge_per_culture_day_nc: 'Charge per culture per day', width_step_us: 'Pulse width step', channel_count: 'Channel count',
 }
 export const TEMPLATE_TITLE: Record<string, string> = {
-  baseline: 'Spontaneous baseline', stim_response: 'Stimulus response', reservoir_features: 'Reservoir features',
+  baseline: 'Spontaneous activity', stim_response: 'Stimulus response', reservoir_features: 'Reservoir features',
   activity_clamp: 'Activity clamp (closed loop)',
 }
 
@@ -59,6 +59,7 @@ export const PARAM: Record<string, string> = {
   sense_channels: 'Sense channels', target_spikes: 'Target spikes per window',
 }
 
-export function reason(code: string | null | undefined) {
-  return code ? REASON[code] ?? { text: code, fix: '' } : null
-}
+/** Empty here: the server's own descriptions are already in English. */
+export const TEMPLATE_ABOUT: Record<string, string> = {}
+export const PARAM_ABOUT: Record<string, string> = {}
+export const CHOICE: Record<string, string> = {}
