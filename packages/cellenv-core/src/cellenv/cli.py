@@ -249,16 +249,55 @@ def cmd_run(a) -> int:
     return EXIT_OK if job.state.value == "COMPLETED" else EXIT_FAILED
 
 
+def _one_term(a) -> int:
+    from .terms import address, definition, find, terms
+    t, found = terms(), find(a.name)
+    if not found:
+        raise UsageError(f"no term {a.name!r}; known: {', '.join(t['concepts'])}")
+    if a.json:
+        print(json.dumps({k: {**t["concepts"][k], "definition": definition(k)} for k in found}, indent=1, ensure_ascii=False))
+        return EXIT_OK
+    name = {k: c["name"] for k, c in t["concepts"].items()}
+    for k in found:
+        c = t["concepts"][k]
+        print(f"{c['name']}\n  {definition(k)}")
+        if term := c.get("term"):
+            print("  term     " + (f"{term['match']} to {term['name']} ({term['id']})" if "match" in term else term["id"])
+                  + f"  {address(term['id'])}")
+        if "vocabulary" in c:
+            print(f"  ids from {c['vocabulary']}")
+        if "one_of" in c:
+            print(f"  each is  one of: {', '.join(name[x] for x in c['one_of'])}")
+        for r in t["relations"]:
+            if k in (r["from"], r["to"]):
+                print(f"  relation {name[r['from']]} {r['name']} {name[r['to']]}")
+        for f in c["fields"]:
+            file, field = f.split("/", 1)
+            unit = t["fields"][file][field].get("unit")
+            print(f"  in       {file}: {field}" + (f" ({unit})" if unit else ""))
+    return EXIT_OK
+
+
 def cmd_terms(a) -> int:
     from .terms import terms
     t = terms()
+    if a.name:
+        return _one_term(a)
     if a.json:
         print(json.dumps(t, indent=1, ensure_ascii=False))
         return EXIT_OK
     for field, title in (("species", "species"), ("cell_type", "cell types")):
         print(f"{title} with a known id (any other name is kept as typed)")
         for k in t[field]:
-            print(f"  {k['id']:<17} {k['name']}" + (f"  (or: {', '.join(k['also'])})" if k.get("also") else ""))
+            depth = 0
+            up = k
+            while up := next((x for x in t[field] if x["id"] == up.get("broader")), None):
+                depth += 1
+            print(f"  {k['id']:<17} {'  ' * depth}{k['name']}" + (f"  (or: {', '.join(k['also'])})" if k.get("also") else ""))
+    print("cell lines whose species is known (a species that disagrees is refused)")
+    species = {k["id"]: k["name"] for k in t["species"]}
+    for k in t["known_lines"]:
+        print(f"  {k['id']:<17} {k['name']}, {species[k['species']]}" + (f"  (or: {', '.join(k['also'])})" if k.get("also") else ""))
     for file, fields in t["fields"].items():
         print(file)
         for name, f in fields.items():
@@ -592,6 +631,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "use it for a template you did not write")
     r.set_defaults(fn=cmd_run)
     s = sub.add_parser("terms", parents=[js], help="what the fields of a result mean, and known species and cell types")
+    s.add_argument("name", nargs="?", help="explain one: a name (delivered), an identifier, or a field of a result (safety.failed)")
     s.set_defaults(fn=cmd_terms)
     s = sub.add_parser("runs", parents=[out], help="list local runs, newest first")
     s.add_argument("--limit", type=int, default=20)

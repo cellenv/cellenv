@@ -37,7 +37,7 @@ from .audit import LabAudit
 from .inventory import Inventory
 from .policies import Policies, PolicyError
 from .security import new_id
-from .share import review, verify_run
+from .share import pulse_log, review, verify_run
 from .users import can
 
 logger = logging.getLogger("cellenv.jobs")
@@ -703,6 +703,23 @@ class Jobs:
         job, out = self._finished(job_id)
         return review(out, job["manifest"], self.s.audit_keys, self.audit.run_head(job_id))
 
+    def pulses(self, job_id: str) -> dict:
+        """The run's pulses with the limits they were held to. `day_before_nc` is what the culture's earlier runs of the
+        same UTC day were admitted; null when one of them has no result to say, or this run went past midnight."""
+        job, out = self._finished(job_id)
+        try:
+            log = pulse_log(out)
+        except (ValueError, KeyError) as e:
+            raise JobError(409, f"this run's audit log or policy cannot be read: {e}") from None
+        start = job["started_at"]
+        before = None
+        if start is not None and start // 86400 == (job["ended_at"] or start) // 86400:
+            rows = self.db.all("SELECT manifest FROM jobs WHERE culture_id=? AND started_at>=? AND started_at<? AND id<>?",
+                               (job["culture_id"], start // 86400 * 86400, start, job_id))
+            charges = [(r["manifest"] or {}).get("total_charge_nc") for r in rows]
+            before = None if None in charges else round(sum(charges), 4)
+        return {"job_id": job_id, "day_before_nc": before, **log}
+
     def export_crate(self, job_id: str, dest: Path, license: str | None, authors: list[str]) -> str:
         """Write the run as an RO-Crate zip at `dest` and return the name to give it. A result that does not hold up
         is not exported, whoever asks."""
@@ -776,7 +793,7 @@ class Jobs:
                 # Until a run has a manifest the job holds the plan's charge, which is not what was admitted.
                 "charge_nc": m.get("total_charge_nc"), "planned_nc": None if m else j["charge_nc"],
                 "delivered_nc": safety.get("delivered_charge_nc"), "unconfirmed": safety.get("unconfirmed"),
-                "denied": safety.get("denied")}
+                "denied": safety.get("denied"), "health": safety.get("health")}
 
     def overview(self) -> dict:
         now = time.time()

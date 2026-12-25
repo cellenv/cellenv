@@ -58,6 +58,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - **A policy for a new project** is picked from the list and named there; typing a name and pressing Enter gave no sign
   of having worked.
 
+### Added
+
+- **The console's ontology page** (`/ontology`): a run drawn as a cell. Each stretch of the membrane is one safety limit,
+  coloured as far as the run came towards it, and a denied pulse stops outside at the limit that denied it. A slider plays the
+  run back by its own clock. The branches lead to what public vocabularies call the culture. A second view lays the runs of a
+  culture down as rings. Select a name for its meaning and relations, or search the list of every term.
+- An identifier on that page opens its definition in place, as the ontology words it, so reading it does not depend on
+  another site being up. `make terms-check` compares the wording with the releases.
+- `GET /api/v1/jobs/{id}/pulses`: every pulse a run asked for, what became of it, and the limits in force. A culture's
+  timeline gives the health each run was held to. A number on the share page links to its place there.
+- `terms.json` says how its terms relate (`concepts`, `relations`), which cell type is a kind of which, and where each
+  identifier can be read about. Eleven more cell types are known by name. `cellenv terms NAME` explains one term,
+  `GET /api/v1/terms` serves them, and [docs/terms.md](docs/terms.md) is the page a `cellenv:` identifier leads to.
+- The console suggests known species, cell lines and cell types while a culture is described.
+
+### Changed
+
+- **A species that disagrees with a known cell line is refused** (human, with the RRID of Neuro-2a). It applies to what is
+  typed from now on: a description already on record is kept, and its runs go ahead.
+- An exported RO-Crate defines the `cellenv:` terms it uses, so it can be read without looking them up.
+
 ## [0.2.0] - 2026-12-24
 
 **Upgrade if you run 0.1.0, device agents included.** In 0.1.0 a template could reach the device without the guard,

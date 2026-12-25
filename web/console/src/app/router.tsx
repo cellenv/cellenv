@@ -10,6 +10,7 @@ import { Lab } from '../pages/Lab'
 import { Policy } from '../pages/Policy'
 import { Results } from '../pages/Results'
 import { Share } from '../pages/Share'
+import { Terms } from '../pages/Terms'
 
 export const router = createBrowserRouter([
   {
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
       { path: 'jobs/:id/share', element: <Share /> },
       { path: 'policy', element: <Policy /> },
       { path: 'audit', element: <Audit /> },
+      { path: 'ontology', element: <Terms /> },
       { path: 'lab', element: <Lab /> },
     ],
   },

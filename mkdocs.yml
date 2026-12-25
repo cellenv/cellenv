@@ -59,7 +59,11 @@ markdown_extensions:
   - tables
   - toc: {permalink: true}
   - pymdownx.details
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.highlight: {anchor_linenums: true}
   - pymdownx.inlinehilite
   - pymdownx.snippets
@@ -70,6 +74,7 @@ nav:
   - Start here:
       - Getting started: getting-started.md
       - Concepts: concepts.md
+      - What the records mean: terms.md
       - Safety envelope: safety-envelope.md
       - The specification: spec.md
       - Compatibility: compatibility.md

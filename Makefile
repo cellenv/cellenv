@@ -1,4 +1,4 @@
-.PHONY: crate-check terms-check docs docs-serve notebooks verify contracts properties sbom lab-up lab-check lab-notebook lab-logs lab-down examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
+.PHONY: crate-check terms-check terms-doc docs docs-serve notebooks verify contracts properties sbom lab-up lab-check lab-notebook lab-logs lab-down examples dist-smoke hf versions ui-smoke setup test test-py test-web lint license proto proto-check e2e server agent console build start package image up mockups
 
 POLICY ?= examples/policies/lab-policy.example.json
 
@@ -29,9 +29,9 @@ ui-smoke:  ## every console screen in Chrome against a running server: make ui-s
 test-py:   ## Python tests, one package/app at a time (each must pass on its own)
 	for p in packages/cellenv-envelope packages/cellenv-core packages/cellenv-protocol services/server; do uv run pytest -q $$p || exit 1; done
 
-test-web:  ## console type check, and the geometry of the allowed space
+test-web:  ## console type check, the geometry of the allowed space and the data of the ontology page
 	npm run typecheck
-	node --test tests/ui/space.test.mjs
+	node --test tests/ui/space.test.mjs tests/ui/terms.test.mjs
 
 lint:      ## ruff over all Python packages, apps and scripts
 	uv run ruff check packages services/server scripts hf examples
@@ -85,6 +85,9 @@ terms-check: ## every ontology identifier in cellenv/terms.json exists in the re
 
 crate-check: ## what `cellenv export` writes is a valid RO-Crate (fetches the community's validator)
 	uv run python scripts/check_crate.py
+
+terms-doc: ## write docs/terms.md from cellenv/terms.json
+	uv run python scripts/docs/gen_terms.py
 
 contracts: ## the frozen surface still holds (docs/compatibility.md; --update records an addition)
 	uv run python scripts/check_contracts.py

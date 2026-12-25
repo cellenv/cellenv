@@ -95,6 +95,31 @@ def review(run: Path, manifest: dict, audit_keys: list[bytes], accepted_head: st
                       "head": log[-1]["hash"] if log else None} if log else None}
 
 
+LIMITS = ("max_amplitude_ua", "max_width_us", "max_channels_per_stim", "max_pulses_per_channel_per_s",
+          "max_charge_per_run_nc", "max_charge_per_culture_day_nc")
+MOST_PULSES = 20_000
+
+
+def pulse_log(run: Path) -> dict:
+    """Every pulse a run asked for, in the order the guard decided on them, and the limits in force: the run's own
+    policy at the health its log opens with. `limits` is null when the policy in the folder is not the one the log
+    names. A log that cannot be read is a ValueError."""
+    log = _lines(run / "audit.jsonl")
+    ended = {e.get("stim_seq"): e["kind"] for e in log if e["kind"] in ("stim_delivered", "stim_failed")}
+    outcome = {"stim_delivered": "delivered", "stim_failed": "failed", None: "unconfirmed"}
+    asked = [e for e in log if e["kind"] in ("stim", "deny")]
+    opened = next((e for e in log if e["kind"] == "open"), None)
+    limits = None
+    if opened and (run / "policy.json").is_file():
+        policy = Policy.from_dict(json.loads((run / "policy.json").read_text()))
+        if policy.digest == opened["policy"]["digest"]:
+            limits = {k: getattr(policy.scaled(opened["health"]), k) for k in LIMITS}
+    return {"limits": limits, "total": len(asked), "pulses": [
+        {"t_s": e["t_s"], "outcome": "denied" if e["kind"] == "deny" else outcome[ended.get(e["seq"])],
+         "code": e.get("code"), "channels": e["channels"], "amplitude_ua": e["amplitude_ua"], "width_us": e["width_us"],
+         "charge_nc": e.get("charge_nc")} for e in asked[:MOST_PULSES]]}
+
+
 def _measured(run: Path, manifest: dict, events: list[dict]) -> list[dict]:
     """The two headline numbers of stim_response, from the trials it reported. Other templates state theirs in
     cellenv_result.json, whose checksum is checked, and are not worked out again here."""

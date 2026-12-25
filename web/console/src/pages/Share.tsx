@@ -25,6 +25,10 @@ const HOW: Record<string, string> = {
   mean_evoked_spikes_per_trial: t('반복마다 기록된 스파이크 수의 평균입니다.', 'The mean of the spike counts recorded for each trial.'),
   response_probability: t('스파이크가 하나라도 나온 반복의 비율입니다.', 'The share of trials with at least one spike.'),
 }
+/** The word of the ontology page that a number belongs to. */
+const CONCEPT: Record<string, string> = {
+  total_charge_nc: 'admitted', delivered_charge_nc: 'delivered', unconfirmed: 'unconfirmed', failed: 'failed', denied: 'denied', health: 'health', policy_digest: 'policy',
+}
 const LICENCES: [string, string][] = [
   ['', t('아직 정하지 않음', 'Not decided yet')], ['https://spdx.org/licenses/CC-BY-4.0', 'CC BY 4.0'], ['https://spdx.org/licenses/CC0-1.0', 'CC0 1.0'],
   ['https://spdx.org/licenses/CC-BY-NC-4.0', 'CC BY-NC 4.0'], ['other', t('다른 라이선스 (주소 입력)', 'Another licence (give its address)')],
@@ -105,7 +109,7 @@ function Evidence({ f, id, chain }: { f: ShareFigure; id: string; chain: ShareRe
     <aside className="card stack" aria-live="polite">
       <div className="row between"><h2 style={{ margin: 0 }}>{NAME[f.key] ?? f.key}</h2><span className={`badge ${f.ok ? 'b-ok' : 'b-bad'}`}>{f.ok ? t('기록과 일치', 'Matches') : t('기록과 다름', 'Differs')}</span></div>
       <div style={{ fontSize: 24, fontWeight: 800, overflowWrap: 'anywhere' }}>{shown(f)}</div>
-      <p style={{ margin: 0 }}>{HOW[f.key]}</p>
+      <p style={{ margin: 0 }}>{HOW[f.key]}{CONCEPT[f.key] && <> <Link to={`/ontology?job=${id}&term=${CONCEPT[f.key]}`}>{t('온톨로지에서 보기', 'See it in the ontology')}</Link></>}</p>
       <ol className="trace">
         <li><b>{t('결과에 적힌 값', 'Stated in the result')}</b><span className="mono">{f.stated_in}</span><span>{shown(f)}</span></li>
         <li><b>{t('기록에서 다시 계산한 값', 'Counted again from the records')}</b><span className="mono">{f.counted_from}</span><span className={f.ok ? '' : 'tl-low'}>{f.counted === null ? '—' : shown(f, f.counted)}</span></li>
