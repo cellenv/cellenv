@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from cellenv_envelope import Policy, verify_chain
+from cellenv_envelope.audit import GENESIS, is_signed
 
 SAMPLE = 4      # entries returned per number; the whole log is one click away
 
@@ -34,7 +35,16 @@ def _figure(key: str, unit: str, stated: Any, counted: Any, field: str, source: 
             "sample": entries if len(entries) <= SAMPLE else entries[:SAMPLE - 1] + entries[-1:]}
 
 
-def review(run: Path, manifest: dict, audit_key: bytes | None) -> dict:
+def verify_run(entries: list[dict], keys: list[bytes], stated: str | None, accepted: str | None) -> int | None:
+    """The seq of the first bad entry of a run's log, or None. The log must end where its manifest says, and where the
+    lab's own chain says it ended when the result was accepted: a manifest can be rewritten together with the log."""
+    bad = verify_chain(entries, keys if entries and is_signed(entries[0]) else None, stated)
+    if bad is None and accepted and accepted != (entries[-1]["hash"] if entries else GENESIS):
+        return len(entries)
+    return bad
+
+
+def review(run: Path, manifest: dict, audit_keys: list[bytes], accepted_head: str | None = None) -> dict:
     """The run's files and numbers, each with whether it holds. `problems` is why it must not be exported.
     `manifest` is the one the server accepted; the one in the folder is what an export copies, so it must be the same."""
     files = []
@@ -51,8 +61,8 @@ def review(run: Path, manifest: dict, audit_key: bytes | None) -> dict:
         log, policy, events = [], None, []
         broken = broken or ["audit.jsonl"]
     safety = manifest.get("safety") or {}
-    signed = bool(log) and "sig" in log[0]
-    bad = verify_chain(log, audit_key if signed else None, safety.get("audit_head")) if log else None
+    signed = bool(log) and is_signed(log[0])
+    bad = verify_run(log, audit_keys, safety.get("audit_head"), accepted_head) if log else None
 
     of = {k: [e for e in log if e["kind"] == k] for k in ("open", "stim", "stim_delivered", "stim_failed", "deny")}
     charge = {e["seq"]: e["charge_nc"] for e in of["stim"]}

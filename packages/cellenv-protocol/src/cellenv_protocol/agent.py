@@ -33,6 +33,7 @@ from cellenv import JobState, LocalRunner, RunInProgress, load_backend, provenan
 from cellenv.envelope import CultureStore, Policy
 from cellenv.templates import REGISTRY
 from cellenv.terms import CULTURE_FIELDS, describe_culture
+from cellenv_envelope import key_id
 
 from . import __version__
 from .limits import default_limits
@@ -93,6 +94,7 @@ class Agent:
             d.mkdir(parents=True, exist_ok=True)
         self.store = CultureStore(str(cfg.work_dir / "culture-charge.jsonl"))
         self._ws = None
+        self._welcomed = False                   # the gateway accepted the last hello
         self._send_lock = threading.Lock()
         self._stop = threading.Event()
         self._current: dict | None = None        # {"run_id", "cancel": Event, "lease_until"}
@@ -117,6 +119,7 @@ class Agent:
                     device_kind=self.cfg.device_kind, channel_count=p.channel_count, limits=p.to_dict(),
                     templates={t.id: t.version for t in REGISTRY.values()},
                     environment=provenance.environment(full=False),
+                    audit_key_id=key_id(self.cfg.audit_key) if self.cfg.audit_key else None,
                     running=self._current["run_id"] if self._current else None)
 
     def recover(self) -> None:
@@ -140,8 +143,8 @@ class Agent:
                 headers = {"Authorization": f"Bearer {self.cfg.token}"}
                 with connect(self.cfg.ws_url, additional_headers=headers, open_timeout=10) as ws:
                     self._ws = ws
+                    self._welcomed = False
                     ws.send(encode(self.hello()))
-                    delay = 1.0
                     self._session(ws)
             except (ConnectionClosed, OSError, TimeoutError) as e:
                 log.warning("gateway connection lost: %s", e)
@@ -149,6 +152,8 @@ class Agent:
                 log.error("cannot connect to %s: %s", self.cfg.ws_url, e)
             finally:
                 self._ws = None
+            if self._welcomed:              # refused after connecting: go on slowing down
+                delay, self._welcomed = 1.0, False
             if self._stop.wait(delay):
                 break
             delay = min(delay * 2, self.cfg.reconnect_max_s)
@@ -185,6 +190,7 @@ class Agent:
         t = msg["type"]
         if t == "welcome":
             self.device_id, self.heartbeat_s = msg["device_id"], float(msg["heartbeat_s"])
+            self._welcomed = True
             log.info("connected as %s", self.device_id)
         elif t == "assign":
             if self._current is not None and self._current["run_id"] == msg["run_id"]:

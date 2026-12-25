@@ -1,6 +1,6 @@
 """SQLite store for the lab server (stdlib, one file under data_dir). Result files stay on disk in
 runs/; the database indexes them. Schema changes go through MIGRATIONS, applied in order on start
-and never edited once released (0.1.0 released 1 and 2; 0.2.0 adds 3).
+and never edited once released (0.1.0 released 1 and 2; 0.2.0 added 3).
 
 Tables, scoped to one lab:
 users, devices, cultures, health_samples, policies, jobs, job_events, audit.
@@ -63,6 +63,10 @@ MIGRATIONS: list[str] = [
     # 3: what a culture is: species, cell line, cell type (cellenv.terms)
     """
     ALTER TABLE cultures ADD COLUMN description TEXT;
+    """,
+    # 4: which key signed an entry, so a key can be replaced
+    """
+    ALTER TABLE audit ADD COLUMN key_id TEXT;
     """,
 ]
 

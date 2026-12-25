@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     builtin_sim: bool = True                              # a built-in simulator device (sim-01) for first runs
     policy_file: Path | None = None                       # first lab policy (cellenv-envelope/1 JSON), imported once
     audit_key: SecretStr | None = None                    # HMAC-signs audit entries when set
+    audit_verify_keys: list[SecretStr] = []               # keys that only check: replaced ones, and the agents' own
+    audit_witness: Path | None = None                     # a file outside data_dir that is told the chain's head
 
     # scheduling and agents
     heartbeat_s: float = 5.0
@@ -47,6 +49,13 @@ class Settings(BaseSettings):
             raise ValueError("CELLENV_API_TOKEN is required when CELLENV_HOST is not a loopback address")
         return self
 
+    @model_validator(mode="after")
+    def _witness_outside_the_data(self):
+        if self.audit_witness and self.audit_witness.resolve().is_relative_to(self.data_dir.resolve()):
+            raise ValueError("CELLENV_AUDIT_WITNESS must be outside CELLENV_DATA_DIR: whatever rewrites or restores "
+                             "the data folder would take the witness with it")
+        return self
+
     @property
     def runs_dir(self) -> Path:
         return self.data_dir / "runs"
@@ -62,6 +71,12 @@ class Settings(BaseSettings):
     @property
     def audit_key_bytes(self) -> bytes | None:
         return self.audit_key.get_secret_value().encode() if self.audit_key else None
+
+    @property
+    def audit_keys(self) -> list[bytes]:
+        """Every key a signature may be checked with, the current one first."""
+        return ([self.audit_key_bytes] if self.audit_key_bytes else []) + \
+            [k.get_secret_value().encode() for k in self.audit_verify_keys]
 
 
 @lru_cache

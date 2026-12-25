@@ -8,7 +8,7 @@ Four parts, each usable alone:
 
 and `report`, which explains a decision item by item for people (which limit, set by which layer).
 """
-from .audit import AuditLog, chain_is_intact, verify_chain
+from .audit import AuditLog, chain_is_intact, key_id, unknown_key, verify_chain
 from .decision import Decision, EnvelopeViolation
 from .guard import Guard
 from .policy import Policy, Pulse, scale_for
@@ -28,7 +28,9 @@ __all__ = [
            "chain_is_intact",
            "effective",
            "evaluate",
+           "key_id",
            "scale_for",
            "stack",
+           "unknown_key",
            "verify_chain",
 ]

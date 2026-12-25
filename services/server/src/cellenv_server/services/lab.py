@@ -12,6 +12,7 @@ from .inventory import Inventory
 from .jobs import Jobs
 from .policies import Policies
 from .users import Users
+from .witness import Witness
 
 log = logging.getLogger("cellenv.lab")
 
@@ -35,11 +36,14 @@ def adopt_legacy_db(db_path: Path) -> None:
 
 
 class Lab:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, serving: bool = True):
+        """`serving` is False for a one-off command, which may run beside a server and must leave its runs alone."""
         self.settings = settings
         adopt_legacy_db(settings.db_path)
         self.db = Database(settings.db_path)
-        self.audit = LabAudit(self.db, settings.audit_key_bytes)
+        self.audit = LabAudit(self.db, settings.audit_key_bytes, settings.audit_keys,
+                              Witness(settings.audit_witness) if settings.audit_witness else None)
+        self.audit.begin()
         self.users = Users(self.db)
         self.policies = Policies(self.db, self.audit)
         self.inventory = Inventory(self.db, self.audit, settings.unreachable_after_s)
@@ -48,7 +52,8 @@ class Lab:
         self.policies.seed(settings.policy_file, settings.lab_name)
         if settings.builtin_sim:
             self.inventory.ensure_builtin_sim()
-        self.jobs.recover()
+        if serving:
+            self.jobs.recover()
 
     def ready(self) -> dict:
         checks = {"database": self.db.ping(), "data_dir_writable": _writable(self.settings.runs_dir),
@@ -57,6 +62,7 @@ class Lab:
 
     def close(self) -> None:
         self.jobs.shutdown()
+        self.audit.close()
         self.db.close()
 
 

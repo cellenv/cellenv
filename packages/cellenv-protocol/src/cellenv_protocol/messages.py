@@ -18,7 +18,8 @@ MESSAGES: dict[str, tuple[str, tuple[str, ...]]] = {
     # agent -> gateway
     "hello":          ("agent", ("protocol", "agent_version", "backend", "device_kind", "channel_count", "limits", "templates")),
     # `environment` is sent too (cellenv-environment/1, digest and versions, no component list over the
-    # wire). Not required: an older agent that does not send it still connects.
+    # wire). Not required: an older agent that does not send it still connects. The same goes for `audit_key_id`,
+    # which names the key the agent signs with.
     "heartbeat":      ("agent", ("run_id", "state")),
     "ack":            ("agent", ("run_id",)),
     "reject":         ("agent", ("run_id", "code", "reason")),
