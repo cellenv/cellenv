@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from cellenv.terms import CULTURE_FIELDS
 
-from ...schemas import CultureCreate, CultureDescription, CultureStatus, DeviceCreate, DeviceUpdate, UserCreate
+from ...schemas import CultureCreate, CultureDescription, CultureStatus, DeviceCreate, DeviceUpdate, HoldRelease, UserCreate
 from ...services.inventory import InventoryError
 from ...services.jobs import JobError
 from ..deps import LabDep, User, require
@@ -48,7 +48,8 @@ def cultures(lab: LabDep, user: User, device: str | None = None, include_retired
     out = []
     ov = {c["id"]: c["budget"] for c in lab.jobs.overview()["cultures"]}
     for c in lab.inventory.cultures(device, include_retired):
-        out.append({**c, "budget": ov.get(c["id"]), "history": lab.inventory.health_history(c["id"], 14)})
+        out.append({**c, "budget": ov.get(c["id"]), "history": lab.inventory.health_history(c["id"], 14),
+                    "holds": lab.inventory.holds(c["id"])})
     return out
 
 
@@ -85,6 +86,16 @@ def describe_culture(culture_id: str, body: CultureDescription, lab: LabDep,
     """Replace the species, cell line and cell type. They are recorded with each run and limit nothing."""
     try:
         return lab.inventory.describe(culture_id, body.model_dump(), user)
+    except InventoryError as e:
+        raise _err(e) from None
+
+
+@router.post("/cultures/{culture_id}/holds/{template}:release")
+def release_template(culture_id: str, template: str, body: HoldRelease, lab: LabDep,
+                     user: dict = Depends(require("culture.manage"))) -> dict:
+    """Let a template run on this culture again, after a run of it left the culture much less active."""
+    try:
+        return lab.inventory.release(culture_id, template, user, body.note)
     except InventoryError as e:
         raise _err(e) from None
 

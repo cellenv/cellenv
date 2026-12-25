@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Lab server
+
+- **A template that leaves a culture much less active is put on hold for it.** The server compares the activity recorded
+  before and after each completed run. If a template that stimulates loses more than 30% of it
+  (`CELLENV_ACTIVITY_DROP_HOLD`), that template takes no more runs on that culture, queued ones included, until an operator
+  says what was checked and releases it. Other templates and recording without stimulation still run. The hold and the
+  release are in the audit log and on the Cultures page. Runs without a recording before and after, and runs that did not
+  complete, are not judged. 30% has been tried on the simulator only.
+- The database moves to schema 5 when the server starts. Back up the data folder first: 0.3.0 refuses to open it afterwards.
+
 ## [0.3.0] - 2026-12-25
 
 ### Upgrading from 0.2.0

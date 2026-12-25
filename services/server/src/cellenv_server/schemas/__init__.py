@@ -2,7 +2,7 @@
 web/console/src/api/types.ts. Field names follow proto/v1 where one exists."""
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class JobRequest(BaseModel):
@@ -45,6 +45,11 @@ class CultureCreate(CultureDescription):
 class CultureStatus(BaseModel):
     status: Literal["active", "resting", "degraded", "retired"]
     note: str = ""
+
+
+class HoldRelease(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    note: str = Field(min_length=1, max_length=500, description="what was checked; kept in the audit log")
 
 
 class DeviceCreate(BaseModel):

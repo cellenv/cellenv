@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     agent_lost_after_s: float = 1800.0
     lease_factor: float = 1.2                             # lease = estimate x factor + rest
     rest_s_hardware: float = 300.0                        # culture rest between runs on real devices
+    # a run that leaves a culture this much less active holds its template on that culture; 1 never holds
+    activity_drop_hold: float = Field(0.3, gt=0, le=1)
     public_url: str | None = None                         # how agents reach this server, for upload URLs
 
     # ops

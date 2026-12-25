@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { ago, time } from '../app/format'
@@ -8,7 +9,8 @@ import { Copy } from '../components/Copy'
 import { DescriptionForm, DescriptionText } from '../components/experiment/CultureDescription'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { BudgetMeter } from '../components/safety/BudgetMeter'
-import { ROLE, t } from '../i18n'
+import type { Hold } from '../api/types'
+import { ROLE, t, templateName } from '../i18n'
 
 /** Shown once, right after creation: the server keeps only a hash. */
 function Secret({ label, value, onClose }: { label: string; value: string; onClose: () => void }) {
@@ -18,6 +20,23 @@ function Secret({ label, value, onClose }: { label: string; value: string; onClo
       <span className="small">{t('지금 한 번만 보입니다. 서버에는 해시만 저장하므로 다시 볼 수 없습니다.', 'Shown only now. The server stores only a hash.')}</span>
       <div className="row"><Copy text={value} label={t('복사', 'Copy')} />
         <button className="btn sm ghost" onClick={onClose}>{t('닫기', 'Close')}</button></div>
+    </div>
+  )
+}
+
+/** Why a template is held on this culture and, for an operator, the way to release it: say what was checked. */
+function HeldTemplate({ h, label, onRelease }: { h: Hold; label: string; onRelease?: (note: string) => void }) {
+  const [note, setNote] = useState('')
+  return (
+    <div className="small stack" style={{ gap: 4 }}>
+      <span><b>{templateName(h.template)}</b> {t('보류', 'on hold')}: <Link to={`/jobs/${h.job_id}`}>{t(`활동 ${Math.round(100 * (1 - h.post_hz / h.pre_hz))}% 감소`, `activity fell ${Math.round(100 * (1 - h.post_hz / h.pre_hz))}%`)}</Link></span>
+      {onRelease && (
+        <details><summary className="muted">{t('보류 해제', 'Release')}</summary>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); onRelease(note.trim()) }}>
+            <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={t('확인한 내용', 'What you checked')}
+              aria-label={`${label} ${templateName(h.template)} ${t('보류 해제 사유', 'reason for release')}`} />
+            <button className="btn sm" disabled={!note.trim()}>{t('해제', 'Release')}</button>
+          </form></details>)}
     </div>
   )
 }
@@ -52,7 +71,8 @@ export function Lab() {
                   <details className="small"><summary className="muted">{c.description ? t('설명 고치기', 'Edit description') : t('종과 세포주 입력', 'Add species and cell line')}</summary>
                     <DescriptionForm key={JSON.stringify(c.description)} d={c.description} label={c.label} onSave={(v) => run(api.describeCulture(c.id, v))} /></details>)}</td>
               <td className="nowrap">{devices.data?.find((d) => d.id === c.device_id)?.name}</td>
-              <td><StatusBadge s={c.status} />{c.rest_until * 1000 > Date.now() && <div className="small muted">{t(`${time(c.rest_until)}까지`, `until ${time(c.rest_until)}`)}</div>}</td>
+              <td><StatusBadge s={c.status} />{c.rest_until * 1000 > Date.now() && <div className="small muted">{t(`${time(c.rest_until)}까지`, `until ${time(c.rest_until)}`)}</div>}
+                {c.holds?.map((h) => <HeldTemplate key={h.job_id} h={h} label={c.label} onRelease={can('culture.manage') ? (note) => run(api.releaseTemplate(c.id, h.template, note)) : undefined} />)}</td>
               <td style={{ width: 170, minWidth: 110 }}><b>{c.health === null ? '—' : c.health.toFixed(2)}</b>
                 {c.history && c.history.length > 1 && <Series a={c.history.map((h) => h.health * 100)} height={50} bare label={t('건강 점수 추이', 'Health over time')} />}</td>
               <td style={{ width: 210, minWidth: 170 }}><BudgetMeter used={c.budget?.used_nc ?? 0} cap={c.budget?.cap_nc ?? null} /></td>
