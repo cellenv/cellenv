@@ -43,6 +43,12 @@ class LabAudit:
         if last and is_signed(last) and not self.key:
             raise AuditKeyError("this lab's audit log is signed. Set CELLENV_AUDIT_KEY: an unsigned entry after a signed "
                                 "one cannot be told from a forged one. If the key is lost, set a new one")
+        created = False
+        if self.witness:                             # before anything is appended, so its first line has a file to go to
+            try:
+                created = self.witness.create()
+            except OSError as e:
+                log(logger, logging.ERROR, "the audit witness cannot be started", path=str(self.witness.path), error=str(e))
         if last and self.key and not self._signed_by_current(last):
             was = last.get("key_id") or ("a key from before keys had names" if is_signed(last) else None)
             if is_signed(last) and not self._known(last):
@@ -51,13 +57,8 @@ class LabAudit:
             self.append("audit", "record", f"signing key changed from {was} to {key_id(self.key)}" if was
                         else f"signing starts here, with key {key_id(self.key)}", code="KEY_CHANGED" if was else "SIGNING_STARTED")
         if self.witness:
-            earlier = self.db.one("SELECT seq FROM audit WHERE code='WITNESS_STARTED' ORDER BY seq DESC LIMIT 1")
-            try:
-                created = self.witness.create()
-            except OSError as e:
-                log(logger, logging.ERROR, "the audit witness cannot be started", path=str(self.witness.path), error=str(e))
-                created = False
             if created:
+                earlier = self.db.one("SELECT seq FROM audit WHERE code='WITNESS_STARTED' ORDER BY seq DESC LIMIT 1")
                 if earlier:
                     log(logger, logging.WARNING, "a new audit witness was started, though this lab had one: if its disk "
                         "is not mounted, stop the server and mount it", path=str(self.witness.path), earlier_seq=earlier["seq"])
