@@ -2,8 +2,10 @@
 not obsolete there, a `broader` term is an ancestor there, what `said` quotes is the definition there word for word,
 and each known cell line has the name and the species Cellosaurus gives it. Downloads those releases (about 20 MB),
 so it is its own target: `make terms-check`."""
+import os
 import re
 import sys
+import urllib.error
 import urllib.request
 
 from cellenv.terms import terms
@@ -93,6 +95,23 @@ def used(node) -> list[tuple[str, str]]:
     return here + [p for x in node.values() for p in used(x)]
 
 
+def check_lines(lines: list[dict]) -> tuple[list[str], str | None]:
+    """What is wrong with the known cell lines, and why the rest was not checked. A site that cannot be reached says
+    nothing about terms.json, so it is reported and does not fail the check; an entry that is gone does."""
+    bad = []
+    for n, line in enumerate(lines):
+        try:
+            problem = check_line(line)
+        except OSError as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code in (404, 410):
+                problem = f"{line['id']}: Cellosaurus has no such entry"
+            else:
+                return bad, f"{len(lines) - n} of {len(lines)} cell lines not checked, Cellosaurus cannot be reached: {e}"
+        if problem:
+            bad.append(problem)
+    return bad, None
+
+
 def main() -> int:
     t, bad = terms(), []
     known: dict[str, str] = {}
@@ -116,8 +135,12 @@ def main() -> int:
     bad += [f"{i}: not the definition it has there" for i, d in t["said"].items() if said.get(i) != d]
     bad += [f"{k['id']}: {k['broader']} is not above it" for k in t["cell_type"]
             if "broader" in k and not is_kind_of(k["id"], k["broader"], up)]
-    bad += [problem for line in t["known_lines"] if (problem := check_line(line))]
-    print("\n".join(bad) or f"terms: {len(pairs)} identifiers and {len(t['known_lines'])} cell lines match Cellosaurus, " + ", ".join(f"{k} {s['version']}" for k, s in t["sources"].items()))
+    wrong, unchecked = check_lines(t["known_lines"])
+    bad += wrong
+    if unchecked:
+        print(("::warning::" if os.environ.get("GITHUB_ACTIONS") else "warning: ") + unchecked)
+    lines = "" if unchecked else f" and {len(t['known_lines'])} cell lines match Cellosaurus,"
+    print("\n".join(bad) or f"terms: {len(pairs)} identifiers{lines or ' match'} " + ", ".join(f"{k} {s['version']}" for k, s in t["sources"].items()))
     return 1 if bad else 0
 
 
