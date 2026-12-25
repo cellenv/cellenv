@@ -1,8 +1,9 @@
 # Third-Party Notices
 
-Components that the Cellenv packages use, and their licenses. Nothing third-party is copied into this repository; the
-packages declare dependencies that pip or npm install. Checked on 2026-12-19 against the versions in `uv.lock` and
-`package-lock.json`. Re-check with `make license-report` before each release.
+Components that the Cellenv packages use, and their licenses. No third-party code is copied into this repository; the
+packages declare dependencies that pip or npm install. The definitions it quotes are under Quoted text below. Checked on
+2026-12-19 against the versions in `uv.lock` and `package-lock.json`. Re-check with `make license-report` before each
+release.
 
 ## Python runtime dependencies
 
@@ -37,6 +38,13 @@ cellenv-server wheel and the container image and is served at `/THIRD_PARTY_LICE
 | Component | How it gets installed | License | Note |
 |---|---|---|---|
 | A device vendor's SDK | Only by the adapter package you install, never by anything in this repository | The vendor's own terms | Some are non-commercial or otherwise restricted. Nothing here depends on one, imports one, or redistributes one. |
+
+## Quoted text
+
+| Component | How it is used | License | Note |
+|---|---|---|---|
+| Ontology for Biomedical Investigations, Cell Ontology | `terms.json` quotes the definitions of the terms it names | `CC-BY-4.0` | Word for word; the releases are under `sources` in that file |
+| SOSA (W3C and OGC) | `terms.json` quotes the definitions of three relations | W3C Software and Document License | Word for word |
 
 ## Hugging Face (hf/)
 

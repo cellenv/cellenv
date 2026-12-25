@@ -155,4 +155,6 @@ export interface Vocabulary {
   species: NamedTerm[]; cell_type: NamedTerm[]; known_lines: NamedTerm[]
   concepts: Record<string, Concept>; relations: Relation[]
   fields: Record<string, Record<string, { unit?: string }>>
+  // By identifier: the definition of a public term as its ontology words it, and of the terms Cellenv defines.
+  said: Record<string, string>; own: Record<string, { definition: string }>
 }

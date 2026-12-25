@@ -115,6 +115,33 @@
   {"from": "policy", "to": "request", "name": "decides on"},
   {"from": "admitted", "to": "charge", "name": "adds up to"}
  ],
+ "said": {
+  "OBI:0000070": "A planned process that has the objective to produce information about a material entity (the evaluant) by examining it.",
+  "OBI:0001876": "A material entity comprised of cultured cells and the media in which they are being propagated or stored.",
+  "OBI:0000272": "A plan specification which has sufficient level of detail and quantitative information to communicate it between investigation agents, so that different investigation agents will reliably be able to independently reproduce the process.",
+  "OBI:0003808": "A measurement device consisting of grid of tightly spaced microscopic electrodes that can detect the electrical signals of cells in close proximity.",
+  "sosa:hasFeatureOfInterest": "A relation between an Observation and the entity whose quality was observed, or between an Actuation and the entity whose property was modified, or between an act of Sampling and the entity that was sampled.",
+  "sosa:usedProcedure": "A relation to link to a re-usable Procedure used in making an Observation, an Actuation, or a Sample, typically through a Sensor, Actuator or Sampler.",
+  "sosa:madeByActuator": "Relation linking an Actuation to the Actuator that made that Actuation.",
+  "CL:0002319": "A cell that is part of the nervous system.",
+  "CL:0000047": "An undifferentiated neural cell that originates from the neuroectoderm and has the capacity both to perpetually self-renew without differentiating and to generate multiple central nervous system neuronal and glial cell types.",
+  "CL:0000540": "The basic cellular unit of nervous tissue. Each neuron consists of a body, an axon, and dendrites. Their purpose is to receive, conduct, and transmit impulses in the nervous system.",
+  "CL:0000679": "A neuron that is capable of some neurotansmission by glutamate secretion.",
+  "CL:0000617": "A neuron that uses GABA as a vesicular neurotransmitter",
+  "CL:0000700": "A neuron that releases dopamine as a neurotransmitter.",
+  "CL:0000108": "A neuron that uses acetylcholine as a vesicular neurotransmitter.",
+  "CL:0000850": "A neuron that releases serotonin as a neurotransmitter.",
+  "CL:0000100": "An efferent neuron that passes from the central nervous system or a ganglion toward or to a muscle and conducts an impulse that causes or inhibits movement.",
+  "CL:0000101": "Any neuron having a sensory function; an afferent neuron conveying sensory impulses.",
+  "CL:0000598": "Pyramidal neurons have a pyramid-shaped soma with a single axon, a large apical dendrite and multiple basal dendrites. The apex and an apical dendrite typically point toward the pial surface and other dendrites and an axon emerging from the base. The axons may have local collaterals but also project outside their region. Pyramidal neurons are found in the cerebral cortex, the hippocampus, and the amygdala.",
+  "CL:0010012": "A CNS neuron of the cerebral cortex.",
+  "CL:0008031": "An interneuron that has its soma located in the cerebral cortex.",
+  "CL:0002608": "A neuron with a soma found in the hippocampus.",
+  "CL:0000125": "A non-neuronal cell of the nervous system. They not only provide physical support, but also respond to injury, regulate the ionic and chemical composition of the extracellular milieu. Guide neuronal migration during development, and exchange metabolites with neurons.",
+  "CL:0000127": "A class of large neuroglial (macroglial) cells in the central nervous system - the largest and most numerous neuroglial cells in the brain and spinal cord. Astrocytes (from 'star' cells) are irregularly shaped with many long processes, including those with 'end feet' which form the glial (limiting) membrane and directly and indirectly contribute to the blood-brain barrier. They regulate the extracellular ionic and chemical environment, and 'reactive astrocytes' (along with microglia) respond to injury.",
+  "CL:0000128": "A class of large neuroglial (macroglial) cells in the central nervous system. Form the insulating myelin sheath of axons in the central nervous system.",
+  "CL:0000129": "A transcriptomically distinct central nervous system macrophage found in the parenchyma of the central nervous system. Marker include CD11b-positive, F4/80-positive, and CD68-positive."
+ },
  "fields": {
   "manifest.json": {
    "template": {"term": "OBI:0000272", "name": "protocol", "match": "close"},

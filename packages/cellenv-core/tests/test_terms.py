@@ -83,6 +83,14 @@ def test_every_relation_and_kind_leads_to_a_concept_and_every_field_belongs_to_o
         assert "term" not in c or address(c["term"]["id"]).startswith("http")
 
 
+def test_every_public_term_comes_with_its_own_definition():
+    """The console shows it in place, so reading a term does not wait for another site. terms-check compares the wording."""
+    t = terms()
+    public = {c["term"]["id"] for c in t["concepts"].values() if "match" in c.get("term", {})}
+    public |= {r["near"]["id"] for r in t["relations"] if "near" in r} | {k["id"] for k in t["cell_type"]}
+    assert set(t["said"]) == public and all(d.strip() for d in t["said"].values())
+
+
 def test_the_kinds_of_pulse_add_up_in_a_real_run(tmp_path):
     """What `one_of` claims: each requested pulse is admitted or denied, each admitted one has one outcome."""
     r = LocalRunner(load_backend("sim"), str(tmp_path), device_options={"seed": 1})

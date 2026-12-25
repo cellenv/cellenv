@@ -92,9 +92,17 @@ export function Terms() {
   )
 }
 
-function Outside({ v, id, children }: { v: Vocabulary; id: string; children?: React.ReactNode }) {
-  const url = address(v, id)
-  return url ? <a href={url} target="_blank" rel="noreferrer">{children ?? <span className="mono">{id}</span>}</a> : <span className="mono">{id}</span>
+/** An identifier. It opens its definition in place, so reading one does not wait for another site. */
+function Outside({ v, id }: { v: Vocabulary; id: string }) {
+  const url = address(v, id), own = v.own[id]?.definition, said = v.said[id] ?? own
+  if (!said) return url ? <a href={url} target="_blank" rel="noreferrer"><span className="mono">{id}</span></a> : <span className="mono">{id}</span>
+  return (
+    <details className="tm-said"><summary className="mono">{id}</summary>
+      <div className="note"><div lang="en">{said}</div>
+        <div className="small muted">{own ? t('Cellenv의 정의입니다. ', 'As Cellenv defines it. ') : t('공개 온톨로지의 정의를 그대로 옮긴 것입니다. ', 'As the public ontology words it. ')}
+          {url && <a href={url} target="_blank" rel="noreferrer">{t('원래 사이트에서 열기', 'Open at its source')}</a>}</div></div>
+    </details>
+  )
 }
 
 function Detail({ v, id, job, counts, onPick }: { v: Vocabulary; id: ConceptId; job: Job | null; counts: Record<string, Count>; onPick: (k: string) => void }) {
@@ -124,7 +132,7 @@ function Detail({ v, id, job, counts, onPick }: { v: Vocabulary; id: ConceptId; 
           {c.one_of && <div>{t('다음 중 하나: ', 'each is one of: ')}{c.one_of.map((k, i) => <span key={k}>{i > 0 && ', '}{to(k)}</span>)}</div>}</dd></>}
         {relationsOf(v, id).length > 0 && <><dt>{t('관계', 'Relations')}</dt><dd><ul>{relationsOf(v, id).map((r) => (
           <li key={`${r.from}>${r.to}`}>{r.from === id ? nameOf(v, id) : to(r.from)} {ko ? '→' : relationName(r)} {r.to === id ? nameOf(v, id) : to(r.to)}{ko && <span className="muted"> ({relationName(r)})</span>}
-            {r.near && <span className="small muted"> · {t('비슷한 공개 용어', 'near')} <Outside v={v} id={r.near.id} /></span>}</li>))}</ul></dd></>}
+            {r.near && <div className="small muted tm-near"> · {t('비슷한 공개 용어', 'near')} <Outside v={v} id={r.near.id} /></div>}</li>))}</ul></dd></>}
         <dt>{t('결과 파일', 'In the files')}</dt><dd><ul>{c.fields.map((f) => {
           const [file, field] = f.split('/'), u = v.fields[file]?.[field]?.unit
           return <li key={f}><span className="mono">{field}</span>{u && ` (${unit(u)})`} <span className="small muted">{file}</span></li>
@@ -143,7 +151,7 @@ function Everything({ v, onPick }: { v: Vocabulary; onPick: (k: string) => void 
   const from = (id?: string) => { const s = v.species.find((x) => x.id === id); return s ? (ko && TERM_KO[s.id]) || s.name : '' }
   const entry = (x: NamedTerm, note?: string, depth = 0, hit = true) => (
     <li key={x.id} className={hit ? '' : 'way'}><span style={{ paddingLeft: depth * 18 }}>{(ko && TERM_KO[x.id]) || x.name}</span>
-      <span>{ko && TERM_KO[x.id] && `${x.name} · `}<Outside v={v} id={x.id} />{x.also && <span className="muted"> · {x.also.join(', ')}</span>}{note && <span className="muted"> · {note}</span>}</span></li>)
+      <div>{ko && TERM_KO[x.id] && `${x.name} · `}<Outside v={v} id={x.id} />{x.also && <span className="muted"> · {x.also.join(', ')}</span>}{note && <span className="muted"> · {note}</span>}</div></li>)
   const nothing = !concepts.length && !types.length && !species.length && !lines.length
   return (
     <section className="card stack">

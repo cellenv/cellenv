@@ -53,6 +53,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   coloured as far as the run came towards it, and a denied pulse stops outside at the limit that denied it. A slider plays the
   run back by its own clock. The branches lead to what public vocabularies call the culture. A second view lays the runs of a
   culture down as rings. Select a name for its meaning and relations, or search the list of every term.
+- An identifier on that page opens its definition in place, as the ontology words it, so reading it does not depend on
+  another site being up. `make terms-check` compares the wording with the releases.
 - `GET /api/v1/jobs/{id}/pulses`: every pulse a run asked for, what became of it, and the limits in force. A culture's
   timeline gives the health each run was held to. A number on the share page links to its place there.
 - `terms.json` says how its terms relate (`concepts`, `relations`), which cell type is a kind of which, and where each

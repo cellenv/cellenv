@@ -1,6 +1,7 @@
 """Every identifier in cellenv/terms.json exists in the ontology release the file names, under that name, and is
-not obsolete there, a `broader` term is an ancestor there, and each known cell line has the name and the species
-Cellosaurus gives it. Downloads those releases (about 20 MB), so it is its own target: `make terms-check`."""
+not obsolete there, a `broader` term is an ancestor there, what `said` quotes is the definition there word for word,
+and each known cell line has the name and the species Cellosaurus gives it. Downloads those releases (about 20 MB),
+so it is its own target: `make terms-check`."""
 import re
 import sys
 import urllib.request
@@ -29,6 +30,22 @@ def names(text: str) -> dict[str, str]:
         ident, name = re.search(r"^id: (\S+)", stanza, re.M), re.search(r"^name: (.+)", stanza, re.M)
         if stanza.startswith("Term]") and ident and name and "\nis_obsolete: true" not in stanza:
             out[ident[1]] = name[1].strip()
+    return out
+
+
+def definitions(text: str) -> dict[str, str]:
+    """id -> the definition as the ontology words it, from an OBO file or from Turtle with skos:definition."""
+    out = {}
+    if "[Term]" not in text:
+        for block in re.split(r"\n\s*\n", text):
+            ident, said = re.match(r"\s*(\w+:\w+) a ", block), re.search(r'skos:definition "((?:[^"\\]|\\.)*)"@en', block)
+            if ident and said:
+                out[ident[1]] = re.sub(r"\\(.)", r"\1", said[1])
+        return out
+    for stanza in text.split("\n[")[1:]:
+        ident, said = re.search(r"^id: (\S+)", stanza, re.M), re.search(r'^def: "((?:[^"\\]|\\.)*)"', stanza, re.M)
+        if stanza.startswith("Term]") and ident and said:
+            out[ident[1]] = re.sub(r"\\(.)", r"\1", said[1])
     return out
 
 
@@ -79,6 +96,7 @@ def used(node) -> list[tuple[str, str]]:
 def main() -> int:
     t, bad = terms(), []
     known: dict[str, str] = {}
+    said: dict[str, str] = {}
     up: dict[str, list[str]] = {}
     covered = set()
     for key, src in t["sources"].items():
@@ -87,6 +105,7 @@ def main() -> int:
             bad.append(f"{key}: the file is not release {src['version']}")
         up |= parents(text)
         known |= {i: n for i, n in names(text).items() if i.split(":")[0] in src["covers"]}
+        said |= {i: d for i, d in definitions(text).items() if i.split(":")[0] in src["covers"]}
         covered |= set(src["covers"])
     pairs = sorted(set(used({k: v for k, v in t.items() if k not in ("sources", "known_lines")})))
     for ident, name in pairs:
@@ -94,6 +113,7 @@ def main() -> int:
             bad.append(f"{ident}: no source covers it")
         elif known.get(ident) != name:
             bad.append(f"{ident}: called {name!r} here and {known.get(ident)!r} there")
+    bad += [f"{i}: not the definition it has there" for i, d in t["said"].items() if said.get(i) != d]
     bad += [f"{k['id']}: {k['broader']} is not above it" for k in t["cell_type"]
             if "broader" in k and not is_kind_of(k["id"], k["broader"], up)]
     bad += [problem for line in t["known_lines"] if (problem := check_line(line))]
