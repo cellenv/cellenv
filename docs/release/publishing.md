@@ -40,7 +40,7 @@
    - Website: `https://huggingface.co/spaces/cellenv/envelope-playground`
    - Topics: `organoid-intelligence` `biocomputing` `neuroscience` `electrophysiology` `multi-electrode-array` `lab-automation` `safety` `audit-log` `python` `fastapi`
 8. **Settings → General → Features**: Discussions 켜기 (CONTRIBUTING이 질문을 Discussions로 안내한다).
-   **Social preview**: `docs/assets/logo.png` 업로드.
+   **Social preview**: `docs/assets/social-preview.png` 업로드.
 9. **Issues → Labels**: `safety`, `contract`, `adapter`, `template` 라벨 만들기 (릴리스 노트 분류와 GOVERNANCE 규칙이 쓴다. `bug`, `enhancement`는 기본으로 있다).
 
 ## 2. PyPI (Trusted Publishing, 토큰 저장 없음)
@@ -174,10 +174,10 @@ uv run --with safetensors --with huggingface_hub python hf/check.py --live   # H
 ## 다음 릴리스
 
 ```bash
-python3 scripts/check_versions.py --set 0.3.0   # 4개 패키지, __version__, 콘솔, CITATION.cff
-# 패키지 간 >=0.2,<0.3 핀도 함께 올리고 uv lock
-# CHANGELOG.md: [Unreleased] 아래 내용을 ## [0.3.0] - 날짜 로 옮기고, 올리는 사람이 알아야 할 것을 먼저 적기
-make verify && git commit -am "Release 0.3.0" && (태그 v0.3.0)
+python3 scripts/check_versions.py --set 0.4.0   # 4개 패키지, __version__, 콘솔, CITATION.cff
+# 패키지 간 >=0.3,<0.4 핀도 함께 올리고 uv lock
+# CHANGELOG.md: [Unreleased] 아래 내용을 ## [0.4.0] - 날짜 로 옮기고, 올리는 사람이 알아야 할 것을 먼저 적기
+make verify && git commit -am "Release 0.4.0" && (태그 v0.4.0)
 ```
 
 `check_versions.py`는 패키지 간 핀이 새 버전을 막으면 실패하므로, 핀을 잊으면 release가 시작 전에 멈춘다.

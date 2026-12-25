@@ -144,6 +144,13 @@ def test_entries_cut_from_the_end_are_caught_by_the_witness(tmp_path):
     assert verify(tmp_path, audit_witness=w)["broken_at"] == n - 1                        # new entries do not cover it up
 
 
+def test_a_key_and_a_witness_can_be_set_in_the_same_restart(tmp_path, caplog):
+    verify(tmp_path)
+    v = verify(tmp_path, audit_key="k", audit_witness=tmp_path / "w.jsonl")
+    assert v["ok"] and v["witness"]["ok"] and v["witness"]["last_seq"] == v["entries"] - 1
+    assert "witness cannot be" not in caplog.text
+
+
 def test_a_data_folder_put_back_to_an_earlier_copy_is_caught(tmp_path):
     w = tmp_path / "elsewhere.jsonl"
     verify(tmp_path, audit_witness=w)
