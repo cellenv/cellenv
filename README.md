@@ -191,8 +191,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (DCO sign-off; safety changes need a fail
 
 ## Data and demos
 
-- [cellenv/sim-runs](https://huggingface.co/datasets/cellenv/sim-runs): 104 simulator runs and 2,160 trials of the
+- [cellenv/sim-runs](https://huggingface.co/datasets/cellenv/sim-runs): 120 simulator runs and 2,160 trials of the
   built-in templates, regenerated deterministically by [hf/dataset/generate.py](hf/dataset/generate.py) (CC-BY-4.0).
+- [cellenv/sim-evoked](https://huggingface.co/datasets/cellenv/sim-evoked): 7,680 single-pulse trials on 24 simulated
+  cultures, split by culture for training a model (CC-BY-4.0), and
+  [cellenv/sim-evoked-baseline](https://huggingface.co/cellenv/sim-evoked-baseline), the small model to beat on it.
+- [cellenv/envelope-conformance](https://huggingface.co/datasets/cellenv/envelope-conformance): the
+  `cellenv-envelope/1` conformance suite, one row per case.
 - [cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): the real
   `cellenv-envelope` wheel running in Pyodide.
 

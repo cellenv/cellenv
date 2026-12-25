@@ -48,5 +48,6 @@ class StimResponse(Template[StimResponseConfig]):
         per_ch = ev.mean(axis=0)
         return {"trials": cfg.trials, "mean_evoked_spikes_per_trial": round(float(ev.sum(axis=1).mean()), 3),
                 "response_probability": round(float((ev.sum(axis=1) > 0).mean()), 3),
-                "top_channels": [int(c) for c in np.argsort(per_ch)[::-1][:5]],
+                # stable, so that channels with the same mean come out in the same order on every machine
+                "top_channels": [int(c) for c in np.argsort(-per_ch, kind="stable")[:5]],
                 "mean_per_channel": [round(float(x), 3) for x in per_ch]}

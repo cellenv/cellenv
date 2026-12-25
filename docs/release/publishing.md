@@ -14,7 +14,7 @@
 | `docs` | push, PR | MkDocs 빌드와 링크 |
 | `release` | 태그 `v*` | 버전=태그 확인 → `make verify` → 빌드 → `twine check` → 배포 파일로 설치 검증 → PyPI → GitHub Release(CHANGELOG 본문, 배포 파일 첨부) → GHCR 이미지 → Hugging Face |
 | `release` (수동 실행) | Actions 탭 | 같은 빌드를 TestPyPI에만 올림 (리허설) |
-| `huggingface` | release 뒤, 수동 | 조직 카드, envelope-playground Space, sim-runs 데이터셋 |
+| `huggingface` | release 뒤, 수동 | 조직 카드, envelope-playground Space, 데이터셋 3개(sim-runs, sim-evoked, envelope-conformance), 모델 sim-evoked-baseline |
 | dependabot | 매달 | Actions, uv, npm 업데이트 PR (묶음) |
 
 장비 어댑터는 여기서 배포하지 않는다. 각 어댑터는 자기 저장소에서 자기 이름으로 릴리스한다.
@@ -156,7 +156,10 @@ uv venv /tmp/t && uv pip install --python /tmp/t -i https://test.pypi.org/simple
 ```bash
 make hf
 uv run --with huggingface_hub python hf/publish.py --org cellenv
+uv run --with safetensors --with huggingface_hub python hf/check.py --live   # Hub의 파일이 방금 만든 것과 같은지
 ```
+
+`make hf`는 데이터, 모델, 카드에 적힌 숫자까지 확인하고 하나라도 틀리면 멈춘다. CI도 PR마다 같은 검사를 한다.
 
 ## 5. 저장소 공개 → 첫 릴리스
 

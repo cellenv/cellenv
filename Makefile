@@ -104,9 +104,13 @@ properties: ## the envelope's invariants over thousands of generated policies (d
 sbom:      ## CycloneDX SBOM of the installed runtime, into dist/ (docs/release/verifying.md)
 	uv run python scripts/sbom.py
 
-hf:        ## Hugging Face Space + dataset into hf/out (upload: uv run --with huggingface_hub python hf/publish.py)
+hf:        ## Hugging Face Space, datasets and model into hf/out, checked (upload: uv run --with huggingface_hub python hf/publish.py)
 	uv run python hf/build_space.py
 	uv run python hf/dataset/generate.py --check
+	uv run python hf/conformance/generate.py
+	uv run python hf/evoked/generate.py --check
+	uv run --with safetensors python hf/model/train.py
+	uv run --with safetensors --with huggingface_hub python hf/check.py
 
 image:     ## container image cellenv-server:local (API + console)
 	docker build -f deploy/compose/Dockerfile -t cellenv-server:local .

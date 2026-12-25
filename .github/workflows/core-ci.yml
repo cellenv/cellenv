@@ -46,6 +46,15 @@ jobs:
       - run: uv sync --all-packages --group notebooks
       - run: make notebooks
 
+  # What goes to Hugging Face builds, loads and matches the numbers its cards state.
+  huggingface:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --all-packages
+      - run: make hf
+
   # What a user gets from PyPI: wheels in a fresh venv, README quickstart, examples, server + client.
   dist-smoke:
     runs-on: ${{ matrix.os }}

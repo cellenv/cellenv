@@ -166,3 +166,13 @@ def test_show_reports_an_audit_log_cut_short(tmp_path, capsys):
     log.write_text("".join(log.read_text().splitlines(keepends=True)[:-1]))
     assert main(["show", job.id, "--out", str(tmp_path)]) != 0
     assert "BROKEN" in capsys.readouterr().out
+
+
+def test_top_channels_break_ties_towards_the_lower_channel(tmp_path):
+    # An unstable sort orders equal means by processor, so one seed gave two summaries on two machines.
+    for seed in range(6):
+        r = LocalRunner(load_backend("sim"), tmp_path, device_options={"seed": seed})
+        r.submit(StimResponse, channels=[27], trials=5, iti_s=0.2, baseline_s=0)
+        s = r.run_all()[0].summary
+        mean = s["mean_per_channel"]
+        assert s["top_channels"] == sorted(range(64), key=lambda c: (-mean[c], c))[:5]

@@ -1,5 +1,5 @@
 name: huggingface
-# Org card, envelope playground Space and sim-runs dataset (hf/README.md).
+# Org card, envelope playground Space, datasets and model (hf/README.md).
 # Called by release.yml after PyPI, or run by hand. Needs the secret HF_TOKEN (write access to the org);
 # without it the job explains and skips. HF_ORG (repository variable) defaults to cellenv.
 on:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "card, space or dataset (empty = all)"
+        description: "space, dataset, conformance, evoked, model or card (empty = all)"
         required: false
 
 permissions:
@@ -30,7 +30,9 @@ jobs:
       - if: env.HF_TOKEN != ''
         run: |
           uv sync --all-packages
-          uv run python hf/build_space.py
-          uv run python hf/dataset/generate.py --check
+          make hf
           only="${{ inputs.only }}"
           uv run --with huggingface_hub python hf/publish.py --org "$HF_ORG" ${only:+--only "$only"}
+      - name: the Hub serves what was built
+        if: env.HF_TOKEN != '' && inputs.only == ''
+        run: uv run --with safetensors --with huggingface_hub python hf/check.py --live --org "$HF_ORG"
