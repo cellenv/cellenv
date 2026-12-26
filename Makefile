@@ -111,6 +111,7 @@ hf:        ## Hugging Face Space, datasets and model into hf/out, checked (uploa
 	uv run python hf/build_space.py
 	uv run python hf/dataset/generate.py --check
 	uv run python hf/conformance/generate.py
+	uv run python hf/signing/generate.py
 	uv run python hf/evoked/generate.py --check
 	uv run --with safetensors python hf/model/train.py
 	uv run --with safetensors --with huggingface_hub python hf/check.py

@@ -98,3 +98,11 @@ def test_a_time_that_is_not_a_time_is_refused_even_when_the_signature_fits(issue
     sig = hmac.new(b"lab-key", raw, hashlib.sha256).hexdigest()
     with pytest.raises(ProtocolError, match=r"not a time|older than|from now"):
         verify_message({**body, "sig": sig}, [b"lab-key"])
+
+
+def test_every_signing_conformance_case_passes():
+    """If this fails, the code drifted from proto/v1/messages.md, which agents in other languages are written from."""
+    from cellenv_protocol.conformance import load, run
+    results = run()
+    assert not [f"{r.name}: {r.detail}" for r in results if not r.ok]
+    assert {c["kind"] for c in load()} == {"key_id", "sign", "verify"}

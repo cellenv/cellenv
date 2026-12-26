@@ -66,7 +66,8 @@ def gateway_key_id(key: bytes) -> str:
 
 
 def _signed_bytes(msg: dict) -> bytes:
-    """Everything in the message but the signature, in one canonical form both sides compute the same way."""
+    """Everything in the message but the signature, in one canonical form both sides compute the same way.
+    The form is defined in proto/v1/messages.md, and conformance/ holds examples of it."""
     return json.dumps({k: v for k, v in msg.items() if k != "sig"}, sort_keys=True, separators=(",", ":")).encode()
 
 

@@ -14,7 +14,7 @@
 | `docs` | push, PR | MkDocs 빌드와 링크 |
 | `release` | 태그 `v*` | 버전=태그 확인 → `make verify` → 빌드 → `twine check` → 배포 파일로 설치 검증 → PyPI → GitHub Release(CHANGELOG 본문, 배포 파일 첨부) → GHCR 이미지 → Hugging Face |
 | `release` (수동 실행) | Actions 탭 | 같은 빌드를 TestPyPI에만 올림 (리허설) |
-| `huggingface` | release 뒤, 수동 | 조직 카드, envelope-playground Space, 데이터셋 3개(sim-runs, sim-evoked, envelope-conformance), 모델 sim-evoked-baseline |
+| `huggingface` | release 뒤, 수동 | 조직 카드, envelope-playground Space, 데이터셋 4개(sim-runs, sim-evoked, envelope-conformance, gateway-signing-conformance), 모델 sim-evoked-baseline |
 | dependabot | 매달 | Actions, uv, npm 업데이트 PR (묶음) |
 
 장비 어댑터는 여기서 배포하지 않는다. 각 어댑터는 자기 저장소에서 자기 이름으로 릴리스한다.

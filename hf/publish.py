@@ -19,7 +19,7 @@ OUT = ROOT / "hf" / "out"
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--org", default="cellenv")
-    ap.add_argument("--only", choices=["space", "dataset", "conformance", "evoked", "model", "card"], action="append")
+    ap.add_argument("--only", choices=["space", "dataset", "conformance", "signing", "evoked", "model", "card"], action="append")
     ap.add_argument("--message", default=None, help="commit message")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
@@ -31,6 +31,7 @@ def main() -> int:
         "space": (f"{a.org}/envelope-playground", "space", OUT / "space"),
         "dataset": (f"{a.org}/sim-runs", "dataset", OUT / "dataset"),
         "conformance": (f"{a.org}/envelope-conformance", "dataset", OUT / "conformance"),
+        "signing": (f"{a.org}/gateway-signing-conformance", "dataset", OUT / "signing"),
         "evoked": (f"{a.org}/sim-evoked", "dataset", OUT / "evoked"),
         "model": (f"{a.org}/sim-evoked-baseline", "model", OUT / "model"),
         "card": (f"{a.org}/README", "space", ROOT / "hf" / "org-card"),   # last: it links to the others

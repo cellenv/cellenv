@@ -11,6 +11,8 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from collections import defaultdict
@@ -20,12 +22,15 @@ import numpy as np
 
 from cellenv_envelope.conformance import load as load_cases
 from cellenv_envelope.conformance import run as run_cases
+from cellenv_protocol.conformance import load as load_signing
+from cellenv_protocol.conformance import run as run_signing
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "hf" / "out"
 sys.path.insert(0, str(ROOT / "hf" / "model"))
 FOLDERS = {"space": ("space", "envelope-playground", OUT / "space"), "dataset": ("dataset", "sim-runs", OUT / "dataset"),
            "conformance": ("dataset", "envelope-conformance", OUT / "conformance"),
+           "signing": ("dataset", "gateway-signing-conformance", OUT / "signing"),
            "evoked": ("dataset", "sim-evoked", OUT / "evoked"), "model": ("model", "sim-evoked-baseline", OUT / "model"),
            "card": ("space", "README", ROOT / "hf" / "org-card")}
 
@@ -128,6 +133,22 @@ def conformance() -> str:
     return f"{len(got)} cases pass"
 
 
+def signing() -> str:
+    """The rows are the package's cases, and the Python and JavaScript implementations both pass them."""
+    d = OUT / "signing"
+    got = rows(d / "data" / "cases.jsonl")
+    need([json.loads(r["case"]) for r in got] == list(load_signing()), "the rows are not the package's cases")
+    failed = [r.name for r in run_signing(d / "suite") if not r.ok]
+    need(not failed, f"cases fail: {failed}")
+    kinds = json.loads((d / "stats.json").read_text())["kinds"]
+    says(d / "README.md", f"{len(got)} cases", *(f"| `{k}` | {n} |" for k, n in kinds.items()))
+    if not (node := shutil.which("node")):
+        return f"{len(got)} cases pass in Python (no node here: JavaScript not checked)"
+    js = subprocess.run([node, d / "verify.mjs"], capture_output=True, text=True)
+    need(js.returncode == 0, f"verify.mjs: {js.stdout}{js.stderr}")
+    return f"{len(got)} cases pass in Python and JavaScript"
+
+
 def evoked() -> str:
     d = OUT / "evoked"
     hashes(d)
@@ -193,7 +214,7 @@ def main() -> int:
     ap.add_argument("--live", action="store_true", help="also compare the Hub with hf/out")
     ap.add_argument("--org", default="cellenv")
     a = ap.parse_args()
-    checks = {f.__name__: f for f in (cards, space, dataset, conformance, evoked, model)}
+    checks = {f.__name__: f for f in (cards, space, dataset, conformance, signing, evoked, model)}
     if a.live:
         checks["live"] = lambda: live(a.org)
     bad = 0

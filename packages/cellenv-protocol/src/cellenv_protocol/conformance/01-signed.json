@@ -1,0 +1,559 @@
+{
+ "spec": "cellenv-agent/1",
+ "about": "Signed gateway messages: rule 5 of proto/v1/messages.md. Every key here is public; never use one.",
+ "cases": [
+  {
+   "name": "key-id",
+   "kind": "key_id",
+   "about": "A key is named by the first 12 hex digits of HMAC-SHA256(key, \"cellenv-gateway-key-id\").",
+   "key": "example-gateway-key",
+   "expect": {
+    "key_id": "2af7f38e5646"
+   }
+  },
+  {
+   "name": "key-id-non-ascii",
+   "kind": "key_id",
+   "about": "A key is named by the first 12 hex digits of HMAC-SHA256(key, \"cellenv-gateway-key-id\"); the key is its UTF-8 bytes.",
+   "key": "\uc5f4\uc1e0-key",
+   "expect": {
+    "key_id": "b9598c81a8bf"
+   }
+  },
+  {
+   "name": "sign-cancel",
+   "kind": "sign",
+   "about": "A plain message: keys sorted, no whitespace, issued_at and key_id signed with the rest.",
+   "message": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\"}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"issued_at\":1766700000.123,\"key_id\":\"2af7f38e5646\",\"reason\":\"operator stop\",\"run_id\":\"run-1\",\"type\":\"cancel\"}",
+    "sig": "026da7e2a804d1a83535a280aa2519d4ed1f6ea732c1a635f462c16a6ba993f5"
+   }
+  },
+  {
+   "name": "sign-assign",
+   "kind": "sign",
+   "about": "Nested objects are sorted too; a list keeps its order.",
+   "message": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"culture_id\":\"culture-1\",\"health\":0.85,\"issued_at\":1766700000.123,\"job_id\":\"job-1\",\"key_id\":\"2af7f38e5646\",\"lease_until\":1766700600.5,\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"policy\":{\"max_amplitude_ua\":2.0,\"name\":\"example\",\"spec\":\"cellenv-envelope/1\"},\"run_id\":\"run-1\",\"template\":\"stim_response\",\"type\":\"assign\",\"version\":\"1\"}",
+    "sig": "6336445868af859919077d9ba1079ed4dcc68ade1c473e8a588ba9290b4cb552"
+   }
+  },
+  {
+   "name": "sign-upload",
+   "kind": "sign",
+   "about": "A slash and an ampersand are not escaped.",
+   "message": "{\"type\":\"upload\",\"run_id\":\"run-1\",\"url\":\"https://gateway.example/api/v1/uploads/run-1?part=1&of=2\"}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"issued_at\":1766700000.123,\"key_id\":\"2af7f38e5646\",\"run_id\":\"run-1\",\"type\":\"upload\",\"url\":\"https://gateway.example/api/v1/uploads/run-1?part=1&of=2\"}",
+    "sig": "ddab0dbba0d128a2510937632ddca915e1d2888053cd46e4fee36fb006e5ab51"
+   }
+  },
+  {
+   "name": "sign-whole-second",
+   "kind": "sign",
+   "about": "issued_at on a whole second is written 1766700000.0, not 1766700000.",
+   "message": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\"}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.0,
+   "expect": {
+    "canonical": "{\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"reason\":\"operator stop\",\"run_id\":\"run-1\",\"type\":\"cancel\"}",
+    "sig": "f4f5e0fc46740b4654a624c81d6b3cd8bf7e49b0e2c13ed65a553117430b6243"
+   }
+  },
+  {
+   "name": "sign-whole-float",
+   "kind": "sign",
+   "about": "1.0 and 1 are different text, and each keeps its own.",
+   "message": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"a\":1.0,\"b\":1,\"c\":0.0,\"d\":-0.0},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"culture_id\":\"culture-1\",\"health\":0.85,\"issued_at\":1766700000.123,\"job_id\":\"job-1\",\"key_id\":\"2af7f38e5646\",\"lease_until\":1766700600.5,\"params\":{\"a\":1.0,\"b\":1,\"c\":0.0,\"d\":-0.0},\"policy\":{\"max_amplitude_ua\":2.0,\"name\":\"example\",\"spec\":\"cellenv-envelope/1\"},\"run_id\":\"run-1\",\"template\":\"stim_response\",\"type\":\"assign\",\"version\":\"1\"}",
+    "sig": "28dfc4c2b740f88d48b880a772b200a5e0bde50a0b1f75f38d7a5c7856d17f53"
+   }
+  },
+  {
+   "name": "sign-small-and-large",
+   "kind": "sign",
+   "about": "Exponents keep the form they were sent in.",
+   "message": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"a\":1e-05,\"b\":0.0001,\"c\":1e+16,\"d\":1.5e-07,\"e\":1.2345678901234568e+17},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"culture_id\":\"culture-1\",\"health\":0.85,\"issued_at\":1766700000.123,\"job_id\":\"job-1\",\"key_id\":\"2af7f38e5646\",\"lease_until\":1766700600.5,\"params\":{\"a\":1e-05,\"b\":0.0001,\"c\":1e+16,\"d\":1.5e-07,\"e\":1.2345678901234568e+17},\"policy\":{\"max_amplitude_ua\":2.0,\"name\":\"example\",\"spec\":\"cellenv-envelope/1\"},\"run_id\":\"run-1\",\"template\":\"stim_response\",\"type\":\"assign\",\"version\":\"1\"}",
+    "sig": "9f9753e82cbb239ab6f03bf8232a32b696613b995de7c487a04ea1f25615749b"
+   }
+  },
+  {
+   "name": "sign-large-integer",
+   "kind": "sign",
+   "about": "An integer a double cannot hold keeps every digit.",
+   "message": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"seed\":9223372036854775809},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"culture_id\":\"culture-1\",\"health\":0.85,\"issued_at\":1766700000.123,\"job_id\":\"job-1\",\"key_id\":\"2af7f38e5646\",\"lease_until\":1766700600.5,\"params\":{\"seed\":9223372036854775809},\"policy\":{\"max_amplitude_ua\":2.0,\"name\":\"example\",\"spec\":\"cellenv-envelope/1\"},\"run_id\":\"run-1\",\"template\":\"stim_response\",\"type\":\"assign\",\"version\":\"1\"}",
+    "sig": "65e940e98dc9f78d80e32c98ce70b0dbf856188ec2f667cee59817729f54c5d6"
+   }
+  },
+  {
+   "name": "sign-korean",
+   "kind": "sign",
+   "about": "Text outside ASCII is escaped as lowercase \\uxxxx.",
+   "message": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"\\uc6b4\\uc601\\uc790 \\uc911\\uc9c0 \\u00e9\"}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"issued_at\":1766700000.123,\"key_id\":\"2af7f38e5646\",\"reason\":\"\\uc6b4\\uc601\\uc790 \\uc911\\uc9c0 \\u00e9\",\"run_id\":\"run-1\",\"type\":\"cancel\"}",
+    "sig": "9bd14b25accdd87bb3b24adc2bce5202e248f87525b7ae7073572350d8c08e86"
+   }
+  },
+  {
+   "name": "sign-surrogates",
+   "kind": "sign",
+   "about": "A character above U+FFFF is escaped as a surrogate pair.",
+   "message": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"stop \\ud83d\\uded1\"}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"issued_at\":1766700000.123,\"key_id\":\"2af7f38e5646\",\"reason\":\"stop \\ud83d\\uded1\",\"run_id\":\"run-1\",\"type\":\"cancel\"}",
+    "sig": "96975fdeb9d5c3e2c9d579d8c85a25c61a8481d803bb1424d3c3f3562f4c0715"
+   }
+  },
+  {
+   "name": "sign-control",
+   "kind": "sign",
+   "about": "Quotes, backslashes and control characters are escaped, U+007F too.",
+   "message": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"a\\\"b\\\\c\\n\\t\\r\\b\\f\\u0001\\u001f\\u007f\"}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"issued_at\":1766700000.123,\"key_id\":\"2af7f38e5646\",\"reason\":\"a\\\"b\\\\c\\n\\t\\r\\b\\f\\u0001\\u001f\\u007f\",\"run_id\":\"run-1\",\"type\":\"cancel\"}",
+    "sig": "6bf7594d25ad0360143fc6c425fbadc8cde085ceb84009929d25eb627f5adfaf"
+   }
+  },
+  {
+   "name": "sign-literals",
+   "kind": "sign",
+   "about": "null, booleans, and an empty object, list and string.",
+   "message": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"a\":null,\"b\":true,\"c\":false,\"d\":{},\"e\":[],\"f\":\"\"},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"culture_id\":\"culture-1\",\"health\":0.85,\"issued_at\":1766700000.123,\"job_id\":\"job-1\",\"key_id\":\"2af7f38e5646\",\"lease_until\":1766700600.5,\"params\":{\"a\":null,\"b\":true,\"c\":false,\"d\":{},\"e\":[],\"f\":\"\"},\"policy\":{\"max_amplitude_ua\":2.0,\"name\":\"example\",\"spec\":\"cellenv-envelope/1\"},\"run_id\":\"run-1\",\"template\":\"stim_response\",\"type\":\"assign\",\"version\":\"1\"}",
+    "sig": "28337de0957cfc0a2e7b017486d993de2e68abc68636b9010e90b67414d6cac9"
+   }
+  },
+  {
+   "name": "sign-key-order",
+   "kind": "sign",
+   "about": "Keys sort by code point: digits, capitals, small letters, U+FF61, then U+1F6D1.",
+   "message": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"b\":1,\"B\":2,\"10\":3,\"9\":4,\"\\ud83d\\uded1\":5,\"\\uff61\":6,\"a\":{\"z\":1,\"y\":2}},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5}",
+   "key": "example-gateway-key",
+   "now_s": 1766700000.123,
+   "expect": {
+    "canonical": "{\"culture_id\":\"culture-1\",\"health\":0.85,\"issued_at\":1766700000.123,\"job_id\":\"job-1\",\"key_id\":\"2af7f38e5646\",\"lease_until\":1766700600.5,\"params\":{\"10\":3,\"9\":4,\"B\":2,\"a\":{\"y\":2,\"z\":1},\"b\":1,\"\\uff61\":6,\"\\ud83d\\uded1\":5},\"policy\":{\"max_amplitude_ua\":2.0,\"name\":\"example\",\"spec\":\"cellenv-envelope/1\"},\"run_id\":\"run-1\",\"template\":\"stim_response\",\"type\":\"assign\",\"version\":\"1\"}",
+    "sig": "1239a24f5e93b9bb203c36718b20a80143e9d359cbe3538f3e0acee6b4b653ff"
+   }
+  },
+  {
+   "name": "accept-assign",
+   "kind": "verify",
+   "about": "Signed with the key the agent holds.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "accept-reordered",
+   "kind": "verify",
+   "about": "The order fields arrive in is not signed.",
+   "frame": "{\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\",\"key_id\":\"2af7f38e5646\",\"issued_at\":1766700000.0,\"lease_until\":1766700600.5,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"health\":0.85,\"culture_id\":\"culture-1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"version\":\"1\",\"template\":\"stim_response\",\"job_id\":\"job-1\",\"run_id\":\"run-1\",\"type\":\"assign\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "accept-whitespace",
+   "kind": "verify",
+   "about": "Neither is the whitespace between tokens.",
+   "frame": "{\n \"type\": \"assign\",\n \"run_id\": \"run-1\",\n \"job_id\": \"job-1\",\n \"template\": \"stim_response\",\n \"version\": \"1\",\n \"params\": {\n  \"amplitude_ua\": 1.0,\n  \"channels\": [\n   27,\n   3\n  ]\n },\n \"culture_id\": \"culture-1\",\n \"health\": 0.85,\n \"policy\": {\n  \"spec\": \"cellenv-envelope/1\",\n  \"name\": \"example\",\n  \"max_amplitude_ua\": 2.0\n },\n \"lease_until\": 1766700600.5,\n \"issued_at\": 1766700000.0,\n \"key_id\": \"2af7f38e5646\",\n \"sig\": \"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\"\n}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "accept-raw-utf8",
+   "kind": "verify",
+   "about": "Text may arrive unescaped; it is escaped before it is checked.",
+   "frame": "{\"type\": \"cancel\", \"run_id\": \"run-1\", \"reason\": \"\uc6b4\uc601\uc790 \uc911\uc9c0\", \"issued_at\": 1766700000.0, \"key_id\": \"2af7f38e5646\", \"sig\": \"90d1e65f1d4d401a1c997df9bd19ab3a5750d4c17d6441b158087722047d458b\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "accept-unknown-field",
+   "kind": "verify",
+   "about": "A field this version does not know is signed like any other.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"later\":1.0,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"459d7535e6af92afd6345290764a3ad77fb4016963712069a66245c441b10f67\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "accept-second-key",
+   "kind": "verify",
+   "about": "While a key is being replaced the agent holds both.",
+   "frame": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\",\"issued_at\":1766700000.0,\"key_id\":\"98df5514f97e\",\"sig\":\"14a3373a02d731833c2973466076622063e91019a63e3cb992b051b552c72244\"}",
+   "keys": [
+    "example-gateway-key",
+    "example-next-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "accept-at-age-limit",
+   "kind": "verify",
+   "about": "300 s old is still accepted.",
+   "frame": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\",\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"f4f5e0fc46740b4654a624c81d6b3cd8bf7e49b0e2c13ed65a553117430b6243\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700300.0,
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "accept-clock-behind",
+   "kind": "verify",
+   "about": "So is 300 s ahead: the two clocks may differ.",
+   "frame": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\",\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"f4f5e0fc46740b4654a624c81d6b3cd8bf7e49b0e2c13ed65a553117430b6243\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766699700.0,
+   "expect": {
+    "accepted": true
+   }
+  },
+  {
+   "name": "refuse-unsigned",
+   "kind": "verify",
+   "about": "An agent that holds a key runs nothing unsigned.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-sig-empty",
+   "kind": "verify",
+   "about": "A signature that is not hex text is refused, not an error.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-sig-null",
+   "kind": "verify",
+   "about": "A signature that is not hex text is refused, not an error.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":null}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-sig-number",
+   "kind": "verify",
+   "about": "A signature that is not hex text is refused, not an error.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":1}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-sig-non-ascii",
+   "kind": "verify",
+   "about": "A signature that is not hex text is refused, not an error.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-no-key-id",
+   "kind": "verify",
+   "about": "A signature must name its key.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-other-key",
+   "kind": "verify",
+   "about": "Signed with a key the agent does not hold.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"e92bd0bc7a6e\",\"sig\":\"e816c484130f3b4d49ae76665267afe858798a83062f9ef431f0266c04c1bf6f\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-borrowed-key-id",
+   "kind": "verify",
+   "about": "Naming a key the agent holds does not help a message signed with another.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"841f9fab8efb5f266540aa86cdb61a9f31639427b6c6649bc17d37f391dbf1ab\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-changed-amplitude",
+   "kind": "verify",
+   "about": "Changed after it was signed.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":3.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-changed-culture",
+   "kind": "verify",
+   "about": "Changed after it was signed.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-2\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-changed-lease",
+   "kind": "verify",
+   "about": "Changed after it was signed.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1866700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-changed-policy",
+   "kind": "verify",
+   "about": "Changed after it was signed.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":20.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-changed-issued-at",
+   "kind": "verify",
+   "about": "Changed after it was signed.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700200.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-changed-type",
+   "kind": "verify",
+   "about": "The type is signed: an upload cannot be made of a cancel.",
+   "frame": "{\"type\":\"upload\",\"run_id\":\"run-1\",\"reason\":\"operator stop\",\"url\":\"https://gateway.example/\",\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"05a8823ab3a7cc799b837829a9f798e13601253c0e0833ac47784d1e6ae71a53\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-changed-url",
+   "kind": "verify",
+   "about": "Where a result is sent is signed.",
+   "frame": "{\"type\":\"upload\",\"run_id\":\"run-1\",\"url\":\"https://elsewhere.example/\",\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"249de8ba652410ed9b95a96751c067b75391cb8c49ce78290d0a5d491fcf9f0d\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-added-field",
+   "kind": "verify",
+   "about": "A field added after signing.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"88075d070ee817a44ddc6971af001c9b46931aa483e59aef696d6d7c1bf41647\",\"note\":\"x\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-removed-field",
+   "kind": "verify",
+   "about": "A field removed after signing.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"c0e3da2ba2a425d2219d6ebd22ab30c755a93924751eeb52f4c43061488b78a4\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-truncated-sig",
+   "kind": "verify",
+   "about": "Part of the right signature is not the signature.",
+   "frame": "{\"type\":\"assign\",\"run_id\":\"run-1\",\"job_id\":\"job-1\",\"template\":\"stim_response\",\"version\":\"1\",\"params\":{\"amplitude_ua\":1.0,\"channels\":[27,3]},\"culture_id\":\"culture-1\",\"health\":0.85,\"policy\":{\"spec\":\"cellenv-envelope/1\",\"name\":\"example\",\"max_amplitude_ua\":2.0},\"lease_until\":1766700600.5,\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"88075d070ee817a44ddc6971af001c9b\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-old",
+   "kind": "verify",
+   "about": "More than 300 s old.",
+   "frame": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\",\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"f4f5e0fc46740b4654a624c81d6b3cd8bf7e49b0e2c13ed65a553117430b6243\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700301.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-future",
+   "kind": "verify",
+   "about": "More than 300 s ahead: it would stay good for longer than 300 s.",
+   "frame": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\",\"issued_at\":1766700000.0,\"key_id\":\"2af7f38e5646\",\"sig\":\"f4f5e0fc46740b4654a624c81d6b3cd8bf7e49b0e2c13ed65a553117430b6243\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766699699.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-issued-at-text",
+   "kind": "verify",
+   "about": "Signed, but issued_at is not a number.",
+   "frame": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\",\"issued_at\":\"now\",\"key_id\":\"2af7f38e5646\",\"sig\":\"7239c08654618fdec52b807969d049647d03817b07e8dc1a12a1db01fea955e8\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  },
+  {
+   "name": "refuse-issued-at-null",
+   "kind": "verify",
+   "about": "Signed, but issued_at is null.",
+   "frame": "{\"type\":\"cancel\",\"run_id\":\"run-1\",\"reason\":\"operator stop\",\"issued_at\":null,\"key_id\":\"2af7f38e5646\",\"sig\":\"348177a2173d4eee8392149f09889f6b74e7dac184ec1fcb0793b093d68106ac\"}",
+   "keys": [
+    "example-gateway-key"
+   ],
+   "now_s": 1766700000.0,
+   "expect": {
+    "accepted": false
+   }
+  }
+ ]
+}

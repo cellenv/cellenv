@@ -48,6 +48,17 @@ message are generated into `messages.schema.json`.
    same way: everything in a frame is checked before it is used. An agent holding no key accepts
    messages as before, so the two sides can be given the key one at a time. `hello` says `requires_signed` and
    `gateway_key_ids`; `welcome` says `gateway_key_id`. The key itself never goes over the wire.
+
+   The canonical JSON is the message as sent, with these things settled:
+   - Object keys are sorted by Unicode code point at every level. Lists keep their order. There is no whitespace
+     between tokens.
+   - In strings, `"` and `\` are escaped, control characters are `\b`, `\t`, `\n`, `\f`, `\r` or `\u00xx`, and
+     everything from U+007F up is `\uxxxx` in lowercase, as a surrogate pair above U+FFFF. `/` is not escaped.
+   - A number keeps the text it was sent with: `1.0` stays `1.0`, `1e-05` stays `1e-05`. A receiver in a language
+     that reads `1.0` as `1` has to keep that text, not write the number again. A gateway writes a number the way
+     Python's `json` does.
+
+   `packages/cellenv-protocol/src/cellenv_protocol/conformance/` holds cases that check all of this in any language.
 6. **Gateway timeouts** (lab server defaults): no heartbeat for 60 s → device `unreachable`, no new assignments,
    an assigned-but-unstarted job goes back to the queue; no word for 30 min → a running job is `FAILED AGENT_LOST`.
 
