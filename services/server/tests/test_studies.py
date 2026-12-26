@@ -215,3 +215,54 @@ def test_a_study_with_no_finished_run_says_so_instead_of_an_empty_zip(client):
     assert r.status_code == 409 and r.json()["detail"]["code"] == "STUDY_EMPTY"
     assert client.get("/api/v1/studies/study_nope/lake").status_code == 404
     assert client.get(f"/api/v1/studies/{s['id']}/lake", params={"format": "arrow"}).status_code == 422
+
+
+def _finish(c, s, arm):
+    job = submit(c, {"study": s["id"], "template": "stim_response", "arm": arm}).json()
+    end = time.time() + 90
+    while time.time() < end:
+        job = c.get(f"/api/v1/jobs/{job['id']}").json()
+        if job["state"] in ("COMPLETED", "FAILED", "REJECTED", "CANCELLED"):
+            break
+        time.sleep(0.05)
+    assert job["state"] == "COMPLETED", job.get("error")
+    return job
+
+
+def test_the_arms_are_compared_with_the_culture_as_a_random_effect(client):
+    s = register(client).json()
+    for arm in ("control", "long_rest", "control", "long_rest"):
+        _finish(client, s, arm)
+
+    r = client.get(f"/api/v1/studies/{s['id']}/analysis")
+    assert r.status_code == 200, r.text
+    fit = r.json()
+    assert fit["spec"] == "cellenv-mixed/1"
+    assert fit["response"] == "mean_evoked_spikes_per_trial" and fit["group"] == "culture_id"
+    assert fit["reference"] == "control" and fit["levels"] == ["control", "long_rest"]
+    assert fit["n"] == 4 and fit["study"] == {"id": s["id"], "title": PREREG["title"],
+                                              "digest": s["digest"], "runs": 4}
+    assert [c["name"] for c in fit["contrasts"]] == ["long_rest - control"]
+    diff = fit["contrasts"][0]
+    # The simulator is deterministic, so both runs of an arm record the same number: the fit keeps the
+    # estimate and says plainly that there is no spread to put an interval or a p-value on.
+    assert diff["estimate"] is not None and diff["df"] >= 1
+    assert (diff["ci_low"] is None) == (diff["p"] is None)
+    if diff["p"] is None:
+        assert any(n["code"] == "no_spread" for n in fit["notes"])
+    else:
+        assert diff["ci_low"] <= diff["estimate"] <= diff["ci_high"]
+    # Every run of this study is on the lab's one culture, which the fit says rather than passing over.
+    assert fit["groups"] == 1 and fit["group_term"] is False
+    assert fit["icc"] is None and fit["sigma_u"] is None     # one culture: not estimated, which is not zero
+    assert any(n["code"] == "one_group" for n in fit["notes"])
+    # A response column no run recorded is refused, not answered with an empty model.
+    bad = client.get(f"/api/v1/studies/{s['id']}/analysis", params={"response": "nope"})
+    assert bad.status_code == 422 and bad.json()["detail"]["code"] == "ANALYSIS_UNAVAILABLE"
+
+
+def test_a_study_with_nothing_finished_cannot_be_analysed(client):
+    s = register(client).json()
+    r = client.get(f"/api/v1/studies/{s['id']}/analysis")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "STUDY_EMPTY"
+    assert client.get("/api/v1/studies/study_nope/analysis").status_code == 404

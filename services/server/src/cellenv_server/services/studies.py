@@ -17,10 +17,13 @@ import hashlib
 import json
 import logging
 import random
+import shutil
+import tempfile
 import time
 from pathlib import Path
 
 from cellenv.lake import LakeError, export_lake
+from cellenv.mixed import AnalysisError, analyze_lake
 
 from ..core.logging import log
 from ..db import Database
@@ -200,6 +203,27 @@ class Studies:
         self.audit.append("study", "record", f"{study['title']}: {record['runs']} runs exported as {fmt} tables",
                           study=sid, digest=study["digest"], runs=record["runs"])
         return record
+
+    def analysis(self, sid: str, response: str = "mean_evoked_spikes_per_trial",
+                 covariates: tuple[str, ...] = ()) -> dict:
+        """The arms of this study compared over its finished runs, with the culture as a random effect.
+
+        The reason it is here and not left to a notebook: the lab server is the only place that knows which
+        culture each run was on, and a comparison that forgets that several runs share a culture reports a
+        difference as better determined than the runs can show."""
+        study = self._row(sid)
+        work = Path(tempfile.mkdtemp(prefix="cellenv-analysis-"))
+        try:
+            record = self.export_lake(sid, work, fmt="csv")
+            fit = analyze_lake(work, response=response, covariates=covariates,
+                               reference=study.get("control") or None)
+        except AnalysisError as e:
+            raise StudyError(422, str(e), "ANALYSIS_UNAVAILABLE") from None
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        out = fit.as_dict()
+        out["study"] = {"id": sid, "title": study["title"], "digest": study["digest"], "runs": record["runs"]}
+        return out
 
     def refused(self, study: dict, message: str, code: str | None) -> None:
         self.audit.append("study", "deny", f"{study['title']}: {message}"[:300], study=study["id"],

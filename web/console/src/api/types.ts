@@ -91,6 +91,27 @@ export interface Study {
   planned: number; assigned: number; completed: number; complete: boolean
   runs?: { id: string; arm: string | null; state: JobState; code: string | null; culture_id: string | null; created_at: number; ended_at: number | null }[]
 }
+/** A random-intercept fit over a study's finished runs: cultures are not treated as independent runs. */
+export interface StudyAnalysis {
+  spec: string; response: string; group: string; fixed: string; covariates: string[]
+  reference: string; levels: string[]; n: number; groups: number
+  groups_recorded: boolean; group_term: boolean
+  runs_per_level: Record<string, number>
+  /** sigma_u and icc are null where the fit had no culture term: not estimated, not zero. */
+  sigma_u: number | null; sigma_e: number; icc: number | null; loglik_reml: number | null
+  means: Record<string, [number, number | null, number | null]>
+  contrasts: Effect[]; coefficients: Effect[]
+  dropped: number; notes: AnalysisNote[]
+  study: { id: string; title: string; digest: string; runs: number }
+}
+/** A caveat on the fit. `code` is what to say it by; `text` is the English the server wrote. */
+export interface AnalysisNote { code: string; text: string; values: Record<string, string> }
+export interface Effect {
+  name: string; estimate: number; se: number; df: number
+  /** null where it is not defined: no degrees of freedom left, or runs that recorded the same number. */
+  t: number | null; p: number | null; ci_low: number | null; ci_high: number | null
+  basis: 'between' | 'within'
+}
 export interface StudyArm {
   name: string; params: Record<string, unknown>; planned_n: number
   assigned: number; completed: number; remaining: number; is_control: boolean

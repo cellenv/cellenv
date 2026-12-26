@@ -81,6 +81,19 @@ def lake(study_id: str, lab: LabDep, user: User, format: str = Query("parquet", 
                         background=BackgroundTask(shutil.rmtree, work, ignore_errors=True))
 
 
+@router.get("/{study_id}/analysis")
+def analysis(study_id: str, lab: LabDep, user: User,
+             response: str = Query("mean_evoked_spikes_per_trial", max_length=64),
+             covariate: list[str] = Query(default=[])) -> dict:
+    """The arms compared over this study's finished runs: a linear model with the culture as a random
+    effect, so runs that share a culture are not counted as separate cultures. Each arm's estimate, each
+    difference from the control arm with its interval, and the notes the fit could not keep quiet about."""
+    try:
+        return lab.studies.analysis(study_id, response=response, covariates=tuple(covariate[:4]))
+    except StudyError as e:
+        raise _err(e) from None
+
+
 @router.post("/{study_id}:close")
 def close(study_id: str, body: StudyClose, lab: LabDep, user: User) -> dict:
     """Close it to new runs. What was registered and what ran stays readable."""

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, download } from '../api/client'
-import type { Study } from '../api/types'
+import type { AnalysisNote, Study } from '../api/types'
 import { useApi } from '../api/useApi'
 import { time } from '../app/format'
 import { useMe } from '../app/Layout'
@@ -25,6 +25,83 @@ function ArmBar({ a }: { a: Study['arms'][number] }) {
           {a.assigned > a.completed && ` · ${t(`진행 ${a.assigned - a.completed}`, `${a.assigned - a.completed} running`)}`}</span>
       </td>
     </tr>
+  )
+}
+
+/** A caveat in the reader's language. The server writes English, so the note's code carries the meaning
+ *  and the English text is the fallback for a code this console does not know yet. */
+function noteText(n: AnalysisNote, groupColumn: string): string {
+  const v = n.values ?? {}
+  const group = groupColumn === 'culture_id' ? '배양체' : groupColumn
+  switch (n.code) {
+    case 'one_group':
+      return t(`모든 실행이 ${group} 하나에서 나왔습니다. 이 결과는 이 배양체에만 해당하며, 다른 배양체에서도 같을지는 이 연구로 알 수 없습니다.`,
+               n.text)
+    case 'no_group_recorded':
+      return t(`어느 ${group}에서 실행했는지 기록한 실행이 없어 배양체 항 없이 계산했습니다. 군 사이 차이인지 배양체 사이 차이인지 가릴 수 없습니다.`,
+               n.text)
+    case 'unrecorded_runs_dropped':
+      return t(`${group}를 기록하지 않은 실행 ${v.runs}건을 뺐습니다. 어느 배양체에서 실행했는지 모르는 실행은 기록이 있는 실행 옆에 둘 수 없습니다.`,
+               n.text)
+    case 'runs_unfinished':
+      return t(`끝나지 않은 실행 ${v.runs}건을 뺐습니다.`, n.text)
+    case 'single_run_arm':
+      return t(`${v.arms} 군은 실행이 한 건뿐이라, 추정값이 측정 한 번에 기대고 있습니다.`, n.text)
+    case 'arms_confounded':
+      return t(`군마다 배양체가 하나씩이라 군과 배양체를 가릴 수 없습니다. 추정값이 무엇이든 마찬가지입니다.`, n.text)
+    case 'no_spread':
+      return t(`한 군의 실행들이 똑같은 값을 기록해, 차이를 견줄 편차가 없습니다. 추정값은 그대로지만 구간과 p값은 계산하지 않았습니다.`,
+               n.text)
+    case 'group_spread_at_edge':
+      return t(`배양체 사이 편차가 탐색 범위 끝까지 갔습니다. 비율은 수치가 아니라 '크다'로 읽으십시오.`, n.text)
+    default:
+      return n.text
+  }
+}
+
+/** The fit, in the units of the response: each arm, then each difference from the control arm.
+ *  Runs that share a culture are not counted as separate cultures, so the interval is the honest one. */
+function Analysis({ id, control }: { id: string; control: string | null }) {
+  const a = useApi(() => api.studyAnalysis(id), [id])
+  if (a.error) return <div className="alert">{a.error}</div>
+  if (!a.data) return <div className="small muted">{t('계산하는 중…', 'Fitting…')}</div>
+  const f = a.data
+  const num = (v: number | null) => (v === null ? '–' : Math.abs(v) >= 100 || v === 0 ? v.toFixed(1) : v.toPrecision(3))
+  const ci = (lo: number | null, hi: number | null) => (lo === null || hi === null ? '–' : `[${num(lo)}, ${num(hi)}]`)
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="small muted">
+        {`${f.response} ~ ${f.fixed}${f.group_term ? ` + (1|${f.group})` : ''}`} ·{' '}
+        {f.groups_recorded
+          ? t(`실행 ${f.n}건, 배양체 ${f.groups}개`,
+              `${f.n} runs on ${f.groups} ${f.groups === 1 ? 'culture' : 'cultures'}`)
+          : t(`실행 ${f.n}건, 배양체 기록 없음`, `${f.n} runs, no culture recorded`)} ·{' '}
+        {f.group_term
+          ? t(`배양체 사이 편차 ${num(f.sigma_u)}, 실행 사이 ${num(f.sigma_e)} (ICC ${f.icc!.toFixed(2)})`,
+              `between cultures ${num(f.sigma_u)}, within ${num(f.sigma_e)} (ICC ${f.icc!.toFixed(2)})`)
+          : t(`배양체 사이 편차는 추정하지 않음, 실행 사이 ${num(f.sigma_e)}`,
+              `between cultures not estimated, within ${num(f.sigma_e)}`)}
+      </div>
+      <div className="scroll"><table>
+        <thead><tr><th>{t('군', 'Arm')}</th><th>{t('실행', 'Runs')}</th><th>{t('추정값', 'Estimate')}</th><th>{t('95% 구간', '95% CI')}</th></tr></thead>
+        <tbody>{f.levels.map((l) => (
+          <tr key={l}><td><b>{l}</b>{l === (control ?? f.reference) && <span className="small muted"> · {t('기준', 'reference')}</span>}</td>
+            <td className="mono">{f.runs_per_level[l] ?? 0}</td>
+            <td className="mono">{num(f.means[l][0])}</td>
+            <td className="mono small">{ci(f.means[l][1], f.means[l][2])}</td></tr>))}
+        </tbody></table></div>
+      <div className="scroll"><table>
+        <thead><tr><th>{t('차이', 'Difference')}</th><th>{t('추정값', 'Estimate')}</th><th>{t('95% 구간', '95% CI')}</th><th>p</th><th>{t('자유도', 'df')}</th></tr></thead>
+        <tbody>{f.contrasts.map((c) => (
+          <tr key={c.name}><td>{c.name}</td><td className="mono">{num(c.estimate)}</td>
+            <td className="mono small">{ci(c.ci_low, c.ci_high)}</td>
+            <td className="mono">{c.p === null ? '–' : c.p < 0.001 ? '<0.001' : c.p.toFixed(3)}</td>
+            <td className="mono small">{c.df.toFixed(0)} · {c.basis === 'between' ? t('배양체 기준', 'by cultures') : t('실행 기준', 'by runs')}</td></tr>))}
+        </tbody></table></div>
+      {f.notes.map((n) => <div key={n.code + n.text} className="note small">{noteText(n, f.group)}</div>)}
+      <div className="small muted">{t('가려 보는 용도입니다. 논문에 쓸 분석을 대신하지 않습니다.',
+        'For screening. It does not replace the analysis a paper needs.')}</div>
+    </div>
   )
 }
 
@@ -84,6 +161,9 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
           <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'csv'), `${s.id}-lake.zip`).catch((e: Error) => setErr(e.message))}>CSV</button>
           <span className="muted">{t('실행·시행·채널 표와 등록 내용이 들어 있습니다.', 'Runs, trials and channels, with what was registered.')}</span>
         </div>)}
+      {s.completed > 1 && (
+        <details><summary className="muted">{t('군 사이 차이 보기', 'Compare the arms')}</summary>
+          <Analysis id={s.id} control={s.control} /></details>)}
       {s.status === 'closed'
         ? <div className="note small">{t(`${s.closed_by_name} 님이 종료: ${s.close_note}`, `Closed by ${s.closed_by_name}: ${s.close_note}`)}</div>
         : mine && (closing

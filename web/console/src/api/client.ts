@@ -1,5 +1,5 @@
 import type {
-  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, PulseLog, Results, ShareReview, Stack, Study, TemplateInfo, Validation, Vocabulary,
+  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, PulseLog, Results, ShareReview, Stack, Study, StudyAnalysis, TemplateInfo, Validation, Vocabulary,
 } from './types'
 import { t } from '../i18n'
 
@@ -127,6 +127,7 @@ export const api = {
   registerStudy: (body: StudyRequest) => post<Study>('/studies', body),
   closeStudy: (id: string, note: string) => post<Study>(`/studies/${id}:close`, { note }),
   studyLakeUrl: (id: string, format: 'parquet' | 'csv' = 'parquet') => `${BASE}/studies/${id}/lake?format=${format}`,
+  studyAnalysis: (id: string) => request<StudyAnalysis>(`/studies/${id}/analysis`),
 
   policies: (scope?: string) => request<{ items: PolicyVersion[]; active_lab: PolicyVersion | null; projects: string[] }>(`/policies${qs({ scope })}`),
   stack: (p: { device?: string; project?: string; template?: string; culture?: string }) => request<Stack>(`/policies/stack${qs(p)}`),
