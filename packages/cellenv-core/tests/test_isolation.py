@@ -12,7 +12,7 @@ from cellenv import JobState, LocalRunner, Template, TemplateConfig, load_backen
 from cellenv.backends.sim import SimDevice
 from cellenv.cli import main
 from cellenv.envelope import verify_chain
-from cellenv.isolation import load_isolated_file
+from cellenv.isolation import Limits, load_isolated_file, unsupported_limits
 from cellenv.templates import REGISTRY
 
 HEAD = '''
@@ -58,9 +58,9 @@ def template(tmp_path, body, head=HEAD):
     return t
 
 
-def run(tmp_path, tpl, device=None, should_stop=None, **params):
+def run(tmp_path, tpl, device=None, should_stop=None, limits=None, **params):
     device = device or Recorder()
-    r = LocalRunner(On(device), str(tmp_path / "runs"), isolate=True)
+    r = LocalRunner(On(device), str(tmp_path / "runs"), isolate=True, isolation_limits=limits)
     job = r.submit(tpl, **{"baseline_s": 0, **params})
     assert job.state is JobState.QUEUED, job.error
     r.run_one(job, should_stop=should_stop)
@@ -293,3 +293,106 @@ def test_cli_reports_a_file_that_does_not_load(tmp_path, capsys):
     (tmp_path / "bad.py").write_text("import nothing_like_this\n")
     assert main(["run", "x", "-t", str(tmp_path / "bad.py"), "--isolate"]) == 2
     assert "nothing_like_this" in capsys.readouterr().err
+
+
+# ---------- what one template's process may use ----------
+
+MEMORY = Limits(memory_mb=512)
+no_memory_limit = pytest.mark.skipif("memory_mb" in unsupported_limits(MEMORY),
+                                     reason="this system will not cap a process's memory (macOS)")
+
+
+@no_memory_limit
+def test_a_runaway_allocation_ends_its_own_run_and_nothing_else(tmp_path):
+    """Asking for far more memory than a run needs is not a safety question but a machine question: the run
+    fails, and the gateway, the other runs and this process are untouched."""
+    t = template(tmp_path, """
+        ctx.stim([1], Pulse(200, 1.0))
+        big = bytearray(4 * 1024 * 1024 * 1024)
+        return {"len": len(big)}
+    """)
+    job, device, man = run(tmp_path, t, limits=MEMORY)
+    # MemoryError where the limit is enforced in the process; a system that answers by killing it says so instead.
+    assert job.state is JobState.FAILED and ("MemoryError" in job.error or "ended by SIG" in job.error), job.error
+    assert len(device.got) == 1 and man["safety"]["unconfirmed"] == 0
+
+
+def test_a_limit_this_system_will_not_set_is_said_plainly(tmp_path, caplog):
+    """Where a limit cannot be set the run still goes ahead, and the log says what is left to the machine."""
+    unsupported = unsupported_limits(MEMORY)
+    with caplog.at_level("WARNING"):
+        job, _, _ = run(tmp_path, template(tmp_path, "return {'ok': True}"), limits=MEMORY)
+    assert job.summary == {"ok": True}
+    assert ("could not limit" in caplog.text) is bool(unsupported)
+    for name in unsupported:
+        assert name in caplog.text
+
+
+@pytest.mark.skipif(os.name != "posix", reason="resource limits")
+def test_a_template_cannot_put_its_limits_back_up(tmp_path):
+    """Open files is the one every POSIX system sets, so it is the one asked about here."""
+    t = template(tmp_path, """
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+            raised = True
+        except Exception:
+            raised = False
+        return {"soft": soft, "same": soft == hard, "raised": raised}
+    """)
+    job, _, _ = run(tmp_path, t, limits=Limits(open_files=64))
+    assert job.summary == {"soft": 64, "same": True, "raised": False}
+
+
+@no_memory_limit
+def test_a_memory_limit_too_is_set_as_hard_as_the_system_allows(tmp_path):
+    t = template(tmp_path, """
+        import resource
+        caps = {}
+        for name in ("RLIMIT_AS", "RLIMIT_DATA"):
+            what = getattr(resource, name, None)
+            if what is not None:
+                soft, hard = resource.getrlimit(what)
+                caps[name] = [soft, hard]
+        return {"caps": caps}
+    """)
+    job, _, _ = run(tmp_path, t, limits=MEMORY)
+    want = MEMORY.memory_mb * 1024 * 1024
+    assert any(cap == [want, want] for cap in job.summary["caps"].values()), job.summary
+
+
+def test_what_a_template_writes_without_saying_where_does_not_land_in_the_results(tmp_path):
+    t = template(tmp_path, """
+        from pathlib import Path
+        Path("notes.txt").write_text("scratch")
+        return {"here": Path.cwd().name.startswith("cellenv-template-"), "mine": Path("notes.txt").exists()}
+    """)
+    job, _, _ = run(tmp_path, t)
+    assert job.summary == {"here": True, "mine": True}
+    assert not list(Path(job.output_dir).glob("notes.txt")) and not Path("notes.txt").exists()
+
+
+def test_the_folder_a_template_ran_in_is_gone_afterwards(tmp_path):
+    t = template(tmp_path, """
+        from pathlib import Path
+        return {"dir": str(Path.cwd())}
+    """)
+    job, _, _ = run(tmp_path, t)
+    assert not Path(job.summary["dir"]).exists()
+
+
+def test_a_crash_says_what_the_template_printed(tmp_path):
+    """Its stderr is kept with its process instead of going to the lab's log, and the record quotes the end of it."""
+    t = template(tmp_path, """
+        print("step 3 of 4: filtering", file=sys.stderr)
+        os._exit(7)
+    """)
+    job, _, _ = run(tmp_path, t)
+    assert job.state is JobState.FAILED
+    assert "exited with code 7" in job.error and "step 3 of 4: filtering" in job.error
+
+
+def test_limits_say_where_they_are_enforced():
+    assert Limits().enforced is (os.name == "posix")
+    assert Limits(memory_mb=None).memory_mb is None         # none of them has to be set

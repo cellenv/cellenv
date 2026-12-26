@@ -19,6 +19,45 @@ from .device import SpikeWindow
 from .envelope import Decision, EnvelopeViolation
 
 
+def _set_limit(name: str, want: int) -> bool:
+    """One limit, soft and hard together so it cannot be put back up. False if this system will not set it."""
+    import resource
+    what = getattr(resource, name, None)
+    if what is None:
+        return False
+    try:
+        _soft, hard = resource.getrlimit(what)
+        # Never above what this process already has: a lab that runs the agent under tighter limits keeps them.
+        if hard != resource.RLIM_INFINITY:
+            want = min(want, hard)
+        resource.setrlimit(what, (want, want))
+        return True
+    except (OSError, ValueError):           # a limit this system will not set is not a reason to refuse the run
+        return False
+
+
+def apply_limits(limits: dict) -> list[str]:
+    """What this process may use, set on itself. Returns the names of the limits this system would not set.
+
+    POSIX only, and not every POSIX system sets every one: macOS refuses to cap address space at all, and where
+    that is so a memory limit is asked for as a limit on the heap instead, which is as close as it gets.
+    """
+    if os.name != "posix":
+        return [k for k, v in limits.items() if k != "core_dumps" and v is not None]
+    unset, memory = [], limits.get("memory_mb")
+    if memory is not None and not (_set_limit("RLIMIT_AS", int(memory) * 1024 * 1024)
+                                   or _set_limit("RLIMIT_DATA", int(memory) * 1024 * 1024)):
+        unset.append("memory_mb")
+    for key, name, unit in (("open_files", "RLIMIT_NOFILE", 1), ("file_size_mb", "RLIMIT_FSIZE", 1024 * 1024),
+                            ("cpu_s", "RLIMIT_CPU", 1), ("processes", "RLIMIT_NPROC", 1)):
+        value = limits.get(key)
+        if value is not None and not _set_limit(name, int(value * unit)):
+            unset.append(key)
+    if not limits.get("core_dumps", False) and not _set_limit("RLIMIT_CORE", 0):
+        unset.append("core_dumps")
+    return unset
+
+
 def _plain(x):
     """numpy scalars as Python numbers. A fractional channel stays fractional: the guard must see it to deny it."""
     return int(x) if isinstance(x, Integral) else float(x)
@@ -150,6 +189,8 @@ def _checked(tpl, params: dict) -> dict:
 def main() -> None:
     pipe = Pipe()
     task = pipe.receive()
+    # Before the template is loaded: importing it is its code too. The caller is told what this system refused.
+    pipe.send({"op": "limits", "unset": apply_limits(task.get("limits") or {})})
     sys.path.extend(p for p in task["path"] if p not in sys.path)      # find the template where the caller did
     try:
         found = _load(task["target"])

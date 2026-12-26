@@ -80,6 +80,9 @@
 | CLI에서도 배양체 하루 예산이 실행을 넘어 합산 | `cellenv run --culture` | `test_cli_daily_cap_holds_from_one_run_to_the_next` | ✅ |
 | 분리된 템플릿은 장비, 안전 검사, 감사 기록에 닿지 못함 | `run_isolated` | `test_no_way_around_the_guard_reaches_the_device`, `test_secrets_of_the_runner_are_not_in_the_templates_environment` | 🟡 운영체제 사용자는 같음 |
 | 분리해도 결과, 이벤트, 감사 기록이 같음 | `run_isolated` | `test_a_built_in_template_gives_the_same_result_events_and_audit_log` | ✅ (시뮬레이터, 기본 템플릿 4종) |
+| 분리된 템플릿은 자기 폴더에서 돌고, 메모리·열린 파일·파일 크기 상한을 스스로 올릴 수 없음. 상한을 넘으면 그 실행만 실패 | `isolation.Limits`, `_template_host.apply_limits` | `test_a_runaway_allocation_ends_its_own_run_and_nothing_else`, `test_a_template_cannot_put_its_limits_back_up`, `test_a_memory_limit_too_is_set_as_hard_as_the_system_allows`, `test_what_a_template_writes_without_saying_where_does_not_land_in_the_results`, `test_the_folder_a_template_ran_in_is_gone_afterwards` | 🟡 열린 파일·파일 크기·코어 덤프는 POSIX 전부. 메모리는 Linux에서 확인, macOS는 주소 공간 상한을 거부해 힙 상한으로 대신하고 Windows에는 상한이 없음 |
+| 걸지 못한 상한은 실행을 막지 않고 로그로 알림 | `unsupported_limits`, `_Process.receive` | `test_a_limit_this_system_will_not_set_is_said_plainly` | ✅ |
+| 비정상 종료한 템플릿이 stderr에 남긴 내용이 기록에 함께 남음 | `_Process.stderr_tail` | `test_a_crash_says_what_the_template_printed` | ✅ |
 | 멈추거나 비정상 종료한 템플릿을 끝내고 기록을 남김 | `run_isolated` | `test_a_lease_ends_a_template_that_never_comes_back`, `test_a_template_that_fails_leaves_a_record` | ✅ |
 | 정지 요청은 다음 자극 전에 반영. 긴 관찰은 `max_stop_s`(기본 2초)마다 끊어서 확인 | `RunContext.observe`, `LocalRunner._baseline_after` | `test_cancel_stops_at_next_boundary_and_keeps_records`, `test_a_long_recording_is_taken_in_slices_so_a_stop_is_seen_within_the_bound`, `test_what_a_sliced_recording_returns_is_the_window_one_call_would_give`, `test_a_stop_while_the_run_is_being_measured_afterwards_keeps_what_was_measured` | ✅ |
 
