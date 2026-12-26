@@ -1,6 +1,6 @@
 [project]
 name = "cellenv-protocol"
-version = "0.4.0"
+version = "0.5.0"
 description = "Outbound-only device agent protocol for cellenv-server: hello, heartbeat, assign, results."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -21,8 +21,8 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "cellenv>=0.4,<0.5",
-    "cellenv-envelope>=0.4,<0.5",
+    "cellenv>=0.5,<0.6",
+    "cellenv-envelope>=0.5,<0.6",
     "websockets>=13",
 ]
 

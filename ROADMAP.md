@@ -34,6 +34,20 @@ Goal: someone outside the project can build an adapter for their own device and 
 - [x] Notebook examples with plots of result packages
 - [x] `cellenv init` to scaffold a template or adapter package
 
+## v0.5: research track
+
+Goal: a lab can register the question before it runs it, and what leaves the lab says what it was run under.
+
+- [x] A study registered before it runs: the question, the template at a version, the fixed parameters and the
+      arms with how many runs each plans for, under a digest; the server draws the arm, and a run that departs
+      from the plan is refused and recorded
+- [x] Many runs as one table: `cellenv lake` and `GET /api/v1/studies/{id}/lake` write `runs`, `trials` and
+      `channels` as Parquet or CSV, with what went in and what was left out
+- [x] Arms compared without counting runs twice: `cellenv analyze` fits `response ~ arm + (1|culture)` by REML,
+      names what it cannot settle, and the console shows it on the study
+- [x] The ethics approval a study runs under, fixed in the digest, carried with every export, and a stop on new
+      runs once it has run out
+
 ## v1.0: stable
 
 Goal: the contracts are frozen, and setting up a device adapter is something a lab can see and do from the
@@ -44,6 +58,13 @@ console rather than from a configuration file.
       [contracts/v1.json](contracts/v1.json))
 - [ ] Adapter setup in the console: what an adapter offers, what the lab's limits make of it, and what one
       experiment goes through from composing to results, on one screen each
+- [ ] What a device is and whether it is wired up as the lab thinks: an adapter says its electrode coordinates,
+      which calls it supports, its round-trip and how long a stimulus takes to settle; `cellenv backend check`
+      reads that back from a device and compares it with what the lab declared
+- [ ] Simulators for other electrode layouts, and a replay adapter that plays a recorded session back, so an
+      analysis can be checked against a known answer
+- [ ] Verification as a run kind of its own, queued and recorded like any other run, so a lab can show when a
+      device was last checked
 - [x] Fuzzing of policy evaluation, signed releases and an SBOM
       (property-based tests over generated policies in `packages/cellenv-envelope/tests/test_properties.py`;
       keyless Sigstore signatures and a CycloneDX SBOM on each release,

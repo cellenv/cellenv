@@ -174,10 +174,10 @@ uv run --with safetensors --with huggingface_hub python hf/check.py --live   # H
 ## 다음 릴리스
 
 ```bash
-python3 scripts/check_versions.py --set 0.4.0   # 4개 패키지, __version__, 콘솔, CITATION.cff, codemeta.json (날짜는 오늘)
-# 패키지 간 >=0.3,<0.4 핀도 함께 올리고 uv lock
-# CHANGELOG.md: [Unreleased] 아래 내용을 ## [0.4.0] - 날짜 로 옮기고, 올리는 사람이 알아야 할 것을 먼저 적기
-make verify && git commit -am "Release 0.4.0" && (태그 v0.4.0)
+python3 scripts/check_versions.py --set 0.5.0   # 4개 패키지, __version__, 콘솔, CITATION.cff, codemeta.json (날짜는 오늘)
+# 패키지 간 >=0.4,<0.5 핀도 함께 올리고 uv lock
+# CHANGELOG.md: [Unreleased] 아래 내용을 ## [0.5.0] - 날짜 로 옮기고, 올리는 사람이 알아야 할 것을 먼저 적기
+make verify && git commit -am "Release 0.5.0" && (태그 v0.5.0)
 ```
 
 `check_versions.py`는 패키지 간 핀이 새 버전을 막으면 실패하므로, 핀을 잊으면 release가 시작 전에 멈춘다. CITATION.cff와 codemeta.json의
