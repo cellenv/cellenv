@@ -1,10 +1,10 @@
 """SQLite store for the lab server (stdlib, one file under data_dir). Result files stay on disk in
 runs/; the database indexes them. Schema changes go through MIGRATIONS, applied in order on start
 and never edited once released (0.1.0 released 1 and 2; 0.2.0 added 3; 0.3.0 added 4;
-0.4.0 added 5).
+0.4.0 added 5; 0.5.0 added 6).
 
 Tables, scoped to one lab:
-users, devices, cultures, health_samples, template_holds, policies, jobs, job_events, audit.
+users, devices, cultures, health_samples, template_holds, policies, studies, jobs, job_events, audit.
 """
 from __future__ import annotations
 
@@ -77,9 +77,22 @@ MIGRATIONS: list[str] = [
         released_at REAL, released_by TEXT, note TEXT);
     CREATE INDEX holds_by_culture ON template_holds(culture_id, released_at);
     """,
+    # 6: preregistered studies and the arm a run was given
+    """
+    CREATE TABLE studies (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL, question TEXT NOT NULL, hypothesis TEXT NOT NULL,
+        template TEXT NOT NULL, template_version TEXT NOT NULL, params TEXT NOT NULL, arms TEXT NOT NULL,
+        control TEXT, digest TEXT NOT NULL, status TEXT NOT NULL, notes TEXT,
+        registered_by TEXT NOT NULL, registered_at REAL NOT NULL,
+        closed_at REAL, closed_by TEXT, close_note TEXT);
+    CREATE INDEX studies_status ON studies(status, registered_at);
+    ALTER TABLE jobs ADD COLUMN study_id TEXT REFERENCES studies(id);
+    ALTER TABLE jobs ADD COLUMN arm TEXT;
+    CREATE INDEX jobs_study ON jobs(study_id, arm);
+    """,
 ]
 
-JSON_COLUMNS = {"description", "provenance", "params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "body", "data"}
+JSON_COLUMNS = {"description", "provenance", "params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "body", "data", "arms"}
 
 
 class Database:

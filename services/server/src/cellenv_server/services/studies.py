@@ -1,0 +1,210 @@
+"""Preregistration and control arms (Part B, the research track).
+
+A study is registered before any run: the question, the hypothesis, the template at a version, the
+parameters the protocol fixes, and the arms with how many runs each is planned for. Registration
+fixes a digest over all of that, and nothing in a study changes afterwards -- a different protocol
+is a different study. A run submitted under a study is given its arm by the server, balanced over
+what each arm has been assigned so far, so whoever submits does not choose which arm a culture goes
+into. The job keeps its study and arm, and the audit log records the registration, every assignment
+and the close, so the record of what was planned predates the runs that answer it.
+
+Arms differ only in the parameters they override. One arm with no overrides is the control arm of a
+study whose other arms change something; `control` names which arm that is, for the analysis.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import random
+import time
+from pathlib import Path
+
+from cellenv.lake import LakeError, export_lake
+
+from ..core.logging import log
+from ..db import Database
+from .audit import LabAudit
+from .security import new_id
+from .users import can
+
+logger = logging.getLogger("cellenv.studies")
+SPEC = "cellenv-study/1"
+OPEN, CLOSED = "open", "closed"
+# A run that was refused never reached a culture, so it leaves the arm it was given open for the next run.
+COUNTED = "state != 'REJECTED'"
+
+
+class StudyError(ValueError):
+    def __init__(self, status: int, message: str, code: str | None = None):
+        super().__init__(message)
+        self.status, self.code = status, code
+
+
+def protocol_digest(body: dict) -> str:
+    """Over everything a study fixes, so a deviation can be told from the plan it departs from."""
+    fixed = {"spec": SPEC, "template": body["template"], "template_version": body["template_version"],
+             "params": body["params"], "arms": body["arms"], "control": body.get("control")}
+    return hashlib.sha256(json.dumps(fixed, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+class Studies:
+    def __init__(self, db: Database, audit: LabAudit, rng: random.Random | None = None):
+        self.db, self.audit = db, audit
+        # Allocation among the arms that are furthest behind is drawn, not taken in turn, so the next
+        # arm cannot be worked out in advance. Tests pass a seeded Random.
+        self.rng = rng or random.SystemRandom()
+
+    # ---------- registering ----------
+    def register(self, user: dict, body: dict, template_version: str) -> dict:
+        if not can(user, "submit"):
+            raise StudyError(403, "your role cannot register a study")
+        arms = [{"name": a["name"], "params": a.get("params") or {}, "planned_n": a["planned_n"]} for a in body["arms"]]
+        names = [a["name"] for a in arms]
+        if len(set(names)) != len(names):
+            raise StudyError(400, "each arm needs its own name")
+        control = body.get("control")
+        if control is not None and control not in names:
+            raise StudyError(400, f"the control arm {control!r} is not one of the arms ({', '.join(names)})")
+        fixed = {"template": body["template"], "template_version": template_version,
+                 "params": body.get("params") or {}, "arms": arms, "control": control}
+        for arm in arms:
+            clash = sorted(set(arm["params"]) & set(fixed["params"]))
+            if clash:
+                raise StudyError(400, f"arm {arm['name']!r} overrides {', '.join(clash)}, which the protocol fixes")
+        row = {"id": new_id("study"), "title": body["title"], "question": body["question"],
+               "hypothesis": body["hypothesis"], **fixed, "digest": protocol_digest(fixed),
+               "status": OPEN, "notes": body.get("notes"), "registered_by": user["id"],
+               "registered_at": time.time(), "closed_at": None, "closed_by": None, "close_note": None}
+        self.db.insert("studies", row)
+        planned = sum(a["planned_n"] for a in arms)
+        self.audit.append("study", "record",
+                          f"{row['title']} preregistered: {row['template']}@{template_version}, "
+                          f"{len(arms)} arms, {planned} runs planned",
+                          study=row["id"], digest=row["digest"], arms=names, control=control)
+        log(logger, logging.INFO, "study registered", study=row["id"], arms=len(arms), planned=planned)
+        return self.view(row["id"])
+
+    def close(self, user: dict, sid: str, note: str) -> dict:
+        study = self._row(sid)
+        if study["status"] == CLOSED:
+            raise StudyError(409, "this study is already closed")
+        if study["registered_by"] != user["id"] and user["role"] != "admin":
+            raise StudyError(403, "only the person who registered this study or an admin can close it")
+        self.db.update("studies", "id", sid, status=CLOSED, closed_at=time.time(), closed_by=user["id"], close_note=note)
+        p = self.progress(sid)
+        self.audit.append("study", "record", f"{study['title']} closed: {note}", study=sid,
+                          digest=study["digest"], assigned=p["assigned"], completed=p["completed"])
+        return self.view(sid)
+
+    # ---------- reads ----------
+    def _row(self, sid: str) -> dict:
+        row = self.db.one("SELECT * FROM studies WHERE id=?", (sid,))
+        if row is None:
+            raise StudyError(404, "no such study")
+        return row
+
+    def get(self, sid: str) -> dict | None:
+        return self.db.one("SELECT * FROM studies WHERE id=?", (sid,))
+
+    def progress(self, sid: str) -> dict:
+        """Per arm: how many runs it has been given, and how many of those finished."""
+        study = self._row(sid)
+        counts = {a["name"]: {"assigned": 0, "completed": 0} for a in study["arms"]}
+        for r in self.db.all(f"SELECT arm, state, COUNT(*) AS n FROM jobs WHERE study_id=? AND {COUNTED} GROUP BY arm, state",
+                             (sid,)):
+            c = counts.get(r["arm"])
+            if c is None:
+                continue
+            c["assigned"] += r["n"]
+            if r["state"] == "COMPLETED":
+                c["completed"] += r["n"]
+        arms = [{**a, **counts[a["name"]], "remaining": max(0, a["planned_n"] - counts[a["name"]]["completed"]),
+                 "is_control": a["name"] == study["control"]} for a in study["arms"]]
+        return {"arms": arms, "planned": sum(a["planned_n"] for a in arms),
+                "assigned": sum(a["assigned"] for a in arms), "completed": sum(a["completed"] for a in arms),
+                "complete": all(a["completed"] >= a["planned_n"] for a in arms)}
+
+    def view(self, sid: str) -> dict:
+        study = self._row(sid)
+        names = {u["id"]: u["name"] for u in self.db.all("SELECT id, name FROM users")}
+        names.update({"local": "local admin", "admin": "admin token"})
+        return {**study, **self.progress(sid),
+                "registered_by_name": names.get(study["registered_by"], study["registered_by"]),
+                "closed_by_name": names.get(study["closed_by"], study["closed_by"]) if study["closed_by"] else None}
+
+    def list(self, status: str | None = None) -> list[dict]:
+        sql = "SELECT id FROM studies" + (" WHERE status=?" if status else "") + " ORDER BY registered_at DESC"
+        return [self.view(r["id"]) for r in self.db.all(sql, (status,) if status else ())]
+
+    def runs(self, sid: str, limit: int = 100) -> list[dict]:
+        self._row(sid)
+        return self.db.all("SELECT id, arm, state, code, culture_id, created_at, ended_at FROM jobs "
+                           "WHERE study_id=? ORDER BY created_at DESC LIMIT ?", (sid, limit))
+
+    # ---------- submitting under a study ----------
+    def arm(self, study: dict, name: str) -> dict:
+        for a in study["arms"]:
+            if a["name"] == name:
+                return a
+        raise StudyError(400, f"study {study['id']} has no arm {name!r}")
+
+    def allocate(self, study: dict) -> dict:
+        """The arm that is furthest from its planned number of runs; a draw among those that tie."""
+        if study["status"] != OPEN:
+            raise StudyError(409, f"study {study['id']} is closed to new runs", "STUDY_CLOSED")
+        p = self.progress(study["id"])
+        open_arms = [a for a in p["arms"] if a["assigned"] < a["planned_n"]]
+        if not open_arms:
+            raise StudyError(409, f"every arm of {study['title']} has the runs it planned for", "STUDY_COMPLETE")
+        fewest = min(a["assigned"] for a in open_arms)
+        return self.rng.choice([a for a in open_arms if a["assigned"] == fewest])
+
+    def plan(self, study: dict, arm_name: str | None, req: dict) -> dict:
+        """What a run under this study must be: the registered template and parameters, with the arm's
+        own overrides on top. A request that asks for anything else is a deviation and is refused."""
+        if req.get("template") and req["template"] != study["template"]:
+            raise StudyError(409, f"{study['title']} is registered for {study['template']}, not {req['template']}",
+                             "STUDY_MISMATCH")
+        asked = req.get("params") or {}
+        arm = self.arm(study, arm_name) if arm_name else self.allocate(study)
+        params = {**study["params"], **arm["params"]}
+        differs = sorted(k for k in asked if asked[k] != params.get(k))
+        if differs:
+            raise StudyError(409, f"{', '.join(differs)} would depart from what {study['title']} registered. "
+                             "Submit without them, or register another study", "STUDY_MISMATCH")
+        return {"study": study, "arm": arm["name"], "params": params,
+                "template": study["template"], "template_version": study["template_version"]}
+
+    # ---------- the runs of a study as tables ----------
+    def export_lake(self, sid: str, dest, fmt: str = "parquet") -> dict:
+        """The finished runs of this study as `runs`, `trials` and `channels` under folder `dest`, with the
+        study's registration beside them, so an analysis of the study starts from one folder."""
+        study = self._row(sid)
+        runs = [r for r in self.db.all(
+            "SELECT id, arm, culture_id, output_dir, provenance FROM jobs WHERE study_id=? AND output_dir IS NOT NULL "
+            "AND manifest IS NOT NULL ORDER BY created_at", (sid,)) if r["output_dir"]]
+        if not runs:
+            raise StudyError(409, f"{study['title']} has no finished run to export yet", "STUDY_EMPTY")
+        # What the lab knows and a result package does not: which study and arm the run was, and the culture
+        # it ran on by the lab's own id.
+        extra = {r["id"]: {"study_id": sid, "arm": r["arm"], "study_digest": study["digest"],
+                           "culture_id": r["culture_id"],
+                           "div_days": ((r["provenance"] or {}).get("culture") or {}).get("div_days"),
+                           "server_version": (r["provenance"] or {}).get("server_version")} for r in runs}
+        try:
+            record = export_lake([r["output_dir"] for r in runs], dest, fmt=fmt, extra=extra)
+        except LakeError as e:
+            raise StudyError(422, str(e), "LAKE_UNAVAILABLE") from None
+        Path(dest, "study.json").write_text(json.dumps(self.view(sid), indent=1, ensure_ascii=False) + "\n")
+        self.audit.append("study", "record", f"{study['title']}: {record['runs']} runs exported as {fmt} tables",
+                          study=sid, digest=study["digest"], runs=record["runs"])
+        return record
+
+    def refused(self, study: dict, message: str, code: str | None) -> None:
+        self.audit.append("study", "deny", f"{study['title']}: {message}"[:300], study=study["id"],
+                          digest=study["digest"], code=code)
+
+    def assigned(self, study: dict, arm: str, job_id: str, culture_id: str | None) -> None:
+        self.audit.append("study", "record", f"{study['title']}: this run is arm {arm}", job_id=job_id,
+                          culture_id=culture_id, study=study["id"], digest=study["digest"], arm=arm)

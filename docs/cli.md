@@ -25,6 +25,7 @@ Commands that take a template accept both, merged in this order:
 | `cellenv recover [--out DIR]` | Write the result of runs whose process died, as FAILED with `INTERRUPTED`. Runs still going are left alone |
 | `cellenv show RUN [--json] [--out DIR]` | One run: state, device, parameters, charge, policy, audit chain, summary, files. `RUN` is a job id, its first characters, or a folder |
 | `cellenv export RUN [-o PATH] [--license URL] [--author NAME]` | One run as an [RO-Crate](concepts.md#sharing-a-run), to share or deposit: a `.zip`, or a folder if the name does not end in `.zip`. Exits `1` if the package no longer matches its manifest |
+| `cellenv lake [RUN_OR_FOLDER ...] [-o DIR] [--format parquet\|csv] [--no-verify]` | Many runs as three tables for an analysis across runs: `runs`, `trials` and `channels`, with `lake.json` saying what went in. Default: every run in the local runs folder. Parquet needs pyarrow (`pip install 'cellenv[lake]'`); CSV has the same columns. A run whose files no longer match its manifest is left out and named |
 | `cellenv terms [NAME] [--json]` | What the fields of a result mean, their units, and the species, cell types and cell lines it knows. With a name (`delivered`), an identifier or a field (`safety.failed`), that one word: its meaning, what it relates to and where it is recorded ([all of them](terms.md)) |
 | `cellenv doctor` | Python, installed packages, backends, templates, a simulator smoke run, the saved server login |
 

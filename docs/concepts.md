@@ -103,6 +103,44 @@ The console offers the same export on a run's **Share or export** page, after ch
 
 `make crate-check` runs the community's validator over a described run, a bare one and a failed one.
 
+## Preregistration and control arms
+
+A **study** is what a question was planned as, registered before the first run of it: the question, the
+hypothesis, the template at a version, the parameters the protocol fixes, and the arms with how many runs
+each plans for. An arm differs from the others only in the parameters it overrides, and the arm that
+overrides nothing is usually the control. Registering fixes a digest over all of it; nothing in a study
+changes afterwards, so a different protocol is a different study.
+
+A run submitted under a study (`POST /api/v1/jobs` with `study` and the template that study registered, and
+no parameters of its own) is given its arm by the server, drawn among the arms that are furthest from their planned number of runs. A
+request that asks for another template, or for a parameter the study or the arm fixed, is refused with
+`STUDY_MISMATCH` and recorded in the audit log: a deviation leaves a trace instead of quietly becoming the
+result. The job keeps its study and arm, and so does the provenance in its result package. The console's
+**Studies** screen registers a study, shows how far each arm is, and submits the next run.
+
+A run that was refused never reached a culture, so it leaves its arm open for the next one. Runs are counted
+per arm as given and as finished, and a study can be closed to new runs with a reason at any time.
+
+## Many runs as one table
+
+A result package answers questions about one run; a study asks the same question of dozens. `cellenv lake`
+reads result folders and writes three tables side by side:
+
+| Table | A row is | Columns |
+| --- | --- | --- |
+| `runs` | one run | the template at its version, the culture, the study and arm, the stimulus, the times, the charge, the baselines, the summary's headline numbers, the policy digest and the audit head |
+| `trials` | one trial of one run | run, culture, study, arm, the trial's index, when it happened, how many spikes it evoked |
+| `channels` | one channel of one run | the same keys, the channel's mean spikes per trial, and whether it was stimulated |
+
+The keys an analysis groups by are repeated on every row, so the common questions need no join. Nothing is
+recomputed: every column is copied from what the run recorded, and a package whose files no longer match its
+manifest is left out and named in `lake.json` rather than quietly averaged in with the rest.
+
+Parquet is the default output and needs pyarrow (`pip install "cellenv[lake]"`); `--format csv` writes the
+same columns without it. A lab server serves the same thing for one study at
+`GET /api/v1/studies/{id}/lake`, as a zip with the registration in `study.json` beside the tables, and the
+console offers it on the study.
+
 ## Server, agents and roles
 
 `cellenv-server` adds what a lab shares: devices, cultures with health scores and rest periods, users with

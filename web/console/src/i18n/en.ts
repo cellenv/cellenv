@@ -23,6 +23,9 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   CULTURE_DEGRADED: { text: 'The culture health score is below 0.5, so it takes no experiments.', fix: 'Pick another culture or ask the lab to check it.' },
   TEMPLATE_HELD: { text: 'An earlier run left this culture much less active, so this template is on hold for it.', fix: 'An operator checks the culture and releases the hold.' },
   LEASE_EXPIRED: { text: 'The reserved time ran out and the device stopped by itself.', fix: 'Reduce the trials or reserve more time.' },
+  STUDY_MISMATCH: { text: 'This run would depart from the protocol the study registered.', fix: 'Submit it as registered, or preregister another study.' },
+  STUDY_CLOSED: { text: 'A closed study takes no more runs.', fix: 'Preregister a new study.' },
+  STUDY_COMPLETE: { text: 'Every arm already has the runs it planned for.', fix: 'Move on to the analysis, or preregister a new study.' },
   AGENT_LOST: { text: 'The device agent was disconnected for more than 30 minutes.', fix: 'Check the device connection. It is not rerun automatically.' },
   INTERRUPTED: { text: 'The server restarted during the run.', fix: 'Check the culture, then submit again.' },
   AUDIT_BROKEN: { text: 'The pulse audit log of the result could not be verified.', fix: 'Do not use the result; tell an operator.' },
@@ -39,7 +42,7 @@ export const STATE: Record<string, string> = {
 }
 export const STAGE: Record<string, string> = {
   preflight: 'Preflight', submit: 'Submit', assign: 'Assign', admit: 'Device check', progress: 'Progress', result: 'Result',
-  cancel: 'Stop', health: 'Culture', policy: 'Policy', device: 'Device', audit: 'Audit log',
+  cancel: 'Stop', health: 'Culture', policy: 'Policy', device: 'Device', audit: 'Audit log', study: 'Study',
 }
 export const ROLE: Record<string, string> = { researcher: 'Researcher', approver: 'Approver', operator: 'Operator', admin: 'Admin' }
 export const LAYER: Record<string, string> = { device: 'Device', lab: 'Lab', project: 'Project', template: 'Template', health: 'Health score',
