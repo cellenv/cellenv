@@ -493,3 +493,32 @@ def test_the_cli_says_so_when_a_daily_cap_has_no_culture_to_keep_it_for(tmp_path
                                 "max_charge_per_culture_day_nc": 500.0}))
     assert cli.main(["backend", "check", "sim", "--policy", str(path), "--repeats", "1", "--no-settle"]) == 0
     assert "no --culture was named" in capsys.readouterr().err
+
+
+def test_a_timing_that_was_tried_and_did_not_come_back_is_not_an_exit_code_of_zero(tmp_path, capsys):
+    """Half a round trip measured before the day's charge ran out is not a check that passed."""
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps({"spec": "cellenv-envelope/1", "id": "daycap",
+                                "max_charge_per_culture_day_nc": 1.0}))
+    code = cli.main(["backend", "check", "sim", "--policy", str(path), "--culture", "cul_b",
+                     "--out", str(tmp_path / "runs"), "--repeats", "5", "--no-settle"])
+    assert code == 2
+    out = capsys.readouterr().out
+    assert "CULTURE_BUDGET" in out
+    assert "--channel" not in out.split("denied")[-1]    # another channel would not help a spent budget
+
+
+def test_a_settling_window_shorter_than_two_bins_is_refused_before_any_pulse_is_delivered():
+    with pytest.raises(ValueError, match="at least two bins"):
+        calibration.check("sim", settle_window_s=0.005)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+def test_a_settling_window_that_is_not_a_length_of_time_is_said_to_be_one(bad):
+    with pytest.raises(ValueError, match="not a length of time"):
+        calibration.check("sim", settle_window_s=bad)
+
+
+def test_a_check_that_measured_everything_it_tried_says_so():
+    assert calibration.check("sim", repeats=2, with_settle=False)["measured_everything_tried"] is True
+    assert cli.main(["backend", "check", "sim", "--repeats", "2", "--no-settle"]) == 0

@@ -21,7 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   delivered and the check says which code denied it; where a rate limit is slower than the measurement would
   like, the measurement waits on the device's clock. The command prints the channel, the pulse count and
   the charge before it delivers any of it, refuses a check whose charge would not fit the policy's budget
-  for one run, exits 2 when the policy denied every pulse, and requires `--channel` and `--yes` on any
+  for one run, exits 2 when a timing it set out to measure did not come back, and requires `--channel` and `--yes` on any
   device that does not say it is a simulator. An adapter written before
   this keeps working, and the check says the layout is unknown instead of inventing one.
 - `Guard.wait_s(t_s, channels)` says how long until a channel may be stimulated again under the rate limit,

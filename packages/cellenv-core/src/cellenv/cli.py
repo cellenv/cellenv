@@ -655,8 +655,11 @@ def cmd_backend(a) -> int:
         print(f"  delivered      {d['pulses']} pulses, {d['charge_nc']:.3g} nC on channel {d['channel']} "
               f"under {d['policy']['id']} ({d['policy']['digest'][:12]})")
         if d["denied"]:
-            print(f"    - the envelope denied {len(d['denied'])} pulse(s): {', '.join(sorted(set(d['denied'])))}"
-                  + ("; name a channel the policy allows with --channel" if not d["pulses"] else ""))
+            # Only CHANNELS is answered by another channel; a spent budget follows the culture, not the pad.
+            hint = ("; name a channel the policy allows with --channel"
+                    if not d["pulses"] and set(d["denied"]) == {"CHANNELS"} else "")
+            print(f"    - the envelope denied {len(d['denied'])} pulse(s): "
+                  f"{', '.join(sorted(set(d['denied'])))}{hint}")
         if a.audit:
             print(f"    - audit chain written to {a.audit}")
         if declared is None:
@@ -669,9 +672,10 @@ def cmd_backend(a) -> int:
             print(f"\nDiffers from {a.declared}:")
             for d in report["differences"]:
                 print(f"  - {d['message']}")
-    if report["delivered"]["denied"] and not report["delivered"]["pulses"]:
-        # Nothing was measured because the policy allowed nothing. That is a refusal, not a pass, and a
-        # script that only reads the exit code has to be able to see the difference.
+    if not report["measured_everything_tried"]:
+        # A timing that was tried and did not come back -- the policy stopped it part way, the device
+        # refused, nothing was visible on the channel -- leaves the check with less than it set out to
+        # measure. A script that only reads the exit code has to be able to see that.
         return EXIT_REJECTED
     if declared is not None and not report["agrees"]:
         return EXIT_REJECTED

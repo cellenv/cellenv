@@ -16,6 +16,7 @@ to be measured.
 from __future__ import annotations
 
 import json
+import math
 import statistics
 import time
 from dataclasses import dataclass, field
@@ -184,9 +185,7 @@ def settle(probe: Probe, *, channel: int | None = None, pulse: Pulse = PROBE,
     it shorter -- which is why `compare` faults a device for settling slower than the lab declared and never
     for settling faster.
     """
-    if bin_s <= 0 or window_s < 2 * bin_s or baseline_s <= 0 or repeats < 1:
-        raise ValueError(f"settling needs a window of at least two bins and one pulse, and got "
-                         f"window_s={window_s}, bin_s={bin_s}, baseline_s={baseline_s}, repeats={repeats}")
+    check_settle_args(bin_s=bin_s, window_s=window_s, baseline_s=baseline_s, repeats=repeats)
     ch = 0 if channel is None else channel
     device = probe.device
     notes: list[str] = []
@@ -233,6 +232,21 @@ def settle(probe: Probe, *, channel: int | None = None, pulse: Pulse = PROBE,
     notes.append(f"peak {curve.max():.3g} spikes a bin above a baseline of {base_rate:.3g}, "
                  f"noise floor {floor:.3g}, over {repeats} pulses in bins of {bin_s * 1000:.0f} ms")
     return (last + 1) * bin_s * 1000.0, notes
+
+
+def check_settle_args(*, bin_s: float = 0.01, window_s: float = 0.5, baseline_s: float = 2.0,
+                      repeats: int = 40) -> None:
+    """Refuse a settling measurement that cannot work, before a single pulse is delivered for it."""
+    named = {"window_s": window_s, "bin_s": bin_s, "baseline_s": baseline_s}
+    for name, value in named.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} is {value}, which is not a length of time")
+    if bin_s <= 0 or baseline_s <= 0 or repeats < 1:
+        raise ValueError(f"settling needs a positive bin and baseline and at least one pulse, and got "
+                         f"bin_s={bin_s}, baseline_s={baseline_s}, repeats={repeats}")
+    if window_s < 2 * bin_s:
+        raise ValueError(f"settling needs a window of at least two bins, and got window_s={window_s} "
+                         f"against bin_s={bin_s}")
 
 
 def measure(probe: Probe, *, channel: int | None = None, repeats: int = 5,
@@ -358,6 +372,10 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
             if not confirmed:
                 raise ValueError("this is not a simulator, so confirm the probe with --yes after reading the "
                                  "charge it will deliver")
+        if with_settle:
+            kw = {k: v for k, v in (("repeats", settle_repeats), ("window_s", settle_window_s))
+                  if v is not None}
+            check_settle_args(**kw)
         probe = probe_for(device, policy=policy, culture_id=culture_id, health=health, audit=audit,
                           store=store)
         planned = planned_charge_nc(PROBE, repeats, with_settle,
@@ -378,6 +396,8 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
             "declared": declared.as_dict() if declared else None,
             "differences": [d.as_dict() for d in diffs],
             "agrees": bool(declared) and not diffs,
+            "measured_everything_tried": all(measured.value(f"{name}_ms")[0] is not None
+                                             for name in measured.attempted),
             "delivered": {"channel": 0 if channel is None else channel, "pulses": probe.delivered,
                           "charge_nc": round(probe.guard.delivered_charge_nc, 4),
                           "denied": probe.denied, "culture": culture_id,

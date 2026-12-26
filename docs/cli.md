@@ -71,8 +71,9 @@ charge for the day is kept in `OUT/culture-charge.jsonl` (`--out`), the same led
 checks and runs spend one budget between them. `--audit PATH` writes the probe's audit chain to a file,
 the same chain a run writes; the file must not already exist.
 
-`check` also exits 2 when the policy denied every probe pulse, because nothing was measured and a script
-reading the exit code should not read that as a pass.
+`check` also exits 2 when a timing it set out to measure did not come back -- the policy stopped the probe,
+the device refused it, or nothing was visible on the channel -- because a script reading the exit code
+should not read a check that measured less than it tried for as a pass.
 
 ```bash
 cellenv backend check cl --policy lab-policy.json --culture cul_8ff --channel 27 --yes
