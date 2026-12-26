@@ -67,6 +67,12 @@ cellenv run baseline --backend sim -O layout=rig.json       # which the simulato
 | `hex-61` | 61 | 100 um | Hexagonal: six neighbours rather than eight |
 | `probe-32` | 32 | 50 um | A linear shank: one site either side |
 
+Stimulation is capped by the safety envelope, not by the array: a template declares how many channels it may
+touch and a policy can only narrow that, so on `hd-16x16` a run or a check that names channel 200 is refused
+with `CHANNELS: channels out of range` while the template's envelope allows 64. Observation uses every site.
+Widening an envelope is a safety decision, so it is written in the template or the policy on purpose, and a
+template meant for a dense array declares its channel count there.
+
 Geometry decides who hears a pulse, so the same template over the same seed gives different numbers on
 different arrays. That is the point: an analysis that quietly assumes eight neighbours says so when it meets
 a shank. A path in place of a name reads the layout out of a device spec, which is how a run wears the shape
@@ -85,6 +91,13 @@ there. `stim()` raises instead of pretending: the pulses in a recording already 
 says. A template that only observes runs unchanged; one that stimulates stops with that reason. `-O path=`
 takes a recording or a run folder holding one, and `-O channel_count=` names the array's size when the
 recording does not carry a device spec to say it.
+
+A run that asks for longer than the recording covers fails, with the recorded length and the length asked
+for, rather than being answered with silence: a two second recording read as twenty seconds would otherwise
+come out as a tenth of the firing rate and look like an ordinary result. `-O allow_short=true` asks for the
+quiet windows on purpose. `simulated` in the result package is the recorded device's own answer, because a
+replay of a real rig's recording is real data that simply cannot be stimulated; a recording with no device
+spec is not reported as simulated, and `cellenv backend spec replay` says so.
 
 ## Device checks
 

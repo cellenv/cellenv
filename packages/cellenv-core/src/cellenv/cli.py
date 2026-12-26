@@ -565,7 +565,13 @@ def cmd_backend(a) -> int:
     if a.cmd == "spec":
         from .backends import load_backend
         from .device import spec_of
-        dev = load_backend(a.backend).open(**options)
+        # A layout file that is not one, or a recording that is truncated, is the operator's typo and not a
+        # fault of ours: it comes back as a line and exit 2, like any other bad argument.
+        try:
+            dev = load_backend(a.backend).open(**options)
+        except (ValueError, LookupError, OSError) as e:
+            print(f"cellenv: cannot open {a.backend}: {e}", file=sys.stderr)
+            return EXIT_USAGE
         try:
             spec = spec_of(dev)
         finally:
@@ -638,7 +644,7 @@ def cmd_backend(a) -> int:
                                    settle_repeats=a.settle_repeats, settle_window_s=a.settle_window,
                                    policy=policy, culture_id=a.culture, health=a.health, audit=audit,
                                    confirmed=a.yes, store=store)
-    except ValueError as e:
+    except (ValueError, LookupError, OSError) as e:
         print(f"cellenv: {e}", file=sys.stderr)
         return EXIT_USAGE
     finally:

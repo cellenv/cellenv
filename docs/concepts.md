@@ -45,7 +45,10 @@ than about the code, and a template can meet the shape it will run on before it 
 The `replay` backend goes further and hands back a recording as a device. `observe()` returns the spikes the
 recording holds, on the recording's own clock, so an analysis can be run again over the same spikes -- the
 same template, the same result package, with nothing delivered to anything. `stim()` raises rather than
-pretending: the pulses in a recording already went out when it was made ([cli.md](cli.md)).
+pretending: the pulses in a recording already went out when it was made. Asked for more than the recording
+covers, a replay fails the run instead of handing back quiet windows that an analysis cannot tell from real
+ones, and `simulated` in the result package stays the recorded device's own answer, because a replay of a real
+rig's recording is real data that cannot be stimulated ([cli.md](cli.md)).
 
 ### What a device says about itself
 

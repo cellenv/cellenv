@@ -6,8 +6,8 @@ unless realtime=True.
 
 The array is a layout (see `cellenv.layout`), an 8x8 grid at 200 um by default and any of the named shapes
 or a lab's own device spec with `-O layout=...`. Geometry decides who hears a pulse, so a template written
-against eight touching neighbours can be run against a linear shank's two, or a dense array's forty, before
-it meets one.
+against eight touching neighbours can be run against a linear shank's two, or against the same eight at a
+tenth of the pitch on a dense array, before it meets one.
 """
 from __future__ import annotations
 
@@ -43,6 +43,7 @@ class SimDevice:
         self._t0_wall = time.monotonic()
         self._kicks: list[tuple[float, np.ndarray]] = []   # (time, per-channel peak extra rate)
         self._rec_path: str | None = None
+        self._rec_from = 0.0
         self._rec_events: list[tuple[float, int]] = []
         self._rec_stims: list[tuple[float, int]] = []
 
@@ -92,6 +93,7 @@ class SimDevice:
 
     def start_recording(self, path: str) -> None:
         self._rec_path, self._rec_events, self._rec_stims = path, [], []
+        self._rec_from = self._t
 
     def stop_recording(self) -> str | None:
         if not self._rec_path:
@@ -101,9 +103,13 @@ class SimDevice:
         st = np.array(self._rec_stims, dtype=float).reshape(-1, 2)
         # The spec goes in with the spikes: a recording that knows which array it came from can be replayed
         # on that array's geometry instead of on a channel count guessed from what happened to fire.
+        # The stretch of time the recording covers, which the last spike does not say: a quiet channel can
+        # leave seconds of recorded silence at the end, and a replay has to know that silence was recorded
+        # rather than invented.
         np.savez_compressed(path, spike_t=ev[:, 0], spike_ch=ev[:, 1].astype(int),
                             stim_t=st[:, 0], stim_ch=st[:, 1].astype(int),
-                            **{replay.SPEC_KEY: np.array(json.dumps(self.spec().as_dict()))})
+                            **{replay.SPAN_KEY: np.array([self._rec_from, self._t], dtype=float),
+                               replay.SPEC_KEY: np.array(json.dumps(self.spec().as_dict()))})
         self._rec_path = None
         return path
 

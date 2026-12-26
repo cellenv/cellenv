@@ -19,8 +19,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   array it came from.
 - The simulator's `observe()` reports one event per spike, not one per millisecond bin that had any, so
   `counts` and `events` agree and a recording holds every spike of the run it came from.
-
-### Devices
+- A recording now stores the stretch of time it covers, not only its spikes, and a replay asked for more than
+  that fails with the recorded length and the length asked for rather than answering with silence that was
+  never recorded. A replay reports the recorded device's own `simulated`, because a replay of a real
+  recording is real data that simply cannot be stimulated.
 
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`

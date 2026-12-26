@@ -363,7 +363,12 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
         # device says otherwise is exactly the case where a wrong guess delivers into a real culture, and
         # the cost of being wrong the other way is a refusal with --channel and --yes in it.
         simulated = found.is_simulated and bool(getattr(device, "is_simulated", False))
-        if not simulated:
+        # A confirmation is about pulses leaving for a culture, which is a different question from whether
+        # the data is simulated: a replay of a real recording is not simulated and still delivers nothing.
+        # An adapter that does not offer stim at all cannot deliver, so there is nothing to confirm; the
+        # check still runs and still fails on the first probe, with that as the reason.
+        delivers = "stim" in (found.calls or [])
+        if not simulated and delivers:
             # A check delivers real pulses into a real culture. On hardware the channel is the operator's to
             # name -- channel 0 is a default, not a decision -- and the run waits for a yes it can point to.
             if channel is None:

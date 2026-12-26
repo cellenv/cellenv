@@ -85,7 +85,10 @@ connects the device to a lab server.
 An adapter that records what it sees gets a second use for free: `cellenv run --backend replay -O path=...`
 reads a recording back as a device, so an analysis over that session can be run again without the rig. What
 a recording needs for that is spike times and channels under the names `spike_t` and `spike_ch` in an `.npz`,
-and, if it has one, the device spec as JSON under `device_spec`, which is what tells the replay the array.
+and, if it has one, the device spec as JSON under `device_spec`, which is what tells the replay the array and
+whether the data was simulated. Write `recorded_span` as `[from, to]` on the device's clock too: without it a
+replay has to take the last spike as the end, which cuts off recorded silence, and a run asked for longer than
+the recording covers fails rather than answering with silence that was never recorded.
 
 ## Device limits
 

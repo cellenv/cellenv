@@ -14,6 +14,7 @@ with the reason, which is the honest answer.
 from __future__ import annotations
 
 import json
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,8 @@ from ..device import DeviceSpec, SpikeWindow
 from ..envelope import Pulse
 
 SPEC_KEY = "device_spec"    # the device spec a recording carries, as JSON, when it has one
+SPAN_KEY = "recorded_span"  # [from, to] on the device's clock: the stretch the recording actually covers
+EDGE_S = 0.0015             # a window may overrun the recorded end by this much (one bin and a little)
 
 
 class NotARecording(ValueError):
@@ -32,22 +35,29 @@ class CannotStimulate(RuntimeError):
     """A replay has only what was recorded; it cannot deliver a pulse that was never delivered."""
 
 
+class RecordingExhausted(RuntimeError):
+    """A run asked for more than the recording holds, which is a failed run and not a quiet one."""
+
+
 class ReplayDevice:
     """One pass through a recording, as a device.
 
     `observe(d)` returns the spikes the recording holds for the next `d` seconds and moves the clock on,
-    whatever the wall clock does; past the end of the recording the windows come back empty and say so, so
-    a template that asks for more than was recorded gets quiet data rather than a crash. `stim()` raises.
+    whatever the wall clock does; a run that asks for more than the recording holds fails with
+    `RecordingExhausted` rather than being handed silence that was never recorded. `stim()` raises.
     """
-    is_simulated = True      # nothing is delivered to anything, so a check does not ask for a confirmation
-
-    def __init__(self, path: str | Path, *, channel_count: int | None = None, start_s: float | None = None):
+    def __init__(self, path: str | Path, *, channel_count: int | None = None, start_s: float | None = None,
+                 allow_short: bool = False):
         self.path, data = _load(Path(path))
         self.spike_t: np.ndarray = data["spike_t"]
         self.spike_ch: np.ndarray = data["spike_ch"]
         self.stim_t: np.ndarray = data["stim_t"]
         self.stim_ch: np.ndarray = data["stim_ch"]
         self._spec: dict | None = data["spec"]
+        # Two different things: nothing is delivered to anything by a replay, and the data in it may still
+        # have come from a living culture. `is_simulated` answers the second, because that is what a result
+        # package means by it; what a replay cannot do is said by `calls`, which has no "stim".
+        self.is_simulated = bool((self._spec or {}).get("is_simulated", False))
         count = channel_count or (self._spec or {}).get("channel_count")
         # Without a spec the recording says how many channels it saw, not how many the array had: a channel
         # that never fired leaves no trace. It is a floor, and `spec()` says so.
@@ -55,10 +65,17 @@ class ReplayDevice:
         self.channel_count = int(count or (int(self.spike_ch.max()) + 1 if self.spike_ch.size else 1))
         # The recording's own clock, so a replay's times are the recorded times: a device session starts at
         # 0 and so does a replay of one. A recording whose events start before 0 keeps its earliest event.
+        span = data["span"]
         events = [a.min() for a in (self.spike_t, self.stim_t) if a.size]
         earliest = float(min(events)) if events else 0.0
-        self.start_s = min(0.0, earliest) if start_s is None else start_s
-        self.end_s = float(self.spike_t.max()) if self.spike_t.size else self.start_s
+        self.start_s = (span[0] if span is not None else min(0.0, earliest)) if start_s is None else start_s
+        # How far the recording reaches. With a span the recorder wrote, that is the truth, silence at the
+        # end included; without one it is the last spike, which is a floor -- so `spans_recorded` says which,
+        # and a run that reads past it is told rather than handed quiet windows.
+        self.spans_recorded = span is not None
+        last = float(self.spike_t.max()) if self.spike_t.size else self.start_s
+        self.end_s = span[1] if span is not None else last
+        self.allow_short = allow_short
         self._t = self.start_s
         self.exhausted = False
         self._order = np.argsort(self.spike_t, kind="stable")
@@ -75,8 +92,22 @@ class ReplayDevice:
             "went out when it was made. Run the template on a device, or use one that only observes")
 
     def observe(self, duration_s: float) -> SpikeWindow:
-        """The recorded spikes of the next `duration_s`, on the recording's own clock."""
+        """The recorded spikes of the next `duration_s`, on the recording's own clock.
+
+        Past the end of the recording this raises, because quiet windows would come back through the same
+        analysis as a real answer: a two second recording asked for twenty seconds gives a tenth of the
+        firing rate and no sign that anything was wrong. `allow_short=True` returns the quiet windows
+        instead, for a caller that means to read the edge.
+        """
         start, end = self._t, self._t + duration_s
+        if end > self.end_s + EDGE_S and not self.allow_short:
+            self._t = end
+            self.exhausted = True
+            raise RecordingExhausted(
+                f"{self.path.name} holds {self.end_s - self.start_s:.3f} s"
+                f"{'' if self.spans_recorded else ' up to its last spike'} and this run has read to "
+                f"{end - self.start_s:.3f} s. A shorter run would be answered from the recording; the rest "
+                "would be answered with silence that was never recorded")
         lo, hi = np.searchsorted(self._sorted_t, (start, end))
         idx = self._order[lo:hi]
         counts = np.bincount(self.spike_ch[idx].astype(int), minlength=self.channel_count)[:self.channel_count]
@@ -100,6 +131,8 @@ class ReplayDevice:
         out = self._rec_path if self._rec_path.endswith(".npz") else self._rec_path + ".npz"
         payload = {"spike_t": self.spike_t, "spike_ch": self.spike_ch.astype(int),
                    "stim_t": self.stim_t, "stim_ch": self.stim_ch.astype(int)}
+        if self.spans_recorded:
+            payload[SPAN_KEY] = np.array([self.start_s, self.end_s], dtype=float)
         if self._spec is not None:
             payload[SPEC_KEY] = np.array(json.dumps(self._spec))
         np.savez_compressed(out, **payload)
@@ -108,9 +141,11 @@ class ReplayDevice:
 
     def info(self) -> dict:
         return {"backend": "replay", "model": self.model, "source": str(self.path),
-                "channel_count": self.channel_count, "simulated": True,
-                "recorded_s": round(self.end_s - self.start_s, 6), "spikes": int(self.spike_t.size),
-                "pulses": int(self.stim_t.size), "exhausted": self.exhausted}
+                "channel_count": self.channel_count, "simulated": self.is_simulated,
+                "recorded_s": round(self.end_s - self.start_s, 6),
+                "recorded_span_known": self.spans_recorded, "spikes": int(self.spike_t.size),
+                "pulses": int(self.stim_t.size), "played_s": round(max(0.0, self._t - self.start_s), 6),
+                "exhausted": self.exhausted}
 
     @property
     def model(self) -> str:
@@ -123,7 +158,7 @@ class ReplayDevice:
             backend="replay", model=self.model, channel_count=self.channel_count, is_simulated=True,
             electrodes=[], calls=[])
         spec.backend, spec.model = "replay", self.model
-        spec.is_simulated, spec.measured = True, False
+        spec.is_simulated, spec.measured = self.is_simulated, False
         spec.channel_count = self.channel_count
         spec.calls = ["observe", "record", "close"]     # no stim: see CannotStimulate
         spec.round_trip_ms, spec.settle_ms = None, spec.settle_ms if self._spec else None
@@ -135,8 +170,11 @@ class ReplayDevice:
                          "show: nothing here is measured on a device"] if self._spec and spec.settle_ms
                         else []),
                       *( [] if self._spec else
-                         ["the recording carries no device spec, so the layout is unknown and the channel "
-                          "count is what the spikes show, which is a floor"] ),
+                         ["the recording carries no device spec, so the layout is unknown, the channel "
+                          "count is what the spikes show, which is a floor, and whether the data came from "
+                          "a culture or a simulator is not recorded -- it is not reported as simulated"] ),
+                      *( [] if self.spans_recorded else
+                         ["the recording does not say how long it covers, so its end is its last spike"] ),
                       *( ["the channel count comes from the spikes in the recording, so a site that never "
                           "fired is not counted"] if self._counted and self._spec else [] )]
         return spec
@@ -163,15 +201,41 @@ def _load(path: Path) -> tuple[Path, dict]:
             spec = None
             if SPEC_KEY in z:
                 spec = json.loads(str(z[SPEC_KEY]))
-            return path, {"spike_t": np.asarray(z["spike_t"], dtype=float),
-                          "spike_ch": np.asarray(z["spike_ch"], dtype=float),
-                          "stim_t": np.asarray(z["stim_t"], dtype=float) if "stim_t" in z else np.empty(0),
-                          "stim_ch": np.asarray(z["stim_ch"], dtype=float) if "stim_ch" in z else np.empty(0),
-                          "spec": spec}
+            span = None
+            if SPAN_KEY in z:
+                pair = np.asarray(z[SPAN_KEY], dtype=float).reshape(-1)
+                if pair.size != 2 or not np.isfinite(pair).all() or pair[1] < pair[0]:
+                    raise NotARecording(f"{path} has a {SPAN_KEY} that is not a [from, to] pair: {list(pair)}")
+                span = (float(pair[0]), float(pair[1]))
+            out = {"spike_t": np.asarray(z["spike_t"], dtype=float),
+                   "spike_ch": np.asarray(z["spike_ch"], dtype=float),
+                   "stim_t": np.asarray(z["stim_t"], dtype=float) if "stim_t" in z else np.empty(0),
+                   "stim_ch": np.asarray(z["stim_ch"], dtype=float) if "stim_ch" in z else np.empty(0),
+                   "spec": spec, "span": span}
+            _check(path, out)
+            return path, out
     except NotARecording:
         raise
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
         raise NotARecording(f"{path} could not be read as a recording: {e}") from None
+
+
+def _check(path: Path, data: dict) -> None:
+    """A recording is checked when it is opened, not halfway through a run that is already going."""
+    for ts, chs, what in (("spike_t", "spike_ch", "spike"), ("stim_t", "stim_ch", "pulse")):
+        t_arr, c_arr = data[ts], data[chs]
+        if t_arr.ndim != 1 or c_arr.ndim != 1:
+            raise NotARecording(f"{path} stores {what} times and channels as arrays of more than one "
+                                f"dimension; cellenv writes one value per {what}")
+        if t_arr.size != c_arr.size:
+            raise NotARecording(f"{path} has {t_arr.size} {what} time(s) and {c_arr.size} channel(s); "
+                                f"every {what} needs both")
+        if t_arr.size and not np.isfinite(t_arr).all():
+            raise NotARecording(f"{path} has {what} times that are not numbers (nan or inf), so no window "
+                                "of it can be read")
+        if c_arr.size and (not np.isfinite(c_arr).all() or (c_arr < 0).any()
+                           or (c_arr != np.floor(c_arr)).any()):
+            raise NotARecording(f"{path} has {what} channels that are not whole numbers from 0 upwards")
 
 
 class ReplayBackend:

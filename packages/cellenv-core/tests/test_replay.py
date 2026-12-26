@@ -9,19 +9,19 @@ import pytest
 
 from cellenv import calibration, cli
 from cellenv.backends import load_backend
-from cellenv.backends.replay import CannotStimulate, NotARecording, ReplayDevice
+from cellenv.backends.replay import CannotStimulate, NotARecording, RecordingExhausted, ReplayDevice
 from cellenv.backends.sim import SimDevice
 from cellenv.envelope import Pulse
 
 PULSE = Pulse(width_us=200, amplitude_ua=1.0)
 
 
-def _recording(tmp_path, *, layout="grid-8x8", seed=2, stims=2) -> tuple[str, SimDevice, list]:
+def _recording(tmp_path, *, layout="grid-8x8", seed=2, stims=2, windows=6) -> tuple[str, SimDevice, list]:
     """A short recording from the simulator, and the spikes it holds, for comparing a replay against."""
     dev = SimDevice(seed=seed, layout=layout)
     dev.start_recording(str(tmp_path / "spikes"))
     seen = []
-    for i in range(6):
+    for i in range(windows):
         if i < stims:
             dev.stim([0], PULSE)
         seen.append(dev.observe(0.1))
@@ -50,12 +50,98 @@ def test_a_window_holds_the_events_of_that_window_and_the_clock_moves_with_it(tm
     assert rep.now() == pytest.approx(w.end_s)
 
 
-def test_asking_for_more_than_was_recorded_gives_quiet_windows_and_says_so(tmp_path):
+def test_asking_for_more_than_was_recorded_fails_rather_than_answering_with_silence(tmp_path):
+    """Quiet windows would come back through the analysis looking exactly like a real low firing rate."""
     path, _, _ = _recording(tmp_path)
     rep = ReplayDevice(path)
-    rep.observe(10.0)
+    with pytest.raises(RecordingExhausted, match=r"read to 10\.000 s"):
+        rep.observe(10.0)
     assert rep.exhausted and rep.info()["exhausted"] is True
-    assert int(rep.observe(1.0).counts.sum()) == 0          # past the end, and not a crash
+
+
+def test_the_quiet_windows_past_the_end_can_be_asked_for_on_purpose(tmp_path):
+    path, _, _ = _recording(tmp_path)
+    rep = ReplayDevice(path, allow_short=True)
+    rep.observe(10.0)
+    assert int(rep.observe(1.0).counts.sum()) == 0          # past the end, and asked for
+
+
+def test_a_recording_covers_the_silence_at_its_end_too(tmp_path):
+    """The last spike is not the end of a recording: a quiet stretch was recorded, not missing."""
+    dev = SimDevice(seed=3)
+    dev.start_recording(str(tmp_path / "spikes"))
+    dev.observe(1.0)
+    last = float(max(t for t, _ in dev._rec_events))
+    dev.base = dev.base * 0.0                                # nothing fires for the rest of the recording
+    dev.observe(1.0)
+    path = dev.stop_recording()
+
+    rep = ReplayDevice(path)
+    assert rep.spans_recorded and rep.info()["recorded_span_known"] is True
+    assert rep.end_s == pytest.approx(2.0, abs=1e-6) and last < 1.5
+    rep.observe(1.9)                                         # inside the recording, silence included
+    assert not rep.exhausted
+
+
+def test_a_run_longer_than_the_recording_fails_with_both_lengths(tmp_path, capsys):
+    path, _, _ = _recording(tmp_path)                        # 0.6 s
+    code = cli.main(["run", "baseline", "-p", '{"duration_s": 20.0}', "--backend", "replay",
+                     "-O", f"path={path}", "--out", str(tmp_path / "runs")])
+    out = capsys.readouterr().out
+    assert code != 0 and "FAILED" in out
+    assert "holds 0.600 s" in out and "silence that was never recorded" in out
+
+
+def test_a_replay_of_a_real_recording_is_not_reported_as_simulated(tmp_path):
+    """Nothing is delivered either way; whether the data came from a culture is a different question."""
+    path, _, _ = _recording(tmp_path)
+    with np.load(path, allow_pickle=False) as z:
+        payload = {k: z[k] for k in z.files}
+    spec = json.loads(str(payload["device_spec"]))
+    spec["is_simulated"], spec["model"] = False, "real-rig/1"
+    payload["device_spec"] = np.array(json.dumps(spec))
+    np.savez_compressed(path, **payload)
+
+    rep = ReplayDevice(path)
+    assert rep.is_simulated is False and rep.info()["simulated"] is False
+    assert rep.spec().is_simulated is False
+    assert "stim" not in rep.spec().calls                    # what a replay cannot do is said here
+    report = calibration.check("replay", options={"path": path}, with_settle=False)
+    assert report["delivered"]["pulses"] == 0                # and so it still needs no --channel or --yes
+
+
+def test_a_recording_with_no_spec_is_not_claimed_to_be_simulated_either(tmp_path):
+    path = tmp_path / "bare.npz"
+    np.savez_compressed(path, spike_t=np.array([0.1]), spike_ch=np.array([0]))
+    rep = ReplayDevice(path)
+    assert rep.is_simulated is False
+    assert any("not recorded" in n for n in rep.spec().notes)
+
+
+@pytest.mark.parametrize(("payload", "message"), [
+    ({"spike_t": np.array([0.1, 0.2]), "spike_ch": np.array([0])}, "every spike needs both"),
+    ({"spike_t": np.array([0.1, np.nan]), "spike_ch": np.array([0, 1])}, "not numbers"),
+    ({"spike_t": np.array([0.1]), "spike_ch": np.array([-2])}, "whole numbers from 0"),
+    ({"spike_t": np.array([0.1]), "spike_ch": np.array([0.5])}, "whole numbers from 0"),
+    ({"spike_t": np.array([0.1]), "spike_ch": np.array([0]),
+      "recorded_span": np.array([2.0, 1.0])}, "not a \\[from, to\\] pair"),
+])
+def test_a_recording_that_cannot_be_read_is_refused_when_it_is_opened(tmp_path, payload, message):
+    """Found at the door, not halfway through a run that is already going."""
+    path = tmp_path / "bad.npz"
+    np.savez_compressed(path, **payload)
+    with pytest.raises(NotARecording, match=message):
+        ReplayDevice(path)
+
+
+def test_a_truncated_recording_is_a_message_and_not_a_traceback(tmp_path, capsys):
+    path, _, _ = _recording(tmp_path)
+    data = Path(path).read_bytes()
+    Path(path).write_bytes(data[:len(data) // 2])
+    with pytest.raises(NotARecording, match="could not be read as a recording"):
+        ReplayDevice(path)
+    assert cli.main(["backend", "spec", "replay", "-O", f"path={path}"]) == 2
+    assert "cannot open replay" in capsys.readouterr().err
 
 
 def test_a_replay_refuses_to_stimulate_and_says_what_it_has_instead(tmp_path):
@@ -84,12 +170,12 @@ def test_a_replay_says_which_device_the_recording_came_from(tmp_path):
 def test_a_recording_without_a_spec_counts_the_channels_it_saw_and_calls_that_a_floor(tmp_path):
     path = tmp_path / "bare.npz"
     np.savez_compressed(path, spike_t=np.array([0.1, 0.2, 0.3]), spike_ch=np.array([0, 3, 3]))
-    rep = ReplayDevice(path)
+    rep = ReplayDevice(path, allow_short=True)   # its end is its last spike, so read a little past it
     assert rep.channel_count == 4                             # 0 to 3; a site that never fired is not there
     spec = rep.spec()
     assert spec.electrodes == [] and spec.settle_ms is None
     assert any("layout is unknown" in n and "floor" in n for n in spec.notes)
-    assert int(rep.observe(1.0).counts.sum()) == 3
+    assert int(rep.observe(0.4).counts.sum()) == 3
 
 
 def test_a_channel_count_can_be_given_when_the_recording_does_not_know_it(tmp_path):
@@ -162,7 +248,7 @@ def test_the_same_analysis_over_the_same_recording_gives_the_same_answer(tmp_pat
 
 
 def test_a_template_that_stimulates_fails_on_a_replay_with_the_reason(tmp_path, capsys):
-    path, _, _ = _recording(tmp_path)
+    path, _, _ = _recording(tmp_path, windows=120)           # long enough that the baseline is not the fault
     cli.main(["run", "stim_response", "-p", '{"channels":[0],"trials":2}', "--backend", "replay",
               "-O", f"path={path}", "--out", str(tmp_path / "runs")])
     out = capsys.readouterr().out

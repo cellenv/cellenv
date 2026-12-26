@@ -146,3 +146,13 @@ def test_a_run_on_another_array_records_that_array(tmp_path, capsys):
                      "-O", "layout=probe-32", "--out", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "32 values" in out
+
+
+def test_a_dense_array_still_stimulates_only_what_the_envelope_allows(tmp_path, capsys):
+    """Documented in docs/cli.md: the array decides who hears a pulse, the envelope who may be given one."""
+    code = cli.main(["run", "stim_response", "-p", '{"channels":[200],"trials":1}', "--backend", "sim",
+                     "-O", "layout=hd-16x16", "--out", str(tmp_path / "runs")])
+    seen = capsys.readouterr()
+    assert code != 0                                           # 256 sites, and an envelope of 64 channels
+    assert "channels out of range" in seen.out + seen.err
+    assert SimDevice(layout="hd-16x16").channel_count == 256   # all of which can be observed
