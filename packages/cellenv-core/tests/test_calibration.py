@@ -10,6 +10,7 @@ from cellenv import calibration, cli
 from cellenv.backends.sim import SimDevice
 from cellenv.device import DeviceSpec, Electrode, grid_electrodes, spec_of
 from cellenv.envelope import Envelope, Pulse, verify_chain
+from cellenv.layout import Layout
 
 
 def test_a_grid_is_numbered_row_by_row_and_knows_its_pitch():
@@ -305,10 +306,7 @@ def test_a_lab_policy_can_only_narrow_what_a_check_may_deliver():
 
 
 def test_a_device_with_fewer_channels_than_the_policy_narrows_it_rather_than_denying_everything():
-    class Small(SimDevice):
-        channel_count = 4
-
-    probe = calibration.probe_for(Small())
+    probe = calibration.probe_for(SimDevice(layout=Layout("tiny", tuple(grid_electrodes(2, 2, 200.0)))))
     assert probe.guard.policy.channel_count == 4
 
 

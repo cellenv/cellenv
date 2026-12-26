@@ -1,0 +1,186 @@
+"""The replay adapter: a recording handed back as a device."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from cellenv import calibration, cli
+from cellenv.backends import load_backend
+from cellenv.backends.replay import CannotStimulate, NotARecording, ReplayDevice
+from cellenv.backends.sim import SimDevice
+from cellenv.envelope import Pulse
+
+PULSE = Pulse(width_us=200, amplitude_ua=1.0)
+
+
+def _recording(tmp_path, *, layout="grid-8x8", seed=2, stims=2) -> tuple[str, SimDevice, list]:
+    """A short recording from the simulator, and the spikes it holds, for comparing a replay against."""
+    dev = SimDevice(seed=seed, layout=layout)
+    dev.start_recording(str(tmp_path / "spikes"))
+    seen = []
+    for i in range(6):
+        if i < stims:
+            dev.stim([0], PULSE)
+        seen.append(dev.observe(0.1))
+    path = dev.stop_recording()
+    return path, dev, seen
+
+
+def test_a_replay_hands_back_the_spikes_that_were_recorded(tmp_path):
+    path, _, seen = _recording(tmp_path)
+    rep = ReplayDevice(path)
+    assert rep.start_s == 0.0                                 # the recording's own clock, as the device had it
+    counts = np.zeros(rep.channel_count)
+    for _ in range(6):
+        counts += rep.observe(0.1).counts
+    assert list(counts) == list(sum(w.counts for w in seen))   # the same spikes, on the same channels
+    assert rep.now() >= rep.end_s
+
+
+def test_a_window_holds_the_events_of_that_window_and_the_clock_moves_with_it(tmp_path):
+    path, _, _ = _recording(tmp_path)
+    rep = ReplayDevice(path)
+    w = rep.observe(0.25)
+    assert w.start_s == pytest.approx(rep.start_s) and w.end_s == pytest.approx(rep.start_s + 0.25)
+    assert all(w.start_s <= t < w.end_s for t, _ in w.events)
+    assert int(w.counts.sum()) == len(w.events)
+    assert rep.now() == pytest.approx(w.end_s)
+
+
+def test_asking_for_more_than_was_recorded_gives_quiet_windows_and_says_so(tmp_path):
+    path, _, _ = _recording(tmp_path)
+    rep = ReplayDevice(path)
+    rep.observe(10.0)
+    assert rep.exhausted and rep.info()["exhausted"] is True
+    assert int(rep.observe(1.0).counts.sum()) == 0          # past the end, and not a crash
+
+
+def test_a_replay_refuses_to_stimulate_and_says_what_it_has_instead(tmp_path):
+    path, _, _ = _recording(tmp_path, stims=1)
+    rep = ReplayDevice(path)
+    with pytest.raises(CannotStimulate, match="cannot stimulate"):
+        rep.stim([0], PULSE)
+    with pytest.raises(CannotStimulate, match="1 pulse went out"):
+        rep.stim([0], PULSE)
+    assert rep.pulses() == [(0.0, 0)]
+
+
+def test_a_replay_says_which_device_the_recording_came_from(tmp_path):
+    path, dev, _ = _recording(tmp_path, layout="hex-61")
+    spec = ReplayDevice(path).spec()
+    assert spec.backend == "replay"
+    assert spec.model == "cellenv-replay/1 of cellenv-poisson-hex-61/1"
+    assert spec.channel_count == 61
+    assert spec.electrodes == dev.spec().electrodes           # the array it was recorded on
+    assert spec.calls == ["observe", "record", "close"]       # and no stim, because it cannot
+    assert spec.is_simulated and not spec.measured
+    assert any("cannot" in n for n in spec.notes)
+    assert any("not something a replay can show" in n for n in spec.notes)
+
+
+def test_a_recording_without_a_spec_counts_the_channels_it_saw_and_calls_that_a_floor(tmp_path):
+    path = tmp_path / "bare.npz"
+    np.savez_compressed(path, spike_t=np.array([0.1, 0.2, 0.3]), spike_ch=np.array([0, 3, 3]))
+    rep = ReplayDevice(path)
+    assert rep.channel_count == 4                             # 0 to 3; a site that never fired is not there
+    spec = rep.spec()
+    assert spec.electrodes == [] and spec.settle_ms is None
+    assert any("layout is unknown" in n and "floor" in n for n in spec.notes)
+    assert int(rep.observe(1.0).counts.sum()) == 3
+
+
+def test_a_channel_count_can_be_given_when_the_recording_does_not_know_it(tmp_path):
+    path = tmp_path / "bare.npz"
+    np.savez_compressed(path, spike_t=np.array([0.1]), spike_ch=np.array([2]))
+    assert ReplayDevice(path, channel_count=64).channel_count == 64
+
+
+def test_a_copy_of_a_recording_is_a_copy_spec_and_all(tmp_path):
+    path, _, _ = _recording(tmp_path, layout="mea-60")
+    rep = ReplayDevice(path)
+    rep.start_recording(str(tmp_path / "copy"))
+    rep.observe(0.3)
+    copied = rep.stop_recording()
+    again = ReplayDevice(copied)
+    assert again.spec().model == rep.spec().model
+    assert again.channel_count == 60
+    assert np.array_equal(again.spike_t, rep.spike_t)
+
+
+@pytest.mark.parametrize(("make", "message"), [
+    (lambda p: p / "nope.npz", "no recording at"),
+    (lambda p: p, "holds no .npz recording"),
+])
+def test_what_is_not_a_recording_is_said_to_be_not_a_recording(tmp_path, make, message):
+    with pytest.raises(NotARecording, match=message):
+        ReplayDevice(make(tmp_path))
+
+
+def test_an_npz_without_spikes_is_not_a_cellenv_recording(tmp_path):
+    path = tmp_path / "other.npz"
+    np.savez_compressed(path, something_else=np.arange(3))
+    with pytest.raises(NotARecording, match="no spike_t"):
+        ReplayDevice(path)
+
+
+def test_a_run_folder_with_a_recording_in_it_can_be_opened_by_folder(tmp_path):
+    _recording(tmp_path)
+    rep = ReplayDevice(tmp_path)
+    assert rep.path.name == "spikes.npz"
+    assert rep.spike_t.size > 0
+
+
+def test_the_backend_asks_for_the_recording_it_needs():
+    with pytest.raises(NotARecording, match="-O path="):
+        load_backend("replay").open()
+
+
+# ---------- what a replay is for ----------
+
+def test_the_same_analysis_over_the_same_recording_gives_the_same_answer(tmp_path, capsys):
+    """A result that can be had again from the recording is a result someone else can check."""
+    dev = SimDevice(seed=9)
+    dev.start_recording(str(tmp_path / "spikes"))
+    for _ in range(10):
+        dev.observe(0.1)
+    path = dev.stop_recording()
+
+    summaries = []
+    for i in range(2):
+        assert cli.main(["run", "baseline", "-p", '{"duration_s": 1.0}', "--backend", "replay",
+                         "-O", f"path={path}", "--out", str(tmp_path / f"runs{i}"), "--json"]) == 0
+        done = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        result = json.loads((Path(done["output"]) / "cellenv_result.json").read_text())
+        summaries.append(result["summary"])
+    first, second = summaries
+    assert first["per_channel_hz"] == second["per_channel_hz"]
+    assert first["mean_rate_hz"] == second["mean_rate_hz"]
+    assert first["active_channels"] > 0
+
+
+def test_a_template_that_stimulates_fails_on_a_replay_with_the_reason(tmp_path, capsys):
+    path, _, _ = _recording(tmp_path)
+    cli.main(["run", "stim_response", "-p", '{"channels":[0],"trials":2}', "--backend", "replay",
+              "-O", f"path={path}", "--out", str(tmp_path / "runs")])
+    out = capsys.readouterr().out
+    assert "FAILED" in out and "cannot stimulate" in out
+
+
+def test_a_check_of_a_replay_reports_what_it_is_and_measures_nothing(tmp_path, capsys):
+    path, _, _ = _recording(tmp_path)
+    code = cli.main(["backend", "check", "replay", "-O", f"path={path}", "--no-settle"])
+    out = capsys.readouterr().out
+    assert code == 2                                    # nothing could be measured, so this is not a pass
+    assert "observe, record, close" in out
+    assert "round trip not measured" in out
+    assert "cannot stimulate" in out
+
+
+def test_a_replay_delivers_nothing_so_a_check_needs_no_confirmation(tmp_path):
+    path, _, _ = _recording(tmp_path)
+    report = calibration.check("replay", options={"path": path}, with_settle=False)
+    assert report["delivered"]["pulses"] == 0
+    assert report["spec"]["is_simulated"] is True

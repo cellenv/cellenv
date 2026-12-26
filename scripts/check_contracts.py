@@ -50,6 +50,7 @@ PUBLIC_MODULES = (
     "cellenv",
     "cellenv.template",
     "cellenv.device",
+    "cellenv.layout",
     "cellenv.runner",
     "cellenv.client",
     "cellenv.backends",

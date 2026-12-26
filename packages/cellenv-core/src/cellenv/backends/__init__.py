@@ -10,6 +10,9 @@ def load_backend(name: str, **kwargs) -> Backend:
     if name == "sim":
         from .sim import SimBackend
         return SimBackend(**kwargs)
+    if name == "replay":
+        from .replay import ReplayBackend
+        return ReplayBackend(**kwargs)
     for ep in entry_points(group="cellenv.backends"):
         if ep.name == name:
             return ep.load()(**kwargs)

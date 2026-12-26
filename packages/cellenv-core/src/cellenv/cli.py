@@ -212,7 +212,14 @@ def cmd_run(a) -> int:
         backend = load_backend(a.backend)
     except LookupError as e:
         raise UsageError(str(e)) from None
-    opts = {"seed": a.seed} if a.seed is not None and a.backend == "sim" else {}
+    opts = dict(a.option or [])
+    for k, v in list(opts.items()):
+        try:
+            opts[k] = json.loads(v)
+        except ValueError:
+            pass
+    if a.seed is not None and a.backend == "sim":
+        opts["seed"] = a.seed
     policy = _load_policy(a.policy)
     capped = policy is not None and policy.max_charge_per_culture_day_nc is not None
     # A daily cap is about a culture, so it has to outlive this process. Without a name there is no culture
@@ -825,6 +832,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("template")
     r.add_argument("--backend", default="sim", help="device backend (default sim; adapters add more, e.g. cl)")
     r.add_argument("--seed", type=int, help="simulator seed, for reproducible runs")
+    r.add_argument("-O", "--option", action="append", type=_kv, metavar="KEY=VALUE",
+                   help="option passed to the adapter when the device is opened, e.g. -O layout=hex-61 "
+                        "for the simulator or -O path=run/spikes.npz for replay")
     r.add_argument("--policy", help="lab policy JSON (cellenv-envelope/1), intersected with the template's envelope")
     r.add_argument("--health", type=float, default=1.0, help="culture health score 0-1; policies narrow limits as it drops")
     r.add_argument("--culture", default=UNNAMED_CULTURE,
