@@ -13,6 +13,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   while the run's closing baseline is being recorded cuts that recording short and keeps what it measured, so
   the run still completes.
 
+### Runner
+
+- **A template's process is kept small.** It starts in a scratch folder of its own, removed when the run ends, so
+  what a template writes without saying where no longer lands in the result folder or wherever the server was
+  started. It runs under limits on address space (4 GiB), open files (256), file size (8 GiB) and core dumps, set
+  by the process on itself before the template is loaded, as hard limits, so the template cannot raise them again
+  and never above what the agent itself was given; `LocalRunner(isolation_limits=Limits(...))` changes them. A
+  template that takes more than its limit fails its own run and leaves the gateway and the other runs as they
+  were. Not every system sets every limit: Windows has none of this, and macOS refuses to cap address space, so
+  a memory limit is asked for there as a limit on the heap instead. What a system would not set is named in the
+  lab's log when a run starts, and `isolation.unsupported_limits()` answers it without starting a run.
+- What a template prints to stderr now stays with its process instead of going to the lab's log, and the end of it
+  is quoted in the record when the template crashes, so a crash says what the template was doing.
+
 ### Agent protocol
 
 - **The gateway can sign what it tells a device to do.** With `CELLENV_GATEWAY_KEY` on the server and the same key

@@ -81,6 +81,21 @@ over a pipe, and the runner decides and records. The results, events and audit l
 | Template hangs or computes for minutes | A cancel waits for its next call | A cancel or an expired lease ends it at once, unless the device is in the middle of a call |
 | Template crashes the interpreter | The run is closed by `cellenv recover` | `FAILED` with `TEMPLATE_CRASHED`, and the runner goes on |
 | `CELLENV_*` environment variables (keys, tokens) | Readable | Not passed on |
+| Template writes a file without saying where | Lands beside the results, or wherever the server was started | Lands in a scratch folder of its own, removed with the process |
+| Template allocates far more memory than a run needs | The machine, the gateway and the other runs feel it | The run fails on its own limit; nothing else changes |
+| Template prints a page of its own debugging | Goes into the lab's log | Stays with its process; the end of it is quoted if it crashes |
+
+A template's process runs under limits on memory (4 GiB), open files (256), file size (8 GiB) and core dumps.
+The process sets them on itself before the template is loaded, as hard limits, so the template cannot raise them
+again, and never above what the agent itself was given. `LocalRunner(isolation_limits=Limits(...))` changes them.
+
+Not every system sets every limit. Windows has none of this. macOS refuses to cap address space, so a memory
+limit is asked for there as a limit on the heap, which is as close as it gets; where even that is refused the
+run still goes ahead and the lab's log says which limit was left to the machine.
+`cellenv.isolation.unsupported_limits()` answers the same question without starting a run.
+
+The limits bound a mistake rather than stop an attacker: nothing here keeps a template off the network or away
+from that user's files.
 
 A cancel ends the template's process without running its `finally` blocks. Each call costs up to about a
 millisecond more on the simulator, and starting the process a few tenths of a second.

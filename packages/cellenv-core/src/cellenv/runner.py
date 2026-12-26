@@ -15,7 +15,7 @@ from cellenv_envelope.audit import GENESIS as _GENESIS
 from . import provenance
 from .device import Backend, Device, SpikeWindow, merge_windows
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
-from .isolation import TemplateError, run_isolated, target_of
+from .isolation import Limits, TemplateError, run_isolated, target_of
 from .template import _NOTHING_LEFT, MAX_STOP_S, Cancelled, RunContext, Template, firing_stats
 from .terms import describe_culture
 
@@ -56,11 +56,13 @@ class LocalRunner:
     def __init__(self, backend: Backend, out_root: str = "cellenv-runs", device_options: dict | None = None,
                  policy: Envelope | None = None, culture_id: str = "unassigned", health: float = 1.0,
                  store: CultureStore | None = None, audit_key: bytes | None = None, isolate: bool = False,
-                 culture_info: dict | None = None, max_stop_s: float = MAX_STOP_S):
+                 culture_info: dict | None = None, max_stop_s: float = MAX_STOP_S,
+                 isolation_limits: Limits | None = None):
         """`isolate` runs each template in a process of its own, without the device or the guard in reach
         (`cellenv.isolation`). `culture_info` says what is in the dish (`cellenv.terms.describe_culture`); it goes
         into the result and takes no part in what the guard decides. `max_stop_s` is the longest a stop may
-        take: no observation runs longer than this without looking at `should_stop` again."""
+        take: no observation runs longer than this without looking at `should_stop` again. `isolation_limits`
+        is what such a process may use (`cellenv.isolation.Limits`); the defaults apply when it is not given."""
         self.backend, self.out_root = backend, Path(out_root)
         self.device_options = device_options or {}
         self.queue: list[Job] = []
@@ -70,6 +72,7 @@ class LocalRunner:
         self.store = store if store is not None else CultureStore()
         self.audit_key = audit_key
         self.isolate = isolate
+        self.isolation_limits = isolation_limits or Limits()
         self.culture_info = describe_culture(**culture_info) if culture_info else None
         if not max_stop_s > 0:
             raise ValueError(f"max_stop_s must be more than 0, got {max_stop_s}")
@@ -204,7 +207,7 @@ class LocalRunner:
                     recording = True
                 pre = firing_stats(ctx.observe(cfg.baseline_s)) if cfg.baseline_s else None
                 if self._isolated(tpl):
-                    result = run_isolated(tpl, cfg.model_dump(mode="json"), ctx)
+                    result = run_isolated(tpl, cfg.model_dump(mode="json"), ctx, self.isolation_limits)
                 else:
                     result = tpl().run(ctx)
                 json.dumps(result)                  # a summary that cannot be written fails here, not at the end

@@ -607,7 +607,8 @@
          "audit_key?",
          "isolate?",
          "culture_info?",
-         "max_stop_s?"
+         "max_stop_s?",
+         "isolation_limits?"
         ]
        },
        "policy_for": {
@@ -1192,7 +1193,8 @@
          "audit_key?",
          "isolate?",
          "culture_info?",
-         "max_stop_s?"
+         "max_stop_s?",
+         "isolation_limits?"
         ]
        },
        "policy_for": {
