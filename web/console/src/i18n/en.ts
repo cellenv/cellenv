@@ -19,6 +19,7 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   NO_ELIGIBLE_CULTURE: { text: 'No culture is available for this experiment.', fix: 'Ask an operator to register a culture.' },
   HW_REJECTED: { text: 'The device agent rejected it in its own check.', fix: 'Check the device limits.' },
   TEMPLATE_MISMATCH: { text: 'The device agent does not have this template version.', fix: 'Update the agent.' },
+  SIGNATURE_INVALID: { text: 'The device agent could not check the signature on the assignment from the gateway.', fix: 'Give the server (CELLENV_GATEWAY_KEY) and the agent the same gateway key.' },
   CULTURE_DEGRADED: { text: 'The culture health score is below 0.5, so it takes no experiments.', fix: 'Pick another culture or ask the lab to check it.' },
   TEMPLATE_HELD: { text: 'An earlier run left this culture much less active, so this template is on hold for it.', fix: 'An operator checks the culture and releases the hold.' },
   LEASE_EXPIRED: { text: 'The reserved time ran out and the device stopped by itself.', fix: 'Reduce the trials or reserve more time.' },

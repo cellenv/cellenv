@@ -215,3 +215,58 @@ def test_a_heartbeat_says_what_the_agent_is_doing_and_how_much_is_waiting_to_be_
 
     beat = ws.of_type("heartbeat")[0]
     assert (beat["state"], beat["outbox"]) == (state, 1)
+
+
+# ---------- an assignment is only run if the gateway signed it ----------
+
+def signing_agent(tmp_path, keys=(b"lab-key",)):
+    a, ws = make_agent(tmp_path)
+    a.cfg.gateway_keys = list(keys)
+    return a, ws
+
+
+def test_an_unsigned_assignment_is_refused_and_nothing_is_run(tmp_path):
+    from cellenv_protocol import sign_message
+    a, ws = signing_agent(tmp_path)
+    a._handle(assign(version=version_of("stim_response")))
+    assert [m["code"] for m in ws.of_type("reject")] == ["SIGNATURE_INVALID"]
+    assert a._current is None and not ws.of_type("ack")
+    signed = sign_message(assign(version=version_of("stim_response")), b"lab-key")
+    a._handle(signed)
+    assert a._current is not None            # the same assignment, signed, is taken
+
+
+def test_an_assignment_signed_with_another_key_is_refused(tmp_path):
+    from cellenv_protocol import sign_message
+    a, ws = signing_agent(tmp_path)
+    a._handle(sign_message(assign(version=version_of("stim_response")), b"someone-elses-key"))
+    rejects = ws.of_type("reject")
+    assert [m["code"] for m in rejects] == ["SIGNATURE_INVALID"] and a._current is None
+    assert "not a key this agent holds" in rejects[0]["reason"]
+
+
+def test_an_unsigned_cancel_does_not_stop_a_run(tmp_path):
+    """Otherwise anything able to reach the socket could end someone's experiment."""
+    from cellenv_protocol import sign_message
+    a, _ws = signing_agent(tmp_path)
+    a._handle(sign_message(assign(version=version_of("stim_response")), b"lab-key"))
+    cur = a._current
+    a._handle({"type": "cancel", "run_id": "run-1", "reason": "stop"})
+    assert not cur["cancel"].is_set()
+    a._handle(sign_message({"type": "cancel", "run_id": "run-1", "reason": "stop"}, b"lab-key"))
+    assert cur["cancel"].is_set()
+
+
+def test_an_agent_with_no_gateway_key_works_as_before(tmp_path):
+    a, ws = make_agent(tmp_path)
+    a._handle(assign(version=version_of("stim_response")))
+    assert a._current is not None and not ws.of_type("reject")
+
+
+def test_hello_says_whether_this_agent_runs_signed_assignments_only(tmp_path):
+    from cellenv_protocol import gateway_key_id
+    a, _ = make_agent(tmp_path)
+    assert a.hello()["requires_signed"] is False and a.hello()["gateway_key_ids"] == []
+    a.cfg.gateway_keys = [b"lab-key"]
+    assert a.hello()["requires_signed"] is True
+    assert a.hello()["gateway_key_ids"] == [gateway_key_id(b"lab-key")]

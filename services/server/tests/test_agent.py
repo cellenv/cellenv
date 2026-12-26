@@ -9,6 +9,7 @@ import httpx
 import pytest
 import uvicorn
 
+from cellenv_protocol import gateway_key_id
 from cellenv_protocol.agent import Agent, AgentConfig
 from cellenv_protocol.limits import default_limits
 from cellenv_server.core.config import Settings
@@ -235,5 +236,63 @@ def test_an_agent_whose_signatures_cannot_be_checked_gets_no_work(server, tmp_pa
         time.sleep(1)
         job = c.get(f"/api/v1/jobs/{r.json()['id']}").json()
         assert job["state"] == "QUEUED" and not list((tmp_path / "agent").rglob("audit.jsonl"))
+    finally:
+        agent.stop()
+
+
+@pytest.mark.parametrize("server", [{"gateway_key": "lab-gateway-key"}], indirect=True)
+def test_an_agent_given_the_gateway_key_runs_what_the_gateway_signed(server, tmp_path):
+    c = httpx.Client(base_url=server)
+    dev = c.post("/api/v1/devices", json={"name": "CL1-A", "kind": "cl1"}).json()
+    c.post("/api/v1/cultures", json={"label": "C-07", "device": "CL1-A"})
+    agent = start_agent(server, dev["token"], tmp_path, gateway_keys=[b"lab-gateway-key"])
+    try:
+        wait_for(lambda: c.get("/api/v1/devices").json()[1]["status"] == "online")
+        r = c.post("/api/v1/jobs", headers={"Idempotency-Key": uuid.uuid4().hex},
+                   json={"template": "stim_response", "device": "CL1-A", "culture": "C-07",
+                         "params": {"channels": [27], "trials": 3, "baseline_s": 1}})
+        jid = r.json()["id"]
+        job = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{jid}").json())["state"] in ("COMPLETED", "FAILED") and j)
+        assert job["state"] == "COMPLETED", job["error"]
+        env = c.get("/api/v1/environment").json()
+        assert env["gateway_key_id"] == gateway_key_id(b"lab-gateway-key")      # the operator can compare the two
+    finally:
+        agent.stop()
+
+
+@pytest.mark.parametrize("server", [{"gateway_key": "lab-gateway-key"}], indirect=True)
+def test_an_agent_holding_another_gateway_key_turns_every_assignment_down(server, tmp_path):
+    """The run ends as refused rather than waiting out its lease, and the culture is never stimulated."""
+    c = httpx.Client(base_url=server)
+    dev = c.post("/api/v1/devices", json={"name": "CL1-A", "kind": "cl1"}).json()
+    c.post("/api/v1/cultures", json={"label": "C-07", "device": "CL1-A"})
+    agent = start_agent(server, dev["token"], tmp_path, gateway_keys=[b"someone-elses-key"])
+    try:
+        wait_for(lambda: c.get("/api/v1/devices").json()[1]["status"] == "online")
+        r = c.post("/api/v1/jobs", headers={"Idempotency-Key": uuid.uuid4().hex},
+                   json={"template": "stim_response", "device": "CL1-A", "culture": "C-07",
+                         "params": {"channels": [27], "trials": 3, "baseline_s": 1}})
+        jid = r.json()["id"]
+        job = wait_for(lambda: (j := c.get(f"/api/v1/jobs/{jid}").json())["state"] in ("REJECTED", "COMPLETED") and j)
+        assert job["state"] == "REJECTED" and job["code"] == "SIGNATURE_INVALID", job["error"]
+        assert job["error"].startswith("SIGNATURE_INVALID: assign: signed with key")
+        assert not list((tmp_path / "agent").rglob("stim_ledger.jsonl"))
+    finally:
+        agent.stop()
+
+
+def test_an_agent_that_wants_signed_assignments_is_refused_by_a_gateway_that_cannot_sign(server, tmp_path, caplog):
+    """Refused at the handshake, not after a culture has been set up for a run it would turn down."""
+    c = httpx.Client(base_url=server)
+    dev = c.post("/api/v1/devices", json={"name": "CL1-A", "kind": "cl1"}).json()
+    c.post("/api/v1/cultures", json={"label": "C-07", "device": "CL1-A"})
+    agent = start_agent(server, dev["token"], tmp_path, gateway_keys=[b"lab-gateway-key"])
+    try:
+        wait_for(lambda: "CELLENV_GATEWAY_KEY" in caplog.text)         # the agent's own log says what to do
+        r = c.post("/api/v1/jobs", headers={"Idempotency-Key": uuid.uuid4().hex},
+                   json={"template": "stim_response", "device": "CL1-A", "culture": "C-07",
+                         "params": {"channels": [27], "trials": 3, "baseline_s": 1}})
+        time.sleep(1)
+        assert c.get(f"/api/v1/jobs/{r.json()['id']}").json()["state"] == "QUEUED"
     finally:
         agent.stop()

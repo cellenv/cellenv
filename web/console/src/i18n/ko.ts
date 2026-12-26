@@ -19,6 +19,7 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   NO_ELIGIBLE_CULTURE: { text: '실험할 수 있는 배양체가 없습니다.', fix: '운영자에게 배양체 등록을 요청하세요.' },
   HW_REJECTED: { text: '장비 에이전트의 자체 검사에서 거부되었습니다.', fix: '장비 한도를 확인하세요.' },
   TEMPLATE_MISMATCH: { text: '장비 에이전트에 이 템플릿 버전이 없습니다.', fix: '에이전트를 업데이트하세요.' },
+  SIGNATURE_INVALID: { text: '게이트웨이가 보낸 배정 메시지의 서명을 장비 에이전트가 확인하지 못했습니다.', fix: '서버의 CELLENV_GATEWAY_KEY와 에이전트의 게이트웨이 키를 같게 맞춰 주세요.' },
   CULTURE_DEGRADED: { text: '배양체 건강 점수가 기준(0.5)보다 낮아 실험할 수 없습니다.', fix: '다른 배양체를 고르거나 연구실에 상태 확인을 요청하세요.' },
   TEMPLATE_HELD: { text: '이전 실행 뒤 배양체 활동이 크게 줄어 이 템플릿이 보류되었습니다.', fix: '운영자가 배양체를 확인하고 보류를 해제하면 다시 실행할 수 있습니다.' },
   LEASE_EXPIRED: { text: '예약한 시간이 끝나 장비가 자동으로 멈췄습니다.', fix: '반복 횟수를 줄이거나 예약 시간을 늘리세요.' },

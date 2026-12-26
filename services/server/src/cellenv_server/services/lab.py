@@ -48,7 +48,8 @@ class Lab:
         self.policies = Policies(self.db, self.audit)
         self.inventory = Inventory(self.db, self.audit, settings.unreachable_after_s)
         self.jobs = Jobs(settings, self.db, self.audit, self.policies, self.inventory)
-        self.agents = AgentHub(self.jobs, self.inventory, self.audit, settings.heartbeat_s)
+        self.agents = AgentHub(self.jobs, self.inventory, self.audit, settings.heartbeat_s,
+                               gateway_key=settings.gateway_key_bytes)
         self.policies.seed(settings.policy_file, settings.lab_name)
         if settings.builtin_sim:
             self.inventory.ensure_builtin_sim()

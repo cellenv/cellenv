@@ -38,7 +38,7 @@ from cellenv_envelope import key_id
 
 from . import __version__
 from .limits import default_limits
-from .messages import PROTOCOL, ProtocolError, decode, encode, make
+from .messages import PROTOCOL, SIGNED, ProtocolError, decode, encode, gateway_key_id, make, verify_message
 
 log = logging.getLogger("cellenv.agent")
 
@@ -53,6 +53,7 @@ class AgentConfig:
     device_policy: Policy = field(default_factory=lambda: default_limits("sim"))
     work_dir: Path = Path("agent-data")
     audit_key: bytes | None = None
+    gateway_keys: list[bytes] = field(default_factory=list)   # with any, only signed assignments are run
     reconnect_max_s: float = 30.0
     isolate: bool = True              # each template in a process of its own (cellenv.isolation)
     max_stop_s: float = MAX_STOP_S    # the longest a cancel, or a lease ending, may take to stop a run
@@ -122,6 +123,10 @@ class Agent:
                     templates={t.id: t.version for t in REGISTRY.values()},
                     environment=provenance.environment(full=False),
                     audit_key_id=key_id(self.cfg.audit_key) if self.cfg.audit_key else None,
+                    # So that a gateway which cannot sign says so now, before a culture is stimulated for a run
+                    # whose assignment this agent would refuse.
+                    requires_signed=bool(self.cfg.gateway_keys),
+                    gateway_key_ids=[gateway_key_id(k) for k in self.cfg.gateway_keys],
                     running=self._current["run_id"] if self._current else None)
 
     def recover(self) -> None:
@@ -190,9 +195,20 @@ class Agent:
     # ---------- messages ----------
     def _handle(self, msg: dict) -> None:
         t = msg["type"]
+        if self.cfg.gateway_keys and t in SIGNED:
+            try:
+                verify_message(msg, self.cfg.gateway_keys)
+            except ProtocolError as e:
+                log.error("refused a message from the gateway: %s", e)
+                if t == "assign":           # say why, so the run ends as refused instead of waiting for a lease
+                    self.send(make("reject", run_id=msg["run_id"], code="SIGNATURE_INVALID", reason=str(e)))
+                return
         if t == "welcome":
             self.device_id, self.heartbeat_s = msg["device_id"], float(msg["heartbeat_s"])
             self._welcomed = True
+            if self.cfg.gateway_keys and msg.get("gateway_key_id") not in {gateway_key_id(k) for k in self.cfg.gateway_keys}:
+                log.error("the gateway signs with key %s, which this agent does not hold: its assignments will be "
+                          "refused. Give both sides the same key.", msg.get("gateway_key_id"))
             log.info("connected as %s", self.device_id)
         elif t == "assign":
             if self._current is not None and self._current["run_id"] == msg["run_id"]:

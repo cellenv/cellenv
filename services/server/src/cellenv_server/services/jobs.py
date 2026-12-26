@@ -543,7 +543,10 @@ class Jobs:
             self.db.update("jobs", "id", job_id, state="QUEUED", assigned_at=None, lease_until=None)
             return
         # Design doc: the device side refused it -> HW_REJECTED; the agent's own code stays in the message.
-        self._finish(job_id, "REJECTED", "HW_REJECTED", f"{code}: {reason}")
+        # A signature the agent could not check is not a safety refusal but a key that does not match, and that is
+        # for an operator to fix, so it keeps its own code.
+        kept = code if code == "SIGNATURE_INVALID" else "HW_REJECTED"
+        self._finish(job_id, "REJECTED", kept, f"{code}: {reason}")
 
     def expect_bundle(self, job_id: str, sha256: str) -> str:
         self._expected_bundles[job_id] = sha256

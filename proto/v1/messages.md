@@ -20,7 +20,7 @@ message are generated into `messages.schema.json`.
 | `heartbeat` | agent | run_id, state, outbox | every `heartbeat_s` (5 s) |
 | `assign` | gateway | run_id, job_id, template, version, params, culture_id, health, policy, lease_until | run this; `policy` is lab ∩ project as approved when the job was submitted. Optional `culture`: species, cell_line and cell_type, each `{name, id}`, recorded in the result and used for nothing else |
 | `ack` | agent | run_id | the agent's own check passed and the run started |
-| `reject` | agent | run_id, code, reason | the agent's own check refused it (`SPEC_INVALID`, `SAFETY_ENVELOPE`, `TEMPLATE_MISMATCH`, `BUSY`) |
+| `reject` | agent | run_id, code, reason | the agent's own check refused it (`SPEC_INVALID`, `SAFETY_ENVELOPE`, `TEMPLATE_MISMATCH`, `BUSY`, `SIGNATURE_INVALID`) |
 | `progress` | agent | run_id, event | every template event (`progress`, `trial`, …) |
 | `cancel` | gateway | run_id, reason | stop at the next stimulation boundary |
 | `artifact_ready` | agent | run_id, bytes, sha256 | a result bundle is ready |
@@ -40,7 +40,13 @@ message are generated into `messages.schema.json`.
 3. **The lease is enforced by the agent.** Past `lease_until` it stops stimulating by itself (`LEASE_EXPIRED`).
 4. **No silent retries.** A run that started and failed is not re-run on the same culture automatically. An `assign`
    for a `run_id` the agent is running is answered with `ack`, and for one it has finished with `artifact_ready`.
-5. **Gateway timeouts** (lab server defaults): no heartbeat for 60 s → device `unreachable`, no new assignments,
+5. **Signed orders, where a gateway key is set.** With a gateway key on both sides, every `assign`, `cancel` and
+   `upload` carries `issued_at`, `key_id` and `sig`: an HMAC-SHA256 over the canonical JSON of the message without
+   `sig`. An agent holding a key runs nothing that is unsigned, signed with another key, or signed more than 300 s
+   ago, and answers an assignment it cannot check with `reject SIGNATURE_INVALID`. An agent holding no key accepts
+   messages as before, so the two sides can be given the key one at a time. `hello` says `requires_signed` and
+   `gateway_key_ids`; `welcome` says `gateway_key_id`. The key itself never goes over the wire.
+6. **Gateway timeouts** (lab server defaults): no heartbeat for 60 s → device `unreachable`, no new assignments,
    an assigned-but-unstarted job goes back to the queue; no word for 30 min → a running job is `FAILED AGENT_LOST`.
 
 ## Versioning
