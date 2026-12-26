@@ -4,6 +4,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+### Upgrading from 0.4.0
+
+- **Back up the server's data folder first.** The database moves to schema 7 when the server starts (schema 6 adds
+  the `studies` table with `study_id` and `arm` on jobs, schema 7 the approval a study runs under), and 0.4.0 refuses
+  to open it afterwards. Results, cultures, devices, tokens, jobs and signed audit entries carry over.
+- **Nothing is required of a device agent.** A 0.4.0 agent works with a 0.5.0 server and a 0.5.0 agent with a 0.4.0
+  server; the signed bytes of an assignment have not changed.
+- **A template or backend package made with `cellenv init` now pins `cellenv>=0.5,<0.6`.** One published against the
+  0.4 series has to be released again before it installs beside this version.
+- **Parquet needs pyarrow**: `pip install "cellenv[lake]"`, or `cellenv-server[lake]` on a server. `--format csv`
+  writes the same columns without it.
+- Studies are optional. A lab that registers none runs exactly as it did in 0.4.0, and no safety limit or decision of
+  the guard has changed.
 
 ### Agent protocol
 
@@ -54,8 +69,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   with every arm filled with `STUDY_COMPLETE`. The registration, every arm given out, every refusal and the
   close are entries in the lab's audit chain, under the new `study` stage. A refused run never reached a
   culture, so it leaves its arm open for the next one.
-- The database moves to schema 6 when the server starts (the `studies` table, and `study_id` and `arm` on
-  jobs). Back up the data folder first: 0.4.0 refuses to open it afterwards.
 
 ### Documentation
 

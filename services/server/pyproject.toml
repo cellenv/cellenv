@@ -1,6 +1,6 @@
 [project]
 name = "cellenv-server"
-version = "0.4.0"
+version = "0.5.0"
 description = "Lab server for Cellenv: job queue, policy preflight, audit and the built-in console."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -21,9 +21,9 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "cellenv>=0.4,<0.5",
-    "cellenv-envelope>=0.4,<0.5",
-    "cellenv-protocol>=0.4,<0.5",
+    "cellenv>=0.5,<0.6",
+    "cellenv-envelope>=0.5,<0.6",
+    "cellenv-protocol>=0.5,<0.6",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "pydantic-settings>=2",
@@ -31,7 +31,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # Parquet for a study's data export. Without it the same columns are served as CSV.
-lake = ["cellenv[lake]>=0.4,<0.5"]
+lake = ["cellenv[lake]>=0.5,<0.6"]
 
 [project.scripts]
 cellenv-server = "cellenv_server.cli:main"

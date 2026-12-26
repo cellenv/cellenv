@@ -6,7 +6,7 @@ from .envelope import Envelope, EnvelopeViolation, Pulse
 from .runner import Job, JobState, LocalRunner, RunInProgress, recover_run, unfinished_runs
 from .template import Cancelled, RunContext, Template, TemplateConfig
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __all__ = [
            "Backend",
            "Cancelled",
