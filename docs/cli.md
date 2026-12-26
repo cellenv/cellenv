@@ -45,6 +45,25 @@ Commands that take a template accept both, merged in this order:
 | `--out DIR` | `cellenv-runs` | Where result packages go (`CELLENV_RUNS_DIR`) |
 | `--json` | | One JSON line instead of the readable summary |
 
+## Device checks
+
+```bash
+cellenv backend spec sim                      # electrodes, calls and timings as the adapter reports them
+cellenv backend spec sim --save device.json   # ... written out, to correct into what the lab believes
+cellenv backend check sim --declared device.json   # read it, measure the timings, compare with the file
+```
+
+`check` exits 0 when the device agrees with the declaration, 2 when it differs, and prints each difference
+in one line. `--channel` picks the channel to probe (0 by default), `--repeats` the probe pulses for the
+round trip, `--settle-repeats` and `--settle-window` the pulses and the window for the settling measurement,
+and `--no-settle` skips it. `-O key=value` passes options to the adapter when the device is opened, so
+`-O seed=7` reaches the simulator. Probe pulses are stimulation like any other: the envelope decides whether
+each one may be delivered.
+
+The settling number is a lower bound read from spike counts, which is all a `Device` offers, so a quieter
+channel or fewer pulses can only make it shorter. That is why `check` faults a device for settling slower
+than the lab declared and never for settling faster.
+
 ## Server commands
 
 | Command | Does |

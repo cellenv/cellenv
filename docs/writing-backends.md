@@ -42,6 +42,31 @@ Keep the vendor's timestamps, frames and units inside the device. Cellenv sees s
 0 to `channel_count - 1`, µs and µA. `is_simulated` must be true for anything that is not a living culture;
 results and the console label simulated runs.
 
+## Say what the device is
+
+`spec()` is optional, and the one call a lab checks the wiring with. Answer it from the hardware, not from a
+datasheet:
+
+```python
+from cellenv.device import DeviceSpec, grid_electrodes
+
+def spec(self) -> DeviceSpec:
+    return DeviceSpec(backend="myvendor", model=self._model, channel_count=self.channel_count,
+                      is_simulated=False,
+                      electrodes=grid_electrodes(8, 8, 200.0, skip=(0, 7, 56, 63)),  # or the device's own map
+                      calls=["stim", "observe", "record", "close"],
+                      round_trip_ms=None,        # leave to the measurement unless the device states it
+                      settle_ms=100.0,           # the blanking or recovery window, if the hardware has one
+                      notes=["channels are the vendor's numbering, corners unwired"])
+```
+
+`electrodes` carries each channel's position in micrometres from the array's origin, so a channel map off by
+a row comes out of `cellenv backend check` instead of out of a result that will not repeat. `calls` is what
+the adapter really implements, not what the protocol lists. Leave a timing at `None` rather than guessing: a
+number that came from a datasheet and not from the device is worse than no number, because the check then
+compares the lab's belief with the vendor's brochure. An adapter without `spec()` keeps working, and the
+check says the layout is unknown rather than inventing one.
+
 ## Register it
 
 ```toml

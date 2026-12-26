@@ -34,6 +34,7 @@
 | 외부 패키지로 템플릿·백엔드 추가 (`cellenv init`) | `cellenv.scaffold` | `test_scaffold.py` (생성한 패키지가 임포트·실행되고, 정책 위반은 제출 단계에서 거절) | ✅ |
 | 스키마 오류는 큐에 넣지 않고 SPEC_INVALID | `Template.validate` | `test_schema_error_is_rejected_before_queue`, `test_validate_reports_spec_errors` | ✅ |
 | 같은 시드는 같은 결과 | sim 백엔드 | `test_same_seed_same_result` | ✅ |
+| 기기가 전극 배치·지원 호출·왕복/회복 시간을 말하고, 선언한 내용과 대조 (`cellenv backend check`) | `cellenv.calibration`, `DeviceSpec` | `test_calibration.py` (전극 어긋남·없는 채널·미구현 호출·선언보다 느린 회복을 각각 잡고, 측정이 안 된 값을 어댑터 주장으로 대신하지 않음) | ✅ |
 | 결과 폴더 `cellenv-result/1` (manifest, 파일별 sha256) | `LocalRunner` | `test_job_runs_to_completion_with_results_and_audit_trail` | ✅ |
 | 결과를 RO-Crate로 내보내고, 매니페스트와 다르면 거절 (`cellenv export`) | `cellenv.crate` | `test_crate.py`, `make crate-check` (공식 검증 도구) | ✅ |
 | 같은 템플릿이 벤더 어댑터에서도 실행 | 어댑터 패키지 (저장소 밖) | 어댑터 저장소에서 검증 | ⏸ 어댑터를 분리하면서 이 저장소의 추적 대상에서 뺐다 |

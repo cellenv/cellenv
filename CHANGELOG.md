@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Devices
+
+- **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
+  positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`
+  prints that and `--save` writes it out; `cellenv backend check <name> --declared device.json` opens the
+  device, measures how long one stim-and-observe turn takes and how long a pulse stays visible afterwards,
+  and names every way the device differs from what the lab wrote down -- a channel map off by a row, a
+  channel that is not there, a call the adapter does not offer, a settling window longer than assumed -- and
+  exits 2 when it differs. Settling is read from spike counts, so it is a lower bound: a device is faulted
+  for settling slower than declared, never for settling faster. The check says what is there and decides
+  nothing about safety; a probe pulse goes through the envelope like any other stimulus. An adapter written
+  before this keeps working, and the check says the layout is unknown instead of inventing one.
+
 ## [0.5.0] - 2026-12-27
 
 ### Upgrading from 0.4.0

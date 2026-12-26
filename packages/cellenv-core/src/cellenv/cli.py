@@ -73,6 +73,13 @@ def parse_params(json_or_file: str | None, pairs: list[str] | None) -> dict:
     return params
 
 
+def _kv(pair: str) -> tuple[str, str]:
+    key, sep, raw = pair.partition("=")
+    if not sep or not key.strip():
+        raise argparse.ArgumentTypeError(f"expected KEY=VALUE, got {pair!r}")
+    return key.strip(), raw
+
+
 def _validation_lines(err) -> list[str]:
     """pydantic ValidationError -> 'param: message' lines."""
     out = []
@@ -531,6 +538,94 @@ def cmd_env(a) -> int:
     return EXIT_FAILED
 
 
+def cmd_backend(a) -> int:
+    """What a device says about itself, and whether it is the device the lab declared.
+
+    The reason this exists: a lab writes down its array once -- 64 electrodes at 200 um, a 100 ms settling
+    window -- and then runs for months on that belief. A channel map off by a row, or an adapter whose
+    blanking window is longer than the analysis assumes, does not announce itself; it comes out as a result
+    that will not repeat."""
+    from . import calibration
+    from .device import DeviceSpec
+
+    options = dict(a.option or [])
+    for k, v in list(options.items()):
+        try:
+            options[k] = json.loads(v)
+        except ValueError:
+            pass
+    if a.cmd == "spec":
+        from .backends import load_backend
+        from .device import spec_of
+        dev = load_backend(a.backend).open(**options)
+        try:
+            spec = spec_of(dev)
+        finally:
+            dev.close()
+        out = spec.as_dict()
+        if a.save:
+            Path(a.save).write_text(json.dumps(out, indent=2) + "\n")
+            print(f"wrote {a.save}")
+            return EXIT_OK
+        if a.json:
+            print(json.dumps(out, indent=2))
+            return EXIT_OK
+        print(_spec_report(spec))
+        return EXIT_OK
+
+    declared: DeviceSpec | None = None
+    if a.declared:
+        try:
+            declared = calibration.load_declared(a.declared)
+        except (OSError, ValueError) as e:
+            print(f"cellenv: cannot read {a.declared}: {e}", file=sys.stderr)
+            return EXIT_USAGE
+    report = calibration.check(a.backend, options=options, declared=declared, repeats=a.repeats,
+                               with_settle=not a.no_settle, channel=a.channel,
+                               settle_repeats=a.settle_repeats, settle_window_s=a.settle_window)
+    if a.json:
+        print(json.dumps(report, indent=2))
+    else:
+        spec = DeviceSpec.from_dict(report["spec"])
+        print(_spec_report(spec))
+        m = report["measured"]
+        rt = "not measured" if m["round_trip_ms"] is None else (
+            f"{m['round_trip_ms']:.3g} ms (spread {m['round_trip_spread_ms']:.3g} ms over {m['repeats']})")
+        st = "not measured" if m["settle_ms"] is None else f"{m['settle_ms']:.3g} ms"
+        print(f"  measured here  round trip {rt}")
+        print(f"                 settling   {st}")
+        for n in m["notes"]:
+            print(f"    - {n}")
+        if declared is None:
+            print("\nNo declaration given, so nothing was compared. Write one with "
+                  "`cellenv backend spec --save device.json`, correct it to what the lab believes, and pass it "
+                  "as --declared.")
+        elif report["agrees"]:
+            print(f"\nAgrees with {a.declared}.")
+        else:
+            print(f"\nDiffers from {a.declared}:")
+            for d in report["differences"]:
+                print(f"  - {d['message']}")
+    if declared is not None and not report["agrees"]:
+        return EXIT_REJECTED
+    return EXIT_OK
+
+
+def _spec_report(spec) -> str:
+    sim = " (simulated)" if spec.is_simulated else ""
+    pitch = "unknown" if spec.pitch_um is None else f"{spec.pitch_um:.0f} um"
+    lines = [f"{spec.backend or '?'} {spec.model or ''}{sim}".rstrip(),
+             f"  channels       {spec.channel_count}",
+             f"  layout         {len(spec.electrodes)} electrodes, pitch {pitch}"
+             if spec.electrodes else "  layout         not reported by the adapter",
+             f"  calls          {', '.join(spec.calls) or 'none'}",
+             f"  adapter says   round trip "
+             f"{'unknown' if spec.round_trip_ms is None else f'{spec.round_trip_ms:.3g} ms'}, settling "
+             f"{'unknown' if spec.settle_ms is None else f'{spec.settle_ms:.3g} ms'}"]
+    lines += [f"    - {n}" for n in spec.notes]
+    return "\n".join(lines)
+
+
 def cmd_doctor(a) -> int:
     import platform
     from importlib.metadata import PackageNotFoundError, entry_points, version
@@ -720,6 +815,26 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_env)
     s = sub.add_parser("doctor", help="check the installation, backends, templates and server login")
     s.set_defaults(fn=cmd_doctor)
+    bk = sub.add_parser("backend", parents=[js], help="what a device says about itself, and whether it is what the lab declared")
+    bks = bk.add_subparsers(dest="cmd", required=True)
+    for name, helptext in (("spec", "read a device's electrodes, calls and timings"),
+                           ("check", "read it, measure the timings and compare with the lab's declaration")):
+        x = bks.add_parser(name, parents=[js], help=helptext)
+        x.add_argument("backend", help="backend name, e.g. sim")
+        x.add_argument("-O", "--option", action="append", type=_kv, metavar="KEY=VALUE",
+                       help="option passed to the adapter when the device is opened")
+        if name == "spec":
+            x.add_argument("--save", metavar="PATH", help="write the spec to a file, to correct and declare")
+        else:
+            x.add_argument("--declared", metavar="PATH", help="what the lab declared, as JSON")
+            x.add_argument("--channel", type=int, help="channel to probe (default 0)")
+            x.add_argument("--repeats", type=int, default=5, help="probe pulses for the round trip (default 5)")
+            x.add_argument("--settle-repeats", type=int, metavar="N",
+                           help="pulses averaged for the settling window (default 40)")
+            x.add_argument("--settle-window", type=float, metavar="SECONDS",
+                           help="how long after a pulse to watch (default 0.5)")
+            x.add_argument("--no-settle", action="store_true", help="skip the settling measurement")
+        x.set_defaults(fn=cmd_backend)
 
     lg = sub.add_parser("login", help="save a server address and token")
     lg.add_argument("url"); lg.add_argument("--token")
