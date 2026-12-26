@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+
+### Agent protocol
+
+- What a gateway signature covers is now defined byte for byte in `proto/v1/messages.md`, with conformance cases in
+  `cellenv_protocol/conformance/` for an agent or a gateway in another language, and on Hugging Face as
+  `cellenv/gateway-signing-conformance` with a JavaScript implementation. The signed bytes have not changed.
+
 ### Research track
 
 - **Many runs as one table.** `cellenv lake` reads result folders -- a local runs folder, a lab server's

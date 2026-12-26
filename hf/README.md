@@ -1,6 +1,6 @@
 # Hugging Face
 
-Six repositories on the Hub under the `cellenv` organization, all built from this folder:
+Seven repositories on the Hub under the `cellenv` organization, all built from this folder:
 
 | Hub repo | Type | Source | License |
 | --- | --- | --- | --- |
@@ -10,6 +10,7 @@ Six repositories on the Hub under the `cellenv` organization, all built from thi
 | [`cellenv/sim-evoked`](https://huggingface.co/datasets/cellenv/sim-evoked) | Dataset | `evoked/generate.py`: single pulses, split by culture | CC-BY-4.0 |
 | [`cellenv/sim-evoked-baseline`](https://huggingface.co/cellenv/sim-evoked-baseline) | Model | `model/train.py` fits it to `sim-evoked` and fills in its card; `model/modeling.py` runs it | Apache-2.0 |
 | [`cellenv/envelope-conformance`](https://huggingface.co/datasets/cellenv/envelope-conformance) | Dataset | `conformance/generate.py`, from the cases in the `cellenv-envelope` package | Apache-2.0 |
+| [`cellenv/gateway-signing-conformance`](https://huggingface.co/datasets/cellenv/gateway-signing-conformance) | Dataset | `signing/generate.py`, from the cases in the `cellenv-protocol` package, with `signing/verify.mjs`, the same rules in JavaScript | Apache-2.0 |
 
 Only simulator output is published. Recordings from living cultures are not published until the hardware EULA, cell-line consent and
 ethics approval (IRB) all allow it.

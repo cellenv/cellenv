@@ -198,6 +198,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) (DCO sign-off; safety changes need a fail
   [cellenv/sim-evoked-baseline](https://huggingface.co/cellenv/sim-evoked-baseline), the small model to beat on it.
 - [cellenv/envelope-conformance](https://huggingface.co/datasets/cellenv/envelope-conformance): the
   `cellenv-envelope/1` conformance suite, one row per case.
+- [cellenv/gateway-signing-conformance](https://huggingface.co/datasets/cellenv/gateway-signing-conformance): cases for
+  signing and checking what a gateway tells a device to do, with a JavaScript implementation.
 - [cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): the real
   `cellenv-envelope` wheel running in Pyodide.
 

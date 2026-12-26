@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "space, dataset, conformance, evoked, model or card (empty = all)"
+        description: "space, dataset, conformance, signing, evoked, model or card (empty = all)"
         required: false
 
 permissions:

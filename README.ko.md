@@ -198,6 +198,8 @@ make start        # 콘솔을 빌드하고 http://127.0.0.1:8700 에서 API와 �
   [cellenv/sim-evoked-baseline](https://huggingface.co/cellenv/sim-evoked-baseline)입니다.
 - [cellenv/envelope-conformance](https://huggingface.co/datasets/cellenv/envelope-conformance): `cellenv-envelope/1` 적합성
   테스트를 한 행에 한 건씩 담았습니다.
+- [cellenv/gateway-signing-conformance](https://huggingface.co/datasets/cellenv/gateway-signing-conformance): 게이트웨이가
+  장비에 내리는 지시의 서명을 만들고 확인하는 적합성 테스트입니다. JavaScript 구현이 함께 있습니다.
 - [cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): 실제 `cellenv-envelope` wheel을
   Pyodide에서 실행합니다.
 
