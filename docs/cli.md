@@ -57,8 +57,23 @@ cellenv backend check sim --declared device.json   # read it, measure the timing
 in one line. `--channel` picks the channel to probe (0 by default), `--repeats` the probe pulses for the
 round trip, `--settle-repeats` and `--settle-window` the pulses and the window for the settling measurement,
 and `--no-settle` skips it. `-O key=value` passes options to the adapter when the device is opened, so
-`-O seed=7` reaches the simulator. Probe pulses are stimulation like any other: the envelope decides whether
-each one may be delivered.
+`-O seed=7` reaches the simulator.
+
+Probe pulses are stimulation like any other, so every one of them goes through the envelope before it
+reaches the device, and a denied pulse is not delivered -- the report says it was denied and stops, rather
+than measuring around it. `--policy` names the lab's envelope; without one the probe runs under its own
+limits alone (1 uA for 200 us, one channel, 100 nC in all), and a lab policy can only narrow those. The
+command prints what it is about to deliver -- the channel, the pulse count and the charge -- before it
+delivers any of it, and prints what it did deliver, under which policy, afterwards. `--culture` names the
+culture the charge is spent on, `--health` its health score, and `--audit PATH` writes the probe's audit
+chain to a file, the same chain a run writes.
+
+```bash
+cellenv backend check cl --policy lab-policy.json --culture cul_8ff --channel 27 --yes
+```
+
+On a device that is not a simulator, `check` requires `--channel`, because channel 0 is a default and not a
+decision, and `--yes`, so that the pulses are delivered against someone's yes rather than against a default.
 
 The settling number is a lower bound read from spike counts, which is all a `Device` offers, so a quieter
 channel or fewer pulses can only make it shorter. That is why `check` faults a device for settling slower

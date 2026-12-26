@@ -1691,6 +1691,13 @@
          "entry",
          "error"
         ]
+       },
+       "wait_s": {
+        "kind": "method",
+        "params": [
+         "t_s",
+         "channels"
+        ]
        }
       }
      },
@@ -2208,6 +2215,13 @@
         "params": [
          "entry",
          "error"
+        ]
+       },
+       "wait_s": {
+        "kind": "method",
+        "params": [
+         "t_s",
+         "channels"
         ]
        }
       }

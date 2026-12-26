@@ -7,6 +7,11 @@ has written down 64 electrodes at 200 um and a 100 ms settling window finds out 
 in front of it is wired up that way, before a culture is stimulated on the strength of the belief.
 
 Nothing here is a safety check: the envelope decides what may be delivered. This says what is there.
+Every probe pulse goes through a `Guard` first, with the lab's policy, the culture it is on and that
+culture's budget, exactly as a template's pulses do, and lands in the same audit chain. A pulse the policy
+denies never reaches the device, and the measurement says it was denied instead of quietly going ahead; the
+waiting a rate limit implies is done on the device's own clock, so a probe never has to outrun the policy
+to be measured.
 """
 from __future__ import annotations
 
@@ -19,9 +24,13 @@ from pathlib import Path
 import numpy as np
 
 from .device import Device, DeviceSpec, spec_of
-from .envelope import Pulse
+from .envelope import AuditLog, Envelope, EnvelopeViolation, Guard, Pulse
 
 PROBE = Pulse(width_us=200, amplitude_ua=1.0)
+PROBE_POLICY = Envelope(id="cellenv-probe", version="1", max_amplitude_ua=1.0, max_width_us=200,
+                        max_channels_per_stim=1, max_charge_per_run_nc=100.0)
+"""What a check may deliver when the lab named no policy: one channel at a time, 1 uA, 200 us, 100 nC in all
+-- 250 probe pulses. A lab's own policy is intersected with this, so naming a policy can only narrow it."""
 TOLERANCE_MS = 0.5          # a measured time this far from the declared one, or closer, agrees with it
 TOLERANCE_FRACTION = 0.25   # ... and beyond that, a quarter of the declared value still agrees
 
@@ -62,36 +71,95 @@ def _agree(declared: float, found: float) -> bool:
     return abs(found - declared) <= max(TOLERANCE_MS, TOLERANCE_FRACTION * declared)
 
 
-def round_trip(device: Device, *, repeats: int = 5, channel: int | None = None,
+class Probe:
+    """A device and the guard that decides each of its probe pulses, with the waiting the policy implies.
+
+    The guard is the one a run uses: a denied pulse raises before the device is touched, every admitted pulse
+    is recorded with its charge, and the culture's daily budget is spent as it would be by a template. The
+    only thing added here is `wait`, which advances the device's own clock by observing until the policy's
+    minimum gap for the channel has passed. That is what makes a rate limit something a measurement waits for
+    rather than something it trips over: on a simulator the clock is virtual and the wait is free, and on
+    hardware it is the same observation the loop would be doing anyway.
+    """
+
+    def __init__(self, device: Device, guard: Guard):
+        self.device, self.guard = device, guard
+        self.delivered = 0
+        self.denied: list[str] = []
+
+    def wait(self, channel: int) -> None:
+        """Observe until this channel may be stimulated again, so the policy is respected, not outrun."""
+        left = self.guard.wait_s(self.device.now(), [channel])
+        if left > 0:
+            self.device.observe(left)
+
+    def stim(self, channels: list[int], pulse: Pulse) -> float:
+        """One probe pulse: admitted first, delivered second, recorded either way. Raises on a denial."""
+        entry = self.guard.admit(self.device.now(), channels, pulse)
+        try:
+            t = self.device.stim(channels, pulse)
+        except BaseException as e:
+            self.guard.stim_failed(entry, e)
+            raise
+        self.guard.stim_delivered(entry, t)
+        self.delivered += 1
+        return t
+
+
+def planned_charge_nc(pulse: Pulse, repeats: int, with_settle: bool, settle_repeats: int) -> float:
+    """What a check is about to spend on one channel, so it can be said before anything is delivered."""
+    pulses = repeats + 1 + (settle_repeats if with_settle else 0)   # +1: the untimed warm-up call
+    return pulse.charge_nc * pulses
+
+
+def probe_for(device: Device, *, policy: Envelope | None = None, culture_id: str = "unassigned",
+              health: float = 1.0, audit: AuditLog | None = None, store=None) -> Probe:
+    """A probe whose guard holds the lab's policy narrowed by what a check may deliver at all."""
+    narrowed = PROBE_POLICY if policy is None else policy.intersect(PROBE_POLICY)
+    if device.channel_count < narrowed.channel_count:
+        from dataclasses import replace
+        narrowed = replace(narrowed, id=f"{narrowed.id}&device-{device.channel_count}ch",
+                           channel_count=device.channel_count,
+                           blocked_channels=frozenset(c for c in narrowed.blocked_channels
+                                                      if c < device.channel_count))
+    guard = Guard(narrowed, culture_id, health, audit=audit if audit is not None else AuditLog(),
+                  **({"store": store} if store is not None else {}))
+    return Probe(device, guard)
+
+
+def round_trip(probe: Probe, *, repeats: int = 5, channel: int | None = None,
                observe_s: float = 0.001, pulse: Pulse = PROBE) -> tuple[float | None, float | None, list[str]]:
-    """Wall-clock time of one stim plus a 1 ms observe, repeated, as the median and the spread.
+    """Wall-clock time of one admitted stim plus a 1 ms observe, repeated, as the median and the spread.
 
     This is what one turn of a closed loop costs on this machine with this adapter, the millisecond of data
-    included; nothing is subtracted, because what a caller waits for is the whole call. A simulator with
+    included; nothing is subtracted, because what a caller waits for is the whole call. The wait a rate limit
+    implies happens before the clock starts, so the policy is respected without being timed. A simulator with
     virtual time answers in well under a millisecond, which is itself worth seeing next to the hardware.
     """
     ch = 0 if channel is None else channel
+    device = probe.device
     took: list[float] = []
     notes: list[str] = []
-    try:                        # one call first, untimed: the first of anything pays for imports and buffers
-        device.stim([ch], pulse)
-        device.observe(observe_s)
-    except Exception as e:
-        notes.append(f"the device refused a probe pulse ({type(e).__name__}: {e}), so no round trip was measured")
-        return None, None, notes
-    for _ in range(repeats):
+    for i in range(repeats + 1):        # the first is untimed: the first of anything pays for buffers
+        probe.wait(ch)
         t0 = time.perf_counter()
         try:
-            device.stim([ch], pulse)
+            probe.stim([ch], pulse)
             device.observe(observe_s)
-        except Exception as e:      # an adapter that cannot stimulate is not a broken adapter
+        except EnvelopeViolation as e:
+            notes.append(f"the policy denied a probe pulse ({e.decision.code}: {e.decision.reason}), "
+                         "so no round trip was measured")
+            probe.denied.append(e.decision.code)
+            return None, None, notes
+        except Exception as e:          # an adapter that cannot stimulate is not a broken adapter
             notes.append(f"the device refused a probe pulse ({type(e).__name__}: {e}), so no round trip was measured")
             return None, None, notes
-        took.append((time.perf_counter() - t0) * 1000.0)
+        if i:
+            took.append((time.perf_counter() - t0) * 1000.0)
     return statistics.median(took), max(took) - min(took), notes
 
 
-def settle(device: Device, *, channel: int | None = None, pulse: Pulse = PROBE,
+def settle(probe: Probe, *, channel: int | None = None, pulse: Pulse = PROBE,
            bin_s: float = 0.01, window_s: float = 0.5, baseline_s: float = 2.0,
            repeats: int = 40) -> tuple[float | None, list[str]]:
     """How long a pulse is still visible on the channel afterwards: the settling window, measured.
@@ -109,6 +177,7 @@ def settle(device: Device, *, channel: int | None = None, pulse: Pulse = PROBE,
     for settling faster.
     """
     ch = 0 if channel is None else channel
+    device = probe.device
     notes: list[str] = []
     nb = max(1, int(round(baseline_s / bin_s)))  # noqa: RUF046 (float division)
     base = np.array([device.observe(bin_s).counts[ch] for _ in range(nb)], dtype=float)
@@ -116,8 +185,14 @@ def settle(device: Device, *, channel: int | None = None, pulse: Pulse = PROBE,
     nw = max(2, int(round(window_s / bin_s)))  # noqa: RUF046 (float division)
     curves = []
     for _ in range(repeats):
+        probe.wait(ch)
         try:
-            device.stim([ch], pulse)
+            probe.stim([ch], pulse)
+        except EnvelopeViolation as e:
+            notes.append(f"the policy denied a probe pulse ({e.decision.code}: {e.decision.reason}), "
+                         "so settling was not measured")
+            probe.denied.append(e.decision.code)
+            return None, notes
         except Exception as e:
             notes.append(f"the device refused a probe pulse ({type(e).__name__}: {e}), so settling was not measured")
             return None, notes
@@ -149,7 +224,7 @@ def settle(device: Device, *, channel: int | None = None, pulse: Pulse = PROBE,
     return (last + 1) * bin_s * 1000.0, notes
 
 
-def measure(device: Device, *, channel: int | None = None, repeats: int = 5,
+def measure(probe: Probe, *, channel: int | None = None, repeats: int = 5,
             with_settle: bool = True, settle_repeats: int | None = None,
             settle_window_s: float | None = None) -> Measured:
     """Both timings, in one pass over the device.
@@ -159,7 +234,7 @@ def measure(device: Device, *, channel: int | None = None, repeats: int = 5,
     caller can lower it; the envelope still decides whether each probe pulse may be delivered at all.
     """
     m = Measured(repeats=repeats, attempted=["round_trip"] + (["settle"] if with_settle else []))
-    m.round_trip_ms, m.round_trip_spread_ms, notes = round_trip(device, repeats=repeats, channel=channel)
+    m.round_trip_ms, m.round_trip_spread_ms, notes = round_trip(probe, repeats=repeats, channel=channel)
     m.notes += notes
     if with_settle:
         kw = {}
@@ -167,7 +242,7 @@ def measure(device: Device, *, channel: int | None = None, repeats: int = 5,
             kw["repeats"] = settle_repeats
         if settle_window_s is not None:
             kw["window_s"] = settle_window_s
-        m.settle_ms, notes = settle(device, channel=channel, **kw)
+        m.settle_ms, notes = settle(probe, channel=channel, **kw)
         m.notes += notes
     return m
 
@@ -239,13 +314,36 @@ def compare(found: DeviceSpec, declared: DeviceSpec, measured: Measured | None =
 
 def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | None = None,
           repeats: int = 5, with_settle: bool = True, channel: int | None = None,
-          settle_repeats: int | None = None, settle_window_s: float | None = None) -> dict:
-    """Open the device, read its spec, measure the timings and compare them with the declaration."""
+          settle_repeats: int | None = None, settle_window_s: float | None = None,
+          policy: Envelope | None = None, culture_id: str = "unassigned", health: float = 1.0,
+          audit: AuditLog | None = None, confirmed: bool = False) -> dict:
+    """Open the device, read its spec, measure the timings under a guard, and compare with the declaration.
+
+    The guard is the lab's policy narrowed by `PROBE_POLICY`, on the culture named, with the same audit
+    chain a run would write. The report carries that chain, so what a check delivered is as answerable as
+    what a run delivered.
+    """
     from .backends import load_backend
+    audit = audit if audit is not None else AuditLog()
     device = load_backend(backend).open(**(options or {}))
     try:
         found = spec_of(device)
-        measured = measure(device, repeats=repeats, with_settle=with_settle, channel=channel,
+        count = found.channel_count or device.channel_count
+        ch = 0 if channel is None else channel
+        if not 0 <= ch < max(1, count):
+            raise ValueError(f"channel {ch} is not on this device, which has {count} channels "
+                             f"(0 to {count - 1})")
+        if not found.is_simulated:
+            # A check delivers real pulses into a real culture. On hardware the channel is the operator's to
+            # name -- channel 0 is a default, not a decision -- and the run waits for a yes it can point to.
+            if channel is None:
+                raise ValueError("this is not a simulator, so name the channel to probe with --channel; a "
+                                 "check delivers pulses into whatever is on it")
+            if not confirmed:
+                raise ValueError("this is not a simulator, so confirm the probe with --yes after reading the "
+                                 "charge it will deliver")
+        probe = probe_for(device, policy=policy, culture_id=culture_id, health=health, audit=audit)
+        measured = measure(probe, repeats=repeats, with_settle=with_settle, channel=channel,
                            settle_repeats=settle_repeats, settle_window_s=settle_window_s)
     finally:
         device.close()
@@ -253,9 +351,34 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
     return {"backend": backend, "spec": found.as_dict(), "measured": measured.as_dict(),
             "declared": declared.as_dict() if declared else None,
             "differences": [d.as_dict() for d in diffs],
-            "agrees": bool(declared) and not diffs}
+            "agrees": bool(declared) and not diffs,
+            "delivered": {"channel": 0 if channel is None else channel, "pulses": probe.delivered,
+                          "charge_nc": round(probe.guard.delivered_charge_nc, 4),
+                          "denied": probe.denied, "culture": culture_id,
+                          "policy": {"id": probe.guard.policy.id, "version": probe.guard.policy.version,
+                                     "digest": probe.guard.policy.digest}},
+            "audit": audit.entries if hasattr(audit, "entries") else None}
 
 
 def load_declared(path: str | Path) -> DeviceSpec:
-    """A lab's declaration, as written by hand or by `cellenv backend spec --save`."""
-    return DeviceSpec.from_dict(json.loads(Path(path).read_text()))
+    """A lab's declaration, as written by hand or by `cellenv backend spec --save`.
+
+    Hand-written is the point, so a mistake in it is answered with the mistake rather than with a traceback:
+    a list where an object belongs, or an electrode with no coordinates, says which one and what is missing.
+    """
+    raw = json.loads(Path(path).read_text())
+    if not isinstance(raw, dict):
+        raise ValueError(f"a declaration is a JSON object with keys like backend and channel_count, "
+                         f"and this file holds a {type(raw).__name__}")
+    for i, e in enumerate(raw.get("electrodes") or []):
+        if not isinstance(e, dict):
+            raise ValueError(f"electrode {i} is a {type(e).__name__}, and an electrode is an object with "
+                             "channel, x_um and y_um")
+        missing = [k for k in ("channel", "x_um", "y_um") if e.get(k) is None]
+        if missing:
+            raise ValueError(f"electrode {i} has no {' and no '.join(missing)}; every electrode needs "
+                             "channel, x_um and y_um")
+    try:
+        return DeviceSpec.from_dict(raw)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"the declaration could not be read: {e}") from None

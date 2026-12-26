@@ -14,8 +14,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   channel that is not there, a call the adapter does not offer, a settling window longer than assumed -- and
   exits 2 when it differs. Settling is read from spike counts, so it is a lower bound: a device is faulted
   for settling slower than declared, never for settling faster. The check says what is there and decides
-  nothing about safety; a probe pulse goes through the envelope like any other stimulus. An adapter written
-  before this keeps working, and the check says the layout is unknown instead of inventing one.
+  nothing about safety: every probe pulse goes through the guard first, under the lab's policy (`--policy`)
+  narrowed by the probe's own limits, on the culture named (`--culture`, `--health`) and in the same audit
+  chain a run writes (`--audit`). A pulse the policy denies is not delivered and the check says which code
+  denied it; where a rate limit is slower than the measurement would like, the measurement waits on the
+  device's clock. The command prints the channel, the pulse count and the charge before it delivers any of
+  it, and on a device that is not a simulator it requires `--channel` and `--yes`. An adapter written before
+  this keeps working, and the check says the layout is unknown instead of inventing one.
+- `Guard.wait_s(t_s, channels)` says how long until a channel may be stimulated again under the rate limit,
+  so a caller with a choice about when to stimulate can wait out a `RATE` denial rather than take it.
 
 ## [0.5.0] - 2026-12-27
 

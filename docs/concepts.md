@@ -42,8 +42,11 @@ file, and `cellenv backend check <name> --declared device.json` opens the device
 and says every way the device differs from what the lab wrote down: a channel map off by a row, a channel
 that is not there, a call the adapter does not offer, a settling window longer than the lab assumed.
 
-The check says what is there; it decides nothing about safety. Every probe pulse goes through the envelope
-like any other stimulus, and a device that agrees with its declaration is not thereby safe to run on.
+The check says what is there; it decides nothing about safety. Every probe pulse goes through the guard like
+any other stimulus -- under the lab's policy narrowed by the probe's own limits, on the culture named, in the
+same audit chain -- and a denied pulse is not delivered. Where the policy's rate limit is slower than the
+measurement would like, the measurement waits on the device's clock rather than outrunning the limit. A
+device that agrees with its declaration is not thereby safe to run on.
 An adapter written before specs existed answers nothing, and the check says so rather than inventing a
 layout ([writing-backends.md](writing-backends.md), [cli.md](cli.md)).
 

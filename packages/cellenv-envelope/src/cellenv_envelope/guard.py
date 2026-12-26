@@ -40,6 +40,21 @@ class Guard:
                            "policy": {"id": policy.id, "version": policy.version, "digest": policy.digest}})
 
     # ---- decision only, no side effects ----
+    def wait_s(self, t_s: float, channels: list[int]) -> float:
+        """How long from `t_s` until these channels may all be stimulated again under the rate limit.
+
+        0 when they may be stimulated now. A caller that would otherwise be denied with `RATE` can wait this
+        out instead of tripping over it -- which is what a measurement does, so that a policy's own pace is
+        something it respects rather than something it fails. Nothing else is looked at here: the limits on
+        amplitude, width, channels and charge are not things waiting fixes, so they stay with `check`.
+        """
+        gap = 1.0 / self.policy.max_pulses_per_channel_per_s
+        if not math.isfinite(t_s):
+            return 0.0
+        left = [gap - (t_s - last) for c in channels
+                if (last := self._last_stim_s.get(c)) is not None and math.isfinite(last)]
+        return max([0.0, *left])
+
     def check(self, t_s: float, channels: list[int], pulse: Pulse) -> Decision:
         p = self.policy
         if scale_for(self.base_policy.health_tiers, self.health) <= 0:

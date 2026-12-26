@@ -547,6 +547,7 @@ def cmd_backend(a) -> int:
     that will not repeat."""
     from . import calibration
     from .device import DeviceSpec
+    from .envelope import AuditLog
 
     options = dict(a.option or [])
     for k, v in list(options.items()):
@@ -580,22 +581,63 @@ def cmd_backend(a) -> int:
         except (OSError, ValueError) as e:
             print(f"cellenv: cannot read {a.declared}: {e}", file=sys.stderr)
             return EXIT_USAGE
-    report = calibration.check(a.backend, options=options, declared=declared, repeats=a.repeats,
-                               with_settle=not a.no_settle, channel=a.channel,
-                               settle_repeats=a.settle_repeats, settle_window_s=a.settle_window)
+    policy = _load_policy(a.policy) if a.policy else None
+    if a.settle_repeats is not None and a.settle_repeats < 1:
+        print("cellenv: --settle-repeats must be at least 1", file=sys.stderr)
+        return EXIT_USAGE
+    if a.repeats < 1:
+        print("cellenv: --repeats must be at least 1", file=sys.stderr)
+        return EXIT_USAGE
+
+    # Said before anything is delivered, because this is the one command that stimulates without a template
+    # in front of it, and what it spends is small but not nothing.
+    settle_repeats = 40 if a.settle_repeats is None else a.settle_repeats
+    charge = calibration.planned_charge_nc(calibration.PROBE, a.repeats, not a.no_settle, settle_repeats)
+    pulses = a.repeats + 1 + (settle_repeats if not a.no_settle else 0)
+    if not a.json:
+        print(f"Probing channel {0 if a.channel is None else a.channel} on {a.backend}: up to {pulses} pulses "
+              f"of {calibration.PROBE.amplitude_ua:g} uA for {calibration.PROBE.width_us} us, "
+              f"{charge:.3g} nC in all, each one through the envelope"
+              + (f" from {a.policy}" if a.policy else "")
+              + (f" on culture {a.culture}" if a.culture != "unassigned" else "") + ".")
+    try:
+        audit = AuditLog(path=a.audit) if a.audit else None
+    except OSError as e:
+        raise UsageError(f"cannot write the audit chain to {a.audit}: {e}") from None
+    try:
+        report = calibration.check(a.backend, options=options, declared=declared, repeats=a.repeats,
+                                   with_settle=not a.no_settle, channel=a.channel,
+                                   settle_repeats=a.settle_repeats, settle_window_s=a.settle_window,
+                                   policy=policy, culture_id=a.culture, health=a.health, audit=audit,
+                                   confirmed=a.yes)
+    except ValueError as e:
+        print(f"cellenv: {e}", file=sys.stderr)
+        return EXIT_USAGE
+    finally:
+        if audit is not None:
+            audit.close()
     if a.json:
         print(json.dumps(report, indent=2))
     else:
         spec = DeviceSpec.from_dict(report["spec"])
         print(_spec_report(spec))
-        m = report["measured"]
+        m, d = report["measured"], report["delivered"]
         rt = "not measured" if m["round_trip_ms"] is None else (
             f"{m['round_trip_ms']:.3g} ms (spread {m['round_trip_spread_ms']:.3g} ms over {m['repeats']})")
-        st = "not measured" if m["settle_ms"] is None else f"{m['settle_ms']:.3g} ms"
+        # A lower bound, so it is printed as one: the measurement rests on spike counts, and a quieter
+        # channel can only shorten it.
+        st = "not measured" if m["settle_ms"] is None else f"at least {m['settle_ms']:.3g} ms"
         print(f"  measured here  round trip {rt}")
         print(f"                 settling   {st}")
         for n in m["notes"]:
             print(f"    - {n}")
+        print(f"  delivered      {d['pulses']} pulses, {d['charge_nc']:.3g} nC on channel {d['channel']} "
+              f"under {d['policy']['id']} ({d['policy']['digest'][:12]})")
+        if d["denied"]:
+            print(f"    - the envelope denied {len(d['denied'])} pulse(s): {', '.join(sorted(set(d['denied'])))}"
+                  + ("; name a channel the policy allows with --channel" if not d["pulses"] else ""))
+        if a.audit:
+            print(f"    - audit chain appended to {a.audit}")
         if declared is None:
             print("\nNo declaration given, so nothing was compared. Write one with "
                   "`cellenv backend spec --save device.json`, correct it to what the lab believes, and pass it "
@@ -834,6 +876,15 @@ def build_parser() -> argparse.ArgumentParser:
             x.add_argument("--settle-window", type=float, metavar="SECONDS",
                            help="how long after a pulse to watch (default 0.5)")
             x.add_argument("--no-settle", action="store_true", help="skip the settling measurement")
+            x.add_argument("--policy", metavar="PATH", help="the lab's envelope; every probe pulse goes "
+                           "through it (default: probe limits only, 1 uA at 200 us, 100 nC in all)")
+            x.add_argument("--culture", default="unassigned", metavar="ID",
+                           help="the culture being probed, for the charge budget and the audit record")
+            x.add_argument("--health", type=float, default=1.0, metavar="SCORE",
+                           help="the culture's health score, which scales the policy (default 1.0)")
+            x.add_argument("--audit", metavar="PATH", help="append the probe's audit chain to this file")
+            x.add_argument("--yes", action="store_true",
+                           help="confirm the probe on a device that is not a simulator")
         x.set_defaults(fn=cmd_backend)
 
     lg = sub.add_parser("login", help="save a server address and token")

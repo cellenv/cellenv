@@ -1,6 +1,7 @@
 """What a device says about itself, what is measured on it, and what the lab declared."""
 from __future__ import annotations
 
+import itertools
 import json
 
 import pytest
@@ -8,7 +9,7 @@ import pytest
 from cellenv import calibration, cli
 from cellenv.backends.sim import SimDevice
 from cellenv.device import DeviceSpec, Electrode, grid_electrodes, spec_of
-from cellenv.envelope import Pulse
+from cellenv.envelope import Envelope, Pulse, verify_chain
 
 
 def test_a_grid_is_numbered_row_by_row_and_knows_its_pitch():
@@ -49,7 +50,7 @@ def test_an_adapter_without_a_spec_still_answers_what_can_be_seen_from_outside()
 
 def test_the_round_trip_is_the_whole_call_and_is_steady_after_the_first_one():
     dev = SimDevice()
-    median, spread, notes = calibration.round_trip(dev, repeats=8)
+    median, spread, notes = calibration.round_trip(calibration.probe_for(dev), repeats=8)
     assert notes == []
     assert 0 < median < 50          # a simulator on any machine this runs on
     assert spread < 10 * median + 5   # the untimed warm-up call keeps the first one out of the spread
@@ -60,10 +61,10 @@ def test_a_device_that_refuses_a_pulse_is_reported_and_not_raised():
         def stim(self, channels, pulse):
             raise RuntimeError("stimulation is disabled on this device")
 
-    median, spread, notes = calibration.round_trip(Refuses(), repeats=2)
+    median, spread, notes = calibration.round_trip(calibration.probe_for(Refuses()), repeats=2)
     assert (median, spread) == (None, None)
     assert "stimulation is disabled" in notes[0]
-    settle_ms, notes = calibration.settle(Refuses(), repeats=2)
+    settle_ms, notes = calibration.settle(calibration.probe_for(Refuses()), repeats=2)
     assert settle_ms is None and "stimulation is disabled" in notes[0]
 
 
@@ -73,7 +74,7 @@ def test_settling_on_the_simulator_is_no_longer_than_the_decay_its_model_declare
     three time constants, but a device that settled slower than it declares is what must not pass."""
     dev = SimDevice(seed=seed)
     declared = dev.spec().settle_ms                     # three time constants of the evoked decay
-    measured, notes = calibration.settle(dev)
+    measured, notes = calibration.settle(calibration.probe_for(dev))
     assert measured is not None, notes
     assert 10.0 <= measured <= declared + 15.0, f"{measured} ms measured against {declared} ms declared"
     assert calibration.compare(dev.spec(), _declared(round_trip_ms=None),
@@ -82,7 +83,8 @@ def test_settling_on_the_simulator_is_no_longer_than_the_decay_its_model_declare
 
 def test_a_pulse_that_evokes_nothing_is_said_so_rather_than_answered_with_a_number():
     dev = SimDevice(seed=1)
-    measured, notes = calibration.settle(dev, pulse=Pulse(width_us=200, amplitude_ua=0.0), repeats=10)
+    faint = Pulse(width_us=200, amplitude_ua=0.001)      # inside the envelope, far too small to evoke anything
+    measured, notes = calibration.settle(calibration.probe_for(dev), pulse=faint, repeats=10)
     assert measured is None
     assert any("nothing was visible" in n or "no pulse was visible" in n for n in notes)
 
@@ -103,7 +105,7 @@ def test_a_late_noisy_bin_does_not_count_as_the_device_still_settling(monkeypatc
         return w
 
     monkeypatch.setattr(dev, "observe", observe)
-    measured, notes = calibration.settle(dev)
+    measured, notes = calibration.settle(calibration.probe_for(dev))
     assert measured is not None and measured < 200.0, notes
 
 
@@ -238,3 +240,174 @@ def test_a_declaration_that_is_not_readable_is_a_usage_error(tmp_path, capsys):
     bad.write_text("{not json")
     assert cli.main(["backend", "check", "sim", "--declared", str(bad), "--no-settle"]) == 2
     assert "cannot read" in capsys.readouterr().err
+
+
+# ---------- the envelope decides every probe pulse ----------
+
+def test_a_pulse_the_policy_denies_never_reaches_the_device():
+    """The whole reason the guard is here: a denied probe is not delivered, and the report says so."""
+    reached = []
+
+    class Counts(SimDevice):
+        def stim(self, channels, pulse):
+            reached.append(list(channels))
+            return super().stim(channels, pulse)
+
+    dev = Counts()
+    policy = Envelope(id="no-channel-0", blocked_channels=frozenset({0}))
+    probe = calibration.probe_for(dev, policy=policy)
+    median, spread, notes = calibration.round_trip(probe, repeats=3)
+    assert (median, spread) == (None, None)
+    assert reached == []
+    assert probe.delivered == 0 and probe.denied == ["CHANNELS"]
+    assert "the policy denied" in notes[0] and "CHANNELS" in notes[0]
+
+
+def test_every_delivered_probe_pulse_is_admitted_recorded_and_charged():
+    dev = SimDevice()
+    probe = calibration.probe_for(dev, culture_id="cul_test")
+    calibration.round_trip(probe, repeats=4)
+    kinds = [e["kind"] for e in probe.guard.audit.entries]
+    assert kinds[0] == "open" and kinds.count("stim") == 5          # 4 timed plus the warm-up
+    assert kinds.count("stim_delivered") == 5
+    assert probe.delivered == 5
+    assert probe.guard.delivered_charge_nc == pytest.approx(calibration.PROBE.charge_nc * 5)
+    assert all(e["culture"] == "cul_test" for e in probe.guard.audit.entries if "culture" in e)
+
+
+def test_the_probe_waits_for_the_policys_rate_limit_instead_of_outrunning_it():
+    """The device's own clock moves on between probes, so a 20 Hz limit is a wait and not a denial."""
+    dev = SimDevice()
+    probe = calibration.probe_for(dev, policy=Envelope(id="slow", max_pulses_per_channel_per_s=4.0))
+    stamps = []
+    real = dev.stim
+
+    def stim(channels, pulse):
+        stamps.append(dev.now())
+        return real(channels, pulse)
+
+    dev.stim = stim
+    median, _, notes = calibration.round_trip(probe, repeats=4)
+    assert notes == [] and median is not None and probe.denied == []
+    assert len(stamps) == 5
+    gaps = [b - a for a, b in itertools.pairwise(stamps)]
+    assert all(g >= 0.25 - 1e-9 for g in gaps), gaps       # 4 a second is one every 250 ms
+
+
+def test_a_lab_policy_can_only_narrow_what_a_check_may_deliver():
+    dev = SimDevice()
+    wide = Envelope(id="wide", max_amplitude_ua=50.0, max_width_us=400, max_charge_per_run_nc=1e6)
+    probe = calibration.probe_for(dev, policy=wide)
+    p = probe.guard.policy
+    assert (p.max_amplitude_ua, p.max_width_us) == (1.0, 200)
+    assert p.max_charge_per_run_nc == calibration.PROBE_POLICY.max_charge_per_run_nc
+    assert "wide" in p.id and "cellenv-probe" in p.id
+
+
+def test_a_device_with_fewer_channels_than_the_policy_narrows_it_rather_than_denying_everything():
+    class Small(SimDevice):
+        channel_count = 4
+
+    probe = calibration.probe_for(Small())
+    assert probe.guard.policy.channel_count == 4
+
+
+def test_the_check_reports_what_it_delivered_under_which_policy():
+    report = calibration.check("sim", repeats=2, with_settle=False, culture_id="cul_x")
+    d = report["delivered"]
+    assert d["pulses"] == 3 and d["channel"] == 0 and d["culture"] == "cul_x"
+    assert d["charge_nc"] == pytest.approx(calibration.PROBE.charge_nc * 3)
+    assert d["policy"]["id"].startswith("cellenv-probe") and len(d["policy"]["digest"]) == 64
+    assert report["audit"][0]["kind"] == "open"
+
+
+def test_the_charge_a_check_is_about_to_spend_can_be_said_before_it_starts():
+    nc = calibration.planned_charge_nc(calibration.PROBE, repeats=5, with_settle=True, settle_repeats=40)
+    assert nc == pytest.approx(calibration.PROBE.charge_nc * 46)
+    assert calibration.planned_charge_nc(calibration.PROBE, 5, False, 40) == pytest.approx(
+        calibration.PROBE.charge_nc * 6)
+
+
+# ---------- inputs that used to crash ----------
+
+def test_a_channel_that_is_not_on_the_device_is_refused_before_anything_is_delivered():
+    with pytest.raises(ValueError, match="channel 999 is not on this device"):
+        calibration.check("sim", channel=999, with_settle=False)
+
+
+def test_a_declaration_that_is_not_an_object_is_refused_with_a_readable_message(tmp_path):
+    path = tmp_path / "d.json"
+    path.write_text("[1, 2, 3]")
+    with pytest.raises(ValueError, match="a JSON object"):
+        calibration.load_declared(path)
+
+
+def test_an_electrode_missing_a_coordinate_is_named_rather_than_raising_a_key_error(tmp_path):
+    path = tmp_path / "d.json"
+    path.write_text(json.dumps({"backend": "sim", "channel_count": 2,
+                                "electrodes": [{"channel": 0, "x_um": 0.0, "y_um": 0.0}, {"channel": 1}]}))
+    with pytest.raises(ValueError, match="electrode 1"):
+        calibration.load_declared(path)
+
+
+@pytest.mark.parametrize("flag", ["--settle-repeats", "--repeats"])
+def test_the_cli_refuses_a_count_of_zero_instead_of_dividing_by_it(flag, capsys):
+    assert cli.main(["backend", "check", "sim", flag, "0"]) == 2
+    assert "at least 1" in capsys.readouterr().err
+
+
+def test_the_cli_refuses_to_probe_hardware_without_a_channel_and_a_confirmation(monkeypatch, capsys):
+    """Channel 0 is a default, not a decision, and a check on hardware delivers into a real culture."""
+    class Hardware(SimDevice):
+        def spec(self):
+            spec = super().spec()
+            spec.is_simulated = False
+            spec.backend = "rig"
+            return spec
+
+    import cellenv.backends as backends
+    monkeypatch.setattr(backends, "load_backend",
+                        lambda name: type("B", (), {"open": staticmethod(lambda **kw: Hardware(**kw))}))
+    with pytest.raises(ValueError, match="--channel"):
+        calibration.check("sim", with_settle=False)
+    with pytest.raises(ValueError, match="--yes"):
+        calibration.check("sim", channel=3, with_settle=False)
+    report = calibration.check("sim", channel=3, with_settle=False, confirmed=True)
+    assert report["delivered"]["channel"] == 3
+
+
+def test_the_cli_says_what_it_is_about_to_deliver_before_it_delivers_it(capsys):
+    assert cli.main(["backend", "check", "sim", "--repeats", "2", "--no-settle"]) == 0
+    out = capsys.readouterr().out
+    assert "Probing channel 0 on sim" in out and "3 pulses" in out and "nC in all" in out
+    assert "each one through the envelope" in out
+    assert "delivered      3 pulses" in out
+
+
+def test_the_cli_shows_settling_as_a_lower_bound(capsys):
+    assert cli.main(["backend", "check", "sim", "--repeats", "1", "--settle-repeats", "10"]) == 0
+    out = capsys.readouterr().out
+    assert "settling   at least" in out
+
+
+def test_the_cli_writes_the_probes_audit_chain_where_it_is_asked_to(tmp_path, capsys):
+    path = tmp_path / "probe.jsonl"
+    assert cli.main(["backend", "check", "sim", "--repeats", "2", "--no-settle",
+                     "--culture", "cul_a", "--audit", str(path)]) == 0
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [line["kind"] for line in lines][:2] == ["open", "stim"]
+    assert verify_chain(lines) is None                  # None means the chain is intact
+    assert f"audit chain appended to {path}" in capsys.readouterr().out
+
+
+def test_the_cli_refuses_a_policy_file_that_is_not_there(capsys):
+    assert cli.main(["backend", "check", "sim", "--policy", "/nope/policy.json"]) == 2
+    assert "policy file not found" in capsys.readouterr().err
+
+
+def test_a_policy_that_blocks_the_probed_channel_is_reported_not_worked_around(tmp_path, capsys):
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps({"spec": "cellenv-envelope/1", "id": "lab", "blocked_channels": [0]}))
+    assert cli.main(["backend", "check", "sim", "--policy", str(path), "--repeats", "2", "--no-settle"]) == 0
+    out = capsys.readouterr().out
+    assert "delivered      0 pulses" in out and "denied" in out and "--channel" in out

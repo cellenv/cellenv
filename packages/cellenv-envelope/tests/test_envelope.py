@@ -320,3 +320,24 @@ def test_verify_takes_several_keys_and_names_a_missing_one(tmp_path, capsys):
     assert main(["verify", str(f), "--key", "new", "--key", "old"]) == 0
     assert main(["verify", str(f), "--key", "new"]) == 1
     assert key_id(b"old") in capsys.readouterr().out
+
+
+def test_wait_s_says_how_long_until_the_rate_limit_allows_the_next_pulse():
+    """A caller that would be denied with RATE can wait the gap out instead of tripping over it."""
+    g = Guard(Policy(max_pulses_per_channel_per_s=10))      # one every 100 ms
+    assert g.wait_s(0.0, [1]) == 0.0                        # nothing delivered yet, so nothing to wait for
+    g.admit(0.0, [1], P)
+    assert g.wait_s(0.0, [1]) == pytest.approx(0.1)
+    assert g.wait_s(0.04, [1]) == pytest.approx(0.06)
+    assert g.wait_s(0.04, [2]) == 0.0                       # another channel has its own clock
+    assert g.wait_s(0.2, [1]) == 0.0                        # the gap has passed
+    g.admit(0.15, [2], P)
+    assert g.wait_s(0.2, [1, 2]) == pytest.approx(0.05)     # the longest wait of the channels asked about
+    t = g.wait_s(0.04, [1])
+    g.admit(0.04 + t, [1], P)                               # waiting that long is enough to be admitted
+
+
+def test_wait_s_asks_for_no_wait_when_the_clock_makes_no_sense():
+    g = Guard(Policy(max_pulses_per_channel_per_s=10))
+    g.admit(0.0, [1], P)
+    assert g.wait_s(float("nan"), [1]) == 0.0               # admit denies this with RATE; waiting cannot fix it
