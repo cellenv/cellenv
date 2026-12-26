@@ -86,11 +86,19 @@ export interface Study {
   id: string; title: string; question: string; hypothesis: string
   template: string; template_version: string; params: Record<string, unknown>
   arms: StudyArm[]; control: string | null; digest: string; status: 'open' | 'closed'; notes: string | null
+  approval: StudyApprovalState | null
   registered_by: string; registered_by_name: string; registered_at: number
   closed_at: number | null; closed_by_name: string | null; close_note: string | null
   planned: number; assigned: number; completed: number; complete: boolean
   runs?: { id: string; arm: string | null; state: JobState; code: string | null; culture_id: string | null; created_at: number; ended_at: number | null }[]
 }
+/** The ethics approval a study runs under, with where it stands today. `days_left` is null where the
+ *  approval has no end date; 0 means it covers today and nothing after. */
+export interface StudyApprovalState {
+  authority: string; protocol_id: string; approved_on: string; expires_on: string | null
+  scope_note: string | null; expired: boolean; days_left: number | null
+}
+
 /** A random-intercept fit over a study's finished runs: cultures are not treated as independent runs. */
 export interface StudyAnalysis {
   spec: string; response: string; group: string; fixed: string; covariates: string[]

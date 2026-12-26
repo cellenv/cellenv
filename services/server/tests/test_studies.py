@@ -1,7 +1,9 @@
 """Preregistration and control arms: what a study fixes, how arms are allocated, and what happens to
 a run that would depart from the plan."""
+import datetime
 import json
 import random
+import sqlite3
 import time
 import uuid
 from pathlib import Path
@@ -266,3 +268,129 @@ def test_a_study_with_nothing_finished_cannot_be_analysed(client):
     r = client.get(f"/api/v1/studies/{s['id']}/analysis")
     assert r.status_code == 409 and r.json()["detail"]["code"] == "STUDY_EMPTY"
     assert client.get("/api/v1/studies/study_nope/analysis").status_code == 404
+
+
+# ---------------- the ethics approval a study runs under ----------------
+def _approval(**over) -> dict:
+    today = datetime.date.today()
+    return {"authority": "University of Seoul IRB", "protocol_id": "UOS-2026-117",
+            "approved_on": str(today - datetime.timedelta(days=30)),
+            "expires_on": str(today + datetime.timedelta(days=60)),
+            "scope_note": "Stimulation of commercially sourced iPSC-derived cultures", **over}
+
+
+def test_a_study_records_the_approval_it_runs_under_and_fixes_it_in_the_digest(client):
+    a = _approval()
+    s = register(client, approval=a).json()
+    assert s["approval"]["protocol_id"] == "UOS-2026-117" and s["approval"]["authority"] == a["authority"]
+    assert s["approval"]["expired"] is False and s["approval"]["days_left"] == 60
+    # The number is part of what registration fixes, so it cannot be put on or changed afterwards.
+    assert s["digest"] != register(client, title="Same protocol, no approval").json()["digest"]
+    entry = next(e for e in client.get("/api/v1/audit", params={"stage": "study"}).json()["items"]
+                 if e["data"].get("study") == s["id"])
+    assert entry["data"]["approval"] == "UOS-2026-117" and "UOS-2026-117" in entry["message"]
+
+
+def test_the_days_left_are_counted_in_the_lab_s_own_calendar_not_in_utc(monkeypatch):
+    """A board writes its dates in the lab's calendar. Counting from the UTC date would read one day too
+    many all evening in Seoul, and would keep taking runs under an approval that ran out the night before.
+
+    The clock is pinned to Seoul here rather than left to the machine, so the test fails on a UTC runner
+    too: the instant is one where the two calendars disagree."""
+    import time as time_mod
+    monkeypatch.setenv("TZ", "Asia/Seoul")
+    time_mod.tzset()
+    try:
+        from cellenv_server.services.studies import approval_state
+        # 2027-02-28 17:00 UTC is 2027-03-01 02:00 in Seoul: the lab's day is already the first of March.
+        instant = datetime.datetime(2027, 2, 28, 17, 0, tzinfo=datetime.UTC).timestamp()
+        assert datetime.date.fromtimestamp(instant) == datetime.date(2027, 3, 1)
+        a = {"authority": "board", "protocol_id": "P-1", "approved_on": "2026-01-01", "expires_on": "2027-02-28"}
+        state = approval_state(a, now=instant)
+        assert state["expired"] is True and state["days_left"] == -1     # UTC would say 0 and not expired
+        march = approval_state({**a, "expires_on": "2027-03-31"}, now=instant)
+        assert march["expired"] is False and march["days_left"] == 30    # UTC would say 31
+    finally:
+        monkeypatch.undo()
+        time_mod.tzset()
+
+
+def test_an_approval_that_has_run_out_cannot_be_registered(client):
+    gone = _approval(approved_on="2024-01-01", expires_on="2025-01-01")
+    r = register(client, approval=gone)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "APPROVAL_EXPIRED"
+    # Dates the wrong way round are refused too, before anything is stored.
+    back = _approval(approved_on=str(datetime.date.today()), expires_on=str(datetime.date.today() - datetime.timedelta(days=1)))
+    assert register(client, approval=back).status_code == 400
+    assert client.get("/api/v1/studies").json() == []
+
+
+def test_an_approval_that_runs_out_stops_new_runs_and_leaves_the_finished_ones_alone(client, tmp_path):
+    s = register(client, approval=_approval()).json()
+    assert submit(client, {"study": s["id"], "template": "stim_response"}).status_code == 202
+    # The board's approval runs out while the study is open: the record is what the board decided, so it
+    # is changed where the lab's record of it lives, not through the API.
+    db = sqlite3.connect(tmp_path / "data/cellenv.db")
+    gone = json.dumps({**_approval(), "expires_on": "2025-06-30"})
+    db.execute("UPDATE studies SET approval=? WHERE id=?", (gone, s["id"]))
+    db.commit()
+    db.close()
+    r = submit(client, {"study": s["id"], "template": "stim_response"})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "APPROVAL_EXPIRED"
+    assert "2025-06-30" in r.json()["detail"]["message"]
+    view = client.get(f"/api/v1/studies/{s['id']}").json()
+    assert view["approval"]["expired"] is True and view["approval"]["days_left"] < 0
+    assert view["assigned"] == 1                      # the run given an arm before it ran out keeps it
+    denied = [e for e in client.get("/api/v1/audit", params={"stage": "study"}).json()["items"]
+              if e["decision"] == "deny"]
+    assert denied and denied[0]["code"] == "APPROVAL_EXPIRED"
+
+
+def test_a_lab_can_require_an_approval_on_every_study(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data", policy_file=LAB_POLICY, log_format="text",
+                        require_approval=True)
+    with TestClient(create_app(settings)) as c:
+        r = register(c)
+        assert r.status_code == 400 and r.json()["detail"]["code"] == "APPROVAL_REQUIRED"
+        assert register(c, approval=_approval()).status_code == 201
+
+
+def test_the_exported_tables_say_which_approval_the_runs_were_carried_out_under(client):
+    import csv as csv_mod
+    import io
+    import zipfile
+
+    s = register(client, approval=_approval()).json()
+    job = submit(client, {"study": s["id"], "template": "stim_response", "arm": "control"}).json()
+    end = time.time() + 60
+    while time.time() < end:
+        job = client.get(f"/api/v1/jobs/{job['id']}").json()
+        if job["state"] in ("COMPLETED", "FAILED", "REJECTED", "CANCELLED"):
+            break
+        time.sleep(0.05)
+    assert job["state"] == "COMPLETED", job.get("error")
+    with zipfile.ZipFile(io.BytesIO(client.get(f"/api/v1/studies/{s['id']}/lake",
+                                               params={"format": "csv"}).content)) as z:
+        row = next(iter(csv_mod.DictReader(io.StringIO(z.read("runs.csv").decode()))))
+        assert row["approval_protocol_id"] == "UOS-2026-117"
+        assert row["approval_authority"] == "University of Seoul IRB"
+        assert json.loads(z.read("study.json"))["approval"]["protocol_id"] == "UOS-2026-117"
+
+
+def test_every_study_form_in_examples_registers_once_its_placeholders_are_filled_in(client):
+    """The forms under examples/studies are the ones a lab starts from, so each has to be a study the
+    server accepts -- every field but the ones only a lab can fill in."""
+    forms = sorted((ROOT / "examples/studies").glob("*.json"))
+    assert [f.name for f in forms] == ["amplitude-dose-response.json", "counting-window.json",
+                                       "rest-interval.json"]
+    for f in forms:
+        body = json.loads(f.read_text())
+        # What the file leaves for the lab is left in angle brackets, and nothing else is.
+        placeholders = [v for v in body["approval"].values() if str(v).startswith("<")]
+        assert len(placeholders) == len(body["approval"]), f"{f.name}: the approval is filled in already"
+        assert "<" not in json.dumps({k: v for k, v in body.items() if k != "approval"}), f.name
+        r = register(client, **{**body, "approval": _approval()})
+        assert r.status_code == 201, f"{f.name}: {r.text}"
+        s = r.json()
+        assert s["control"] in [a["name"] for a in s["arms"]] and s["planned"] >= 20
+        assert s["approval"]["protocol_id"] == "UOS-2026-117"

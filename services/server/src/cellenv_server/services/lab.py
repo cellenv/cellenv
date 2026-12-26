@@ -48,7 +48,7 @@ class Lab:
         self.users = Users(self.db)
         self.policies = Policies(self.db, self.audit)
         self.inventory = Inventory(self.db, self.audit, settings.unreachable_after_s)
-        self.studies = Studies(self.db, self.audit)
+        self.studies = Studies(self.db, self.audit, require_approval=settings.require_approval)
         self.jobs = Jobs(settings, self.db, self.audit, self.policies, self.inventory, self.studies)
         self.agents = AgentHub(self.jobs, self.inventory, self.audit, settings.heartbeat_s,
                                gateway_key=settings.gateway_key_bytes)

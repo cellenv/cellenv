@@ -121,6 +121,26 @@ result. The job keeps its study and arm, and so does the provenance in its resul
 A run that was refused never reached a culture, so it leaves its arm open for the next one. Runs are counted
 per arm as given and as finished, and a study can be closed to new runs with a reason at any time.
 
+### The approval a study runs under
+
+A study may record its ethics approval: the board, the approval (IRB) number as the board writes it, the day
+it was given, the last day it covers, and what it covers. It is part of the digest, so the number cannot be
+put on afterwards or quietly changed, and `study.json` carries it into every lake export while the `runs`
+table repeats it on each row -- a table that leaves the lab says which approval the work was carried out
+under. The console asks for it when a study is registered and shows how many days are left.
+
+An approval that has run out stops the server from giving an arm to a new run (`APPROVAL_EXPIRED`), at the
+moment of allocation rather than at the device: runs already given an arm keep it, and the finished runs
+keep their place in the study. An approval cannot be registered once it has run out, and a renewal is a new
+approval, so the study that follows it is registered anew. The days left are counted in the server's own
+calendar, not in UTC, because a board writes its dates in the lab's. `CELLENV_REQUIRE_APPROVAL=1` makes the record a
+condition of registering at all, for a lab whose rules say no study is preregistered without one. cellenv
+checks the dates a lab entered; it cannot check that a board gave the approval.
+
+Three designs are ready to fill in under `examples/studies/`: a rest-interval comparison, an amplitude
+dose-response and a counting-window comparison. Each is a registration body with the parts only a lab can
+fill in left in angle brackets -- the approval, and the channels of its own array.
+
 ## Many runs as one table
 
 A result package answers questions about one run; a study asks the same question of dozens. `cellenv lake`

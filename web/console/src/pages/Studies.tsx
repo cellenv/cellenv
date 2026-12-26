@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, download } from '../api/client'
-import type { AnalysisNote, Study } from '../api/types'
+import type { AnalysisNote, Study, StudyApprovalState } from '../api/types'
 import { useApi } from '../api/useApi'
 import { time } from '../app/format'
 import { useMe } from '../app/Layout'
@@ -105,6 +105,27 @@ function Analysis({ id, control }: { id: string; control: string | null }) {
   )
 }
 
+/** The approval a study runs under. Said plainly, because a reader's first question is whether it still
+ *  covers the runs being submitted today. */
+function Approval({ a }: { a: StudyApprovalState }) {
+  const soon = a.days_left !== null && !a.expired && a.days_left <= 30
+  const when = a.expires_on === null
+    ? t(`${a.approved_on} 승인, 만료일 없음`, `approved ${a.approved_on}, no end date`)
+    : a.expired
+      ? t(`${a.expires_on}에 만료되어 새 실행을 받지 않습니다`, `ran out on ${a.expires_on}; no new run is given an arm`)
+      : t(`${a.expires_on}까지 (${a.days_left}일 남음)`, `until ${a.expires_on} (${a.days_left} days left)`)
+  // One sentence in one block: an alert that wraps its parts to the edges of the card reads as three
+  // fragments joined by middots.
+  return (
+    <div className={a.expired ? 'alert small' : soon ? 'note small warn' : 'small muted'}>
+      <div className="stack" style={{ gap: 2 }}>
+        <span><b>{t('승인', 'Approval')}</b> {a.authority} · <span className="mono">{a.protocol_id}</span> · {when}</span>
+        {a.scope_note && <span className="small">{a.scope_note}</span>}
+      </div>
+    </div>
+  )
+}
+
 function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
   const me = useMe()
   const cultures = useApi(() => api.cultures(), [])
@@ -129,6 +150,7 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
         <span><b>{t('가설', 'Hypothesis')}</b> {s.hypothesis}</span>
         {s.notes && <span className="small muted">{s.notes}</span>}
       </div>
+      {s.approval && <Approval a={s.approval} />}
       <div className="scroll"><table><thead><tr><th>{t('군', 'Arm')}</th><th>{t('바꾸는 값', 'Changes')}</th><th>{t('진행', 'Progress')}</th></tr></thead>
         <tbody>{s.arms.map((a) => <ArmBar key={a.name} a={a} />)}</tbody></table></div>
       <div className="small muted row" style={{ gap: 8 }}>
@@ -136,7 +158,10 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
         <span>{t('등록 지문', 'Digest')} <span className="mono">{s.digest.slice(0, 12)}</span><Copy text={s.digest} label={t('복사', 'Copy')} /></span>
       </div>
       {err && <div className="alert">{err}</div>}
-      {s.status === 'open' && !s.complete && me?.can.includes('submit') && (
+      {s.status === 'open' && !s.complete && me?.can.includes('submit') && s.approval?.expired && (
+        <div className="small muted">{t('승인이 만료되어 새 실행을 제출할 수 없습니다. 갱신된 승인으로 연구를 새로 등록하십시오.',
+          'No new run can be submitted under an approval that has run out: register the study that follows the renewal.')}</div>)}
+      {s.status === 'open' && !s.complete && !s.approval?.expired && me?.can.includes('submit') && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); act(api.submit({ study: s.id, template: s.template, culture: culture || undefined })) }}>
           <select value={culture} onChange={(e) => setCulture(e.target.value)} aria-label={t('배양체', 'Culture')}>
             <option value="">{t('배양체 자동 선택', 'Pick a culture for me')}</option>
@@ -184,6 +209,9 @@ const EMPTY_ARM = { name: '', params: '{}', planned_n: 10 }
 function Register({ onDone }: { onDone: () => void }) {
   const templates = useApi(api.templates, [])
   const [f, setF] = useState({ title: '', question: '', hypothesis: '', template: 'stim_response', params: '{}', notes: '' })
+  const [ap, setAp] = useState({ authority: '', protocol_id: '', approved_on: '', expires_on: '', scope_note: '' })
+  const setA = (k: keyof typeof ap) => (e: { target: { value: string } }) => setAp({ ...ap, [k]: e.target.value })
+  const anyApproval = Object.values(ap).some((v) => v.trim() !== '')
   const [arms, setArms] = useState([{ ...EMPTY_ARM, name: 'control' }, { ...EMPTY_ARM, name: 'treatment' }])
   const [control, setControl] = useState('control')
   const [err, setErr] = useState<string | null>(null)
@@ -199,6 +227,12 @@ function Register({ onDone }: { onDone: () => void }) {
         params: JSON.parse(f.params || '{}'),
         arms: arms.map((a) => ({ name: a.name.trim(), params: JSON.parse(a.params || '{}'), planned_n: Number(a.planned_n) })),
         control: control || null, notes: f.notes.trim() || null,
+        // Anything filled in means the study has an approval. Dropping it because one box is empty would
+        // register a study that silently has none, and nothing in a study can be changed afterwards.
+        approval: anyApproval
+          ? { authority: ap.authority.trim(), protocol_id: ap.protocol_id.trim(), approved_on: ap.approved_on,
+              expires_on: ap.expires_on || null, scope_note: ap.scope_note.trim() || null }
+          : null,
       })
       onDone()
     } catch (e) {
@@ -237,6 +271,24 @@ function Register({ onDone }: { onDone: () => void }) {
         <button type="button" className="btn sm ghost" onClick={() => setArms([...arms, { ...EMPTY_ARM }])}>{t('군 추가', 'Add an arm')}</button>
         {arms.length > 2 && <button type="button" className="btn sm ghost" onClick={() => setArms(arms.slice(0, -1))}>{t('마지막 군 삭제', 'Remove the last arm')}</button>}
       </div>
+      <fieldset className="stack" style={{ gap: 6 }}>
+        <legend className="small muted">{t('윤리 승인 (IRB) — 등록 지문에 함께 고정됩니다', 'Ethics approval (IRB) — fixed in the digest with the rest')}</legend>
+        <div className="row">
+          <input maxLength={120} value={ap.authority} onChange={setA('authority')} style={{ flex: 1 }} required={anyApproval}
+            placeholder={t('승인 기관', 'The board')} aria-label={t('승인 기관', 'Approving board')} />
+          <input maxLength={64} value={ap.protocol_id} onChange={setA('protocol_id')} className="mono" required={anyApproval}
+            placeholder={t('승인 번호', 'Approval number')} aria-label={t('승인 번호', 'Approval number')} />
+        </div>
+        <div className="row">
+          <label className="small muted row" style={{ gap: 6 }}>{t('승인일', 'Approved on')}
+            <input type="date" value={ap.approved_on} onChange={setA('approved_on')} required={anyApproval}
+              aria-label={t('승인일', 'Approved on')} /></label>
+          <label className="small muted row" style={{ gap: 6 }}>{t('만료일 (없으면 비워 둡니다)', 'Expires on (leave empty if it does not)')}
+            <input type="date" value={ap.expires_on} onChange={setA('expires_on')} aria-label={t('만료일', 'Expires on')} /></label>
+        </div>
+        <input maxLength={500} value={ap.scope_note} onChange={setA('scope_note')}
+          placeholder={t('승인 범위 (선택)', 'What it covers (optional)')} aria-label={t('승인 범위', 'Scope of the approval')} />
+      </fieldset>
       <textarea maxLength={4000} rows={2} value={f.notes} onChange={set('notes')} placeholder={t('메모 (선택)', 'Notes (optional)')} aria-label={t('메모', 'Notes')} />
       {err && <div className="alert">{err}</div>}
       <div className="row"><button className="btn">{t('사전등록', 'Register')}</button></div>

@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     max_stop_s: float = Field(MAX_STOP_S, gt=0)           # the longest a cancel or a shutdown may take to stop a run
     # a run that leaves a culture this much less active holds its template on that culture; 1 never holds
     activity_drop_hold: float = Field(0.3, gt=0, le=1)
+    # no study is preregistered without its ethics approval (board, number, dates)
+    require_approval: bool = False
     public_url: str | None = None                         # how agents reach this server, for upload URLs
 
     # ops
