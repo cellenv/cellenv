@@ -57,6 +57,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - The database moves to schema 6 when the server starts (the `studies` table, and `study_id` and `arm` on
   jobs). Back up the data folder first: 0.4.0 refuses to open it afterwards.
 
+### Documentation
+
+- **What credit the licences require, and what is only asked.** `ATTRIBUTION.md` (and in Korean) says which licence covers
+  the code, the specification, the datasets and the model, what each asks of someone who passes them on, and the wording
+  we suggest for a paper, a product or another implementation. No licence has changed.
+- `CITATION.cff` names the author as a person, so a generated citation reads "Ji, M.", and gives the release date.
+  `codemeta.json` carries the same for software indexes, and `check_versions.py` keeps both in step with the changelog.
+- The copyright holder is written the same way everywhere: `Myeongjin Ji` in every `NOTICE` and in the packages'
+  metadata, matching the citation files. Only the spelling of the name changed.
+
 ### Fixed
 
 - A reason of its own in a job error (`NO_ELIGIBLE_CULTURE`, and now the study codes) is answered as

@@ -1,0 +1,35 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "Cellenv",
+  "description": "Vendor-neutral experiment templates, safety envelope and audit for cultured-neuron hardware. Validated on its simulator only.",
+  "version": "0.4.0",
+  "datePublished": "2026-12-26",
+  "license": "https://spdx.org/licenses/Apache-2.0",
+  "codeRepository": "https://github.com/cellenv/cellenv",
+  "url": "https://cellenv.github.io/cellenv/",
+  "issueTracker": "https://github.com/cellenv/cellenv/issues",
+  "softwareHelp": {
+    "@type": "CreativeWork",
+    "url": "https://cellenv.github.io/cellenv/"
+  },
+  "programmingLanguage": [
+    "Python",
+    "TypeScript"
+  ],
+  "runtimePlatform": "Python 3.11+",
+  "author": [
+    {
+      "@type": "Person",
+      "givenName": "Myeongjin",
+      "familyName": "Ji"
+    }
+  ],
+  "keywords": [
+    "organoid intelligence",
+    "biocomputing",
+    "multi-electrode array",
+    "neural stimulation safety",
+    "reproducibility"
+  ]
+}

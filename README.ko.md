@@ -215,4 +215,11 @@ Apache-2.0입니다. "있는 그대로" 제공되며 어떠한 보증도 하지 
 "Cellenv"라는 이름은 코드와 함께 라이선스되지 않습니다. [TRADEMARKS.md](TRADEMARKS.md)를 보세요.
 장비 어댑터는 벤더의 약관을 따르는 별도 패키지이며, 이 저장소에서는 어느 것도 재배포하지 않습니다
 ([docs/writing-backends.md](docs/writing-backends.md)).
-연구에 Cellenv를 쓰셨다면 인용해 주세요 ([CITATION.cff](CITATION.cff)).
+
+### 출처 표시와 인용
+
+Cellenv나 그 코드로 만든 것을 배포할 때는 라이선스에 따라 저작권 고지와 [NOTICE](NOTICE) 내용을 유지해야 합니다.
+그 밖의 출처 표시는 조건이 아니라 부탁입니다. 연구에 쓰셨다면 실제로 쓴 버전을 인용해 주시고
+([CITATION.cff](CITATION.cff) 또는 GitHub의 **Cite this repository**), 제품이나 프로젝트에는 "Built with Cellenv" 같은
+한 줄을 넣어 주시면 고맙겠습니다. 경우별 문구와 명세, 데이터셋, 모델의 라이선스는
+[ATTRIBUTION.ko.md](ATTRIBUTION.ko.md)에 있습니다.
