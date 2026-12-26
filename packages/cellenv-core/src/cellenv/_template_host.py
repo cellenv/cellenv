@@ -39,8 +39,8 @@ def _set_limit(name: str, want: int) -> bool:
 def apply_limits(limits: dict) -> list[str]:
     """What this process may use, set on itself. Returns the names of the limits this system would not set.
 
-    POSIX only, and not every POSIX system sets every one: macOS refuses to cap address space at all, and where
-    that is so a memory limit is asked for as a limit on the heap instead, which is as close as it gets.
+    POSIX only, and not every POSIX system sets every one: macOS refuses to cap address space at all; a limit on
+    the heap is tried instead, which on the macOS this was checked on (26) is refused as well.
     """
     if os.name != "posix":
         return [k for k, v in limits.items() if k != "core_dumps" and v is not None]

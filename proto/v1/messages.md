@@ -42,8 +42,10 @@ message are generated into `messages.schema.json`.
    for a `run_id` the agent is running is answered with `ack`, and for one it has finished with `artifact_ready`.
 5. **Signed orders, where a gateway key is set.** With a gateway key on both sides, every `assign`, `cancel` and
    `upload` carries `issued_at`, `key_id` and `sig`: an HMAC-SHA256 over the canonical JSON of the message without
-   `sig`. An agent holding a key runs nothing that is unsigned, signed with another key, or signed more than 300 s
-   ago, and answers an assignment it cannot check with `reject SIGNATURE_INVALID`. An agent holding no key accepts
+   `sig`. An agent holding a key runs nothing that is unsigned, signed with another key, or dated more than 300 s
+   from its own clock in either direction, and answers an assignment it cannot check with
+   `reject SIGNATURE_INVALID`. A `sig`, `key_id` or `issued_at` that is not text or not a number is refused the
+   same way: everything in a frame is checked before it is used. An agent holding no key accepts
    messages as before, so the two sides can be given the key one at a time. `hello` says `requires_signed` and
    `gateway_key_ids`; `welcome` says `gateway_key_id`. The key itself never goes over the wire.
 6. **Gateway timeouts** (lab server defaults): no heartbeat for 60 s → device `unreachable`, no new assignments,

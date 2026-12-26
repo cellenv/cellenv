@@ -59,3 +59,42 @@ def test_a_message_older_than_the_window_is_refused():
     assert verify_message(m, [b"lab-key"], now=1200.0)
     with pytest.raises(ProtocolError, match="older than"):
         verify_message(m, [b"lab-key"], now=1000.0 + 301)
+
+
+def test_a_message_dated_in_the_future_is_refused_too():
+    """A clock that disagrees by more than the window is noticed, not trusted, in either direction."""
+    from cellenv_protocol import sign_message, verify_message
+    m = sign_message(make("cancel", run_id="r1", reason="stop"), b"lab-key", now=1000.0)
+    assert verify_message(m, [b"lab-key"], now=800.0)              # 200 s apart: within the window
+    with pytest.raises(ProtocolError, match="from now"):
+        verify_message(m, [b"lab-key"], now=1000.0 - 301)
+
+
+@pytest.mark.parametrize("field,value,why", [
+    ("sig", 12, "not a signature"),
+    ("sig", "ünicode", "not a signature"),
+    ("sig", ["a"], "not a signature"),
+    ("key_id", 7, "not a signature"),
+])
+def test_a_signature_that_is_not_a_signature_is_refused_and_raises_nothing_else(field, value, why):
+    """Anyone able to reach the socket writes these fields, so a wrong type is a refusal, not a TypeError."""
+    from cellenv_protocol import sign_message, verify_message
+    m = sign_message(make("cancel", run_id="r1", reason="stop"), b"lab-key")
+    with pytest.raises(ProtocolError, match=why):
+        verify_message({**m, field: value}, [b"lab-key"], now=m["issued_at"])
+
+
+@pytest.mark.parametrize("issued_at", [float("nan"), "nan", float("inf"), -float("inf"), 10**400, "soon", None, [1]])
+def test_a_time_that_is_not_a_time_is_refused_even_when_the_signature_fits(issued_at):
+    """A signed NaN used to pass the window, since nothing compares true against it, and infinity used to raise
+    OverflowError on the way out. Both are refusals now, and nothing but ProtocolError leaves this function."""
+    import hashlib
+    import hmac
+    import json
+
+    from cellenv_protocol import gateway_key_id, verify_message
+    body = {**make("cancel", run_id="r1", reason="stop"), "issued_at": issued_at, "key_id": gateway_key_id(b"lab-key")}
+    raw = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+    sig = hmac.new(b"lab-key", raw, hashlib.sha256).hexdigest()
+    with pytest.raises(ProtocolError, match=r"not a time|older than|from now"):
+        verify_message({**body, "sig": sig}, [b"lab-key"])

@@ -15,7 +15,7 @@ from .policy import Policy, Pulse, scale_for
 from .report import Layer, effective, evaluate, stack
 from .store import CultureStore
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = [
            "AuditLog",
            "CultureStore",

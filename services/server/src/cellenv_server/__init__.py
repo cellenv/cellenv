@@ -6,4 +6,4 @@ Layers (outer to inner):
   schemas      request and response models shared with the console (see /openapi.json)
   core         settings and app wiring
 """
-__version__ = "0.3.0"
+__version__ = "0.4.0"

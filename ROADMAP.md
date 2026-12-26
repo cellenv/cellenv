@@ -36,17 +36,27 @@ Goal: someone outside the project can build an adapter for their own device and 
 
 ## v1.0: stable
 
-Goal: the contracts are frozen and the system has run on real hardware.
+Goal: the contracts are frozen, and setting up a device adapter is something a lab can see and do from the
+console rather than from a configuration file.
 
 - [x] Freeze `proto/v1`, the result format and the public Python API; publish a deprecation policy
       ([docs/compatibility.md](docs/compatibility.md), checked by `make contracts` against
       [contracts/v1.json](contracts/v1.json))
-- [ ] Validation runs on real hardware, published with their result packages (the adapter is held back until its vendor confirms redistribution in writing, so this is reported, not shipped, from here)
-- [ ] A second hardware adapter
+- [ ] Adapter setup in the console: what an adapter offers, what the lab's limits make of it, and what one
+      experiment goes through from composing to results, on one screen each
 - [x] Fuzzing of policy evaluation, signed releases and an SBOM
       (property-based tests over generated policies in `packages/cellenv-envelope/tests/test_properties.py`;
       keyless Sigstore signatures and a CycloneDX SBOM on each release,
       [docs/release/verifying.md](docs/release/verifying.md))
+
+## v1.x: real hardware
+
+Goal: the system has run on real hardware, with more than one device behind it. Both items wait on a vendor,
+so they are not what 1.0 is held back for.
+
+- [ ] Validation runs on real hardware, published with their result packages (the adapter is held back until
+      its vendor confirms redistribution in writing, so this is reported, not shipped, from here)
+- [ ] A second hardware adapter
 
 ## Not planned
 

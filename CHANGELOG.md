@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+### Upgrading from 0.3.0
+
+- **Back up the server's data folder first.** The database moves to schema 5 when the server starts, and 0.3.0 refuses to
+  open it afterwards. Results, cultures, devices, tokens and signed audit entries carry over.
+- **A 0.3.0 device agent works with a 0.4.0 server**, and a 0.4.0 agent with a 0.3.0 server. Nothing new is required of
+  either side: signed assignments start only once `CELLENV_GATEWAY_KEY` is set on the server and the same key is given to
+  the agents, and an agent with no key runs as before.
+- **A template or backend package made with `cellenv init` pins `cellenv>=0.3,<0.4`**, so it has to be released again with
+  `>=0.4,<0.5` before it installs beside this version.
+- No safety limit and no decision of the guard has changed. A run of 0.3.0 verifies against 0.4.0 unchanged.
+
 ### Runner
 
 - **A stop takes at most two seconds.** A cancel, a lease ending or the server shutting down used to wait for the
@@ -12,18 +25,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   at in between. The window a template receives is the same as before. A stop never interrupts a pulse. A stop
   while the run's closing baseline is being recorded cuts that recording short and keeps what it measured, so
   the run still completes.
-
-### Runner
-
 - **A template's process is kept small.** It starts in a scratch folder of its own, removed when the run ends, so
   what a template writes without saying where no longer lands in the result folder or wherever the server was
   started. It runs under limits on address space (4 GiB), open files (256), file size (8 GiB) and core dumps, set
   by the process on itself before the template is loaded, as hard limits, so the template cannot raise them again
   and never above what the agent itself was given; `LocalRunner(isolation_limits=Limits(...))` changes them. A
   template that takes more than its limit fails its own run and leaves the gateway and the other runs as they
-  were. Not every system sets every limit: Windows has none of this, and macOS refuses to cap address space, so
-  a memory limit is asked for there as a limit on the heap instead. What a system would not set is named in the
-  lab's log when a run starts, and `isolation.unsupported_limits()` answers it without starting a run.
+  were. Not every system sets every limit: Windows has none of this, and macOS refuses to cap address space -- a
+  limit on the heap is tried instead, and on the macOS this was checked on (26) that is refused too, so no memory
+  limit applies there. What a system would not set is named in the lab's log when a run starts, and
+  `isolation.unsupported_limits()` answers it without starting a run. The other limits hold on every POSIX system
+  tried.
 - What a template prints to stderr now stays with its process instead of going to the lab's log, and the end of it
   is quoted in the record when the template crashes, so a crash says what the template was doing.
 
@@ -32,10 +44,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - **The gateway can sign what it tells a device to do.** With `CELLENV_GATEWAY_KEY` on the server and the same key
   on an agent (`--gateway-key-file`, `CELLENV_AGENT_GATEWAY_KEYS`), every `assign`, `cancel` and `upload` carries an
   HMAC-SHA256 signature over the whole message. An agent given a key runs nothing that is unsigned, signed with
-  another key, or more than 300 s old, and answers with `reject SIGNATURE_INVALID` without stimulating the culture;
+  another key, more than 300 s old or more than 300 s ahead of its own clock, and answers with
+  `reject SIGNATURE_INVALID` without stimulating the culture;
   a gateway that cannot sign turns such an agent away at the handshake rather than after a run is set up. An agent
   with no key behaves as before, so both sides can be given the key one at a time, and holding two keys at once is
   how a key is replaced. `/environment` names the key in force (`gateway_key_id`); no key is ever sent over the wire.
+  Whatever a frame holds, `verify_message` answers with a refusal and nothing else: a signature or a time of the
+  wrong type, a time that is not a finite number, and a time outside the window either way are all turned down.
 
 ### Lab server
 
