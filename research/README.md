@@ -16,6 +16,12 @@ One folder per research question, named `rqN-<slug>/`, each with:
 `trials` and `channels` tables, so an analysis starts from three files instead of dozens of folders. Keep
 the tables out of git with the rest of `results/`; record the run ids and the study digest instead.
 
+`cellenv analyze lake/` compares the arms of those tables with the culture as a random effect, so several
+runs on one culture are not counted as several cultures, and refuses rather than guesses when an arm has one
+run or sits on a culture of its own. The lab server fits the same model for one study at
+`GET /api/v1/studies/{id}/analysis`. Use it to see whether a question is worth pursuing; the analysis a paper
+needs belongs in that question's own notebook, with the model it argues for.
+
 Register the question with the lab server before running it (`POST /api/v1/studies`, or the console's
 **Studies** screen): the protocol, the arms and how many runs each plans for are fixed in a digest before
 the first run, the server gives each run its arm, and a run that would depart from the plan is refused. Put

@@ -13,6 +13,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Research track
 
+- **Arms compared without counting runs twice.** `cellenv analyze lake/` fits `response ~ arm + (1|culture)`
+  by REML over an exported lake: each arm's estimate, each difference from the control arm with a 95%
+  interval and a p-value, and the spread between cultures against the spread within one. Degrees of freedom
+  are between-within, so an arm assigned per culture is judged against the number of cultures rather than
+  the number of runs, and the fit names what it cannot settle (an arm with one run, an arm confounded with a
+  culture, one culture in the whole study) instead of printing a number anyway. Each caveat carries a code,
+  so the console says it in the reader's language. No new dependency: the fit
+  is in the standard library. `GET /api/v1/studies/{id}/analysis` fits the same model for one study, and the
+  console shows it on the study as **Compare the arms**.
+
 - **Many runs as one table.** `cellenv lake` reads result folders -- a local runs folder, a lab server's
   `runs/`, a single run -- and writes `runs`, `trials` and `channels` side by side, with `lake.json` saying
   what went in and what was left out. The keys an analysis groups by (culture, study, arm) are repeated on

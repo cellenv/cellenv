@@ -141,6 +141,34 @@ same columns without it. A lab server serves the same thing for one study at
 `GET /api/v1/studies/{id}/lake`, as a zip with the registration in `study.json` beside the tables, and the
 console offers it on the study.
 
+## Comparing arms without counting runs twice
+
+Four runs of an arm on one culture are not four cultures. Averaging the runs of each arm and comparing the
+averages treats every run as a fresh culture, and the difference comes out better determined than the runs
+can show -- the usual way a screening result fails to repeat. `cellenv analyze lake/` fits a linear model
+with one random intercept per culture instead:
+
+    y = arm + (1|culture)
+
+by REML, and reports each arm's estimate, each difference from the control arm with a 95% interval and a
+p-value, and the spread between cultures against the spread within one (the ICC). Degrees of freedom are
+between-within: an arm that was assigned per culture is judged against the number of cultures, not the
+number of runs. `--covariate div_days` holds a numeric column constant; `--group` and `--fixed` name other
+columns to compare by.
+
+The fit says what it cannot settle rather than printing a number anyway: an arm with a single run, every arm
+sitting on its own culture (where arm and culture cannot be told apart), one culture in the whole study, or
+runs that did not finish and were left out. A run that recorded no culture at all is left out beside runs
+that did record one -- it can be placed neither with them nor on its own -- and when no run recorded one,
+the fit says so instead of calling them one culture. Where there is no culture term to fit, the culture
+spread and the ICC are reported as not estimated rather than as zero, which would read as a finding the
+study cannot make. One culture is reported for what it is: the result is about that culture only, and the
+study cannot say whether another would show the same. Each caveat carries a code beside its English
+wording, so a console says it in the reader's language rather than matching on the text. A lab server fits
+the same model for one study at `GET /api/v1/studies/{id}/analysis`, which is what the console's **Compare the arms** shows, because the
+server is the only place that knows which culture each run was on. It is a screening tool, not a substitute
+for the analysis a paper needs.
+
 ## Server, agents and roles
 
 `cellenv-server` adds what a lab shares: devices, cultures with health scores and rest periods, users with

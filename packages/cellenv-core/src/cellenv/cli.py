@@ -12,6 +12,7 @@ Local (no server needed):
   cellenv show <run>                                    a run's result, files and audit chain
   cellenv export <run>                                  a run as an RO-Crate, to share or deposit
   cellenv lake -o lake/                                 many runs as one table, for analysis across runs
+  cellenv analyze lake/                                 arms compared with cultures as a random effect
   cellenv doctor                                        check the installation
 
 Server:
@@ -452,6 +453,21 @@ def cmd_lake(a) -> int:
     return EXIT_OK
 
 
+def cmd_analyze(a) -> int:
+    """Arms compared over many runs. The reason this exists: several runs sit on one culture, and comparing
+    the averages of the arms treats each run as a fresh culture, which is how a screening result that looked
+    settled fails to repeat."""
+    from .mixed import AnalysisError, analyze_lake, report, to_json
+    try:
+        fit = analyze_lake(a.lake, response=a.response, group=a.group, fixed=a.fixed,
+                           covariates=a.covariate, reference=a.reference, study=a.study)
+    except AnalysisError as e:
+        print(f"cellenv: {e}", file=sys.stderr)
+        return EXIT_FAILED
+    print(to_json(fit) if a.json else report(fit))
+    return EXIT_OK
+
+
 def cmd_env(a) -> int:
     """What software is here, and what changed since a recorded environment.
 
@@ -681,6 +697,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--no-verify", action="store_true",
                    help="include a run whose files no longer match its manifest (they are left out by default)")
     s.set_defaults(fn=cmd_lake)
+    s = sub.add_parser("analyze", parents=[js], help="compare the arms of a study, with cultures as a random effect")
+    s.add_argument("lake", help="a folder written by `cellenv lake`, or the runs table itself")
+    s.add_argument("--response", default="mean_evoked_spikes_per_trial", help="the column to explain")
+    s.add_argument("--fixed", default="arm", help="the column that names the groups being compared")
+    s.add_argument("--group", default="culture_id", help="the column whose repeated measurements are not independent")
+    s.add_argument("--covariate", action="append", default=[], metavar="COLUMN",
+                   help="a numeric column to hold constant, e.g. div_days (repeatable)")
+    s.add_argument("--reference", help="the arm the others are compared with (default: control, else the first)")
+    s.add_argument("--study", help="keep only this study's runs")
+    s.set_defaults(fn=cmd_analyze)
     s = sub.add_parser("init", help="write a new template or backend package, ready to run")
     s.add_argument("kind", choices=["template", "backend"])
     s.add_argument("name", help="package name, e.g. burst-protocol")
