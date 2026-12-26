@@ -29,6 +29,10 @@ dependencies = [
     "pydantic-settings>=2",
 ]
 
+[project.optional-dependencies]
+# Parquet for a study's data export. Without it the same columns are served as CSV.
+lake = ["cellenv[lake]>=0.4,<0.5"]
+
 [project.scripts]
 cellenv-server = "cellenv_server.cli:main"
 

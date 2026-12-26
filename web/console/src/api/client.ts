@@ -126,6 +126,7 @@ export const api = {
   study: (id: string) => request<Study>(`/studies/${id}`),
   registerStudy: (body: StudyRequest) => post<Study>('/studies', body),
   closeStudy: (id: string, note: string) => post<Study>(`/studies/${id}:close`, { note }),
+  studyLakeUrl: (id: string, format: 'parquet' | 'csv' = 'parquet') => `${BASE}/studies/${id}/lake?format=${format}`,
 
   policies: (scope?: string) => request<{ items: PolicyVersion[]; active_lab: PolicyVersion | null; projects: string[] }>(`/policies${qs({ scope })}`),
   stack: (p: { device?: string; project?: string; template?: string; culture?: string }) => request<Stack>(`/policies/stack${qs(p)}`),

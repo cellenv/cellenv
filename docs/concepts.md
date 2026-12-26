@@ -121,6 +121,26 @@ result. The job keeps its study and arm, and so does the provenance in its resul
 A run that was refused never reached a culture, so it leaves its arm open for the next one. Runs are counted
 per arm as given and as finished, and a study can be closed to new runs with a reason at any time.
 
+## Many runs as one table
+
+A result package answers questions about one run; a study asks the same question of dozens. `cellenv lake`
+reads result folders and writes three tables side by side:
+
+| Table | A row is | Columns |
+| --- | --- | --- |
+| `runs` | one run | the template at its version, the culture, the study and arm, the stimulus, the times, the charge, the baselines, the summary's headline numbers, the policy digest and the audit head |
+| `trials` | one trial of one run | run, culture, study, arm, the trial's index, when it happened, how many spikes it evoked |
+| `channels` | one channel of one run | the same keys, the channel's mean spikes per trial, and whether it was stimulated |
+
+The keys an analysis groups by are repeated on every row, so the common questions need no join. Nothing is
+recomputed: every column is copied from what the run recorded, and a package whose files no longer match its
+manifest is left out and named in `lake.json` rather than quietly averaged in with the rest.
+
+Parquet is the default output and needs pyarrow (`pip install "cellenv[lake]"`); `--format csv` writes the
+same columns without it. A lab server serves the same thing for one study at
+`GET /api/v1/studies/{id}/lake`, as a zip with the registration in `study.json` beside the tables, and the
+console offers it on the study.
+
 ## Server, agents and roles
 
 `cellenv-server` adds what a lab shares: devices, cultures with health scores and rest periods, users with

@@ -18,6 +18,9 @@ import json
 import logging
 import random
 import time
+from pathlib import Path
+
+from cellenv.lake import LakeError, export_lake
 
 from ..core.logging import log
 from ..db import Database
@@ -172,6 +175,31 @@ class Studies:
                              "Submit without them, or register another study", "STUDY_MISMATCH")
         return {"study": study, "arm": arm["name"], "params": params,
                 "template": study["template"], "template_version": study["template_version"]}
+
+    # ---------- the runs of a study as tables ----------
+    def export_lake(self, sid: str, dest, fmt: str = "parquet") -> dict:
+        """The finished runs of this study as `runs`, `trials` and `channels` under folder `dest`, with the
+        study's registration beside them, so an analysis of the study starts from one folder."""
+        study = self._row(sid)
+        runs = [r for r in self.db.all(
+            "SELECT id, arm, culture_id, output_dir, provenance FROM jobs WHERE study_id=? AND output_dir IS NOT NULL "
+            "AND manifest IS NOT NULL ORDER BY created_at", (sid,)) if r["output_dir"]]
+        if not runs:
+            raise StudyError(409, f"{study['title']} has no finished run to export yet", "STUDY_EMPTY")
+        # What the lab knows and a result package does not: which study and arm the run was, and the culture
+        # it ran on by the lab's own id.
+        extra = {r["id"]: {"study_id": sid, "arm": r["arm"], "study_digest": study["digest"],
+                           "culture_id": r["culture_id"],
+                           "div_days": ((r["provenance"] or {}).get("culture") or {}).get("div_days"),
+                           "server_version": (r["provenance"] or {}).get("server_version")} for r in runs}
+        try:
+            record = export_lake([r["output_dir"] for r in runs], dest, fmt=fmt, extra=extra)
+        except LakeError as e:
+            raise StudyError(422, str(e), "LAKE_UNAVAILABLE") from None
+        Path(dest, "study.json").write_text(json.dumps(self.view(sid), indent=1, ensure_ascii=False) + "\n")
+        self.audit.append("study", "record", f"{study['title']}: {record['runs']} runs exported as {fmt} tables",
+                          study=sid, digest=study["digest"], runs=record["runs"])
+        return record
 
     def refused(self, study: dict, message: str, code: str | None) -> None:
         self.audit.append("study", "deny", f"{study['title']}: {message}"[:300], study=study["id"],

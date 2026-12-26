@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../api/client'
+import { api, download } from '../api/client'
 import type { Study } from '../api/types'
 import { useApi } from '../api/useApi'
 import { time } from '../app/format'
@@ -77,6 +77,13 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
                 <td>{r.arm}</td><td><StatusBadge s={r.state} /></td><td className="small">{time(r.created_at)}</td></tr>))}
             </tbody></table></div></details>
       )}
+      {s.completed > 0 && (
+        <div className="row small" style={{ gap: 8 }}>
+          <span className="muted">{t('실행들을 한 표로 내려받기', 'The runs as one table')}:</span>
+          <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'parquet'), `${s.id}-lake.zip`).catch((e: Error) => setErr(e.message))}>Parquet</button>
+          <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'csv'), `${s.id}-lake.zip`).catch((e: Error) => setErr(e.message))}>CSV</button>
+          <span className="muted">{t('실행·시행·채널 표와 등록 내용이 들어 있습니다.', 'Runs, trials and channels, with what was registered.')}</span>
+        </div>)}
       {s.status === 'closed'
         ? <div className="note small">{t(`${s.closed_by_name} 님이 종료: ${s.close_note}`, `Closed by ${s.closed_by_name}: ${s.close_note}`)}</div>
         : mine && (closing

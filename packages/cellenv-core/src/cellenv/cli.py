@@ -11,6 +11,7 @@ Local (no server needed):
   cellenv runs                                          past local runs
   cellenv show <run>                                    a run's result, files and audit chain
   cellenv export <run>                                  a run as an RO-Crate, to share or deposit
+  cellenv lake -o lake/                                 many runs as one table, for analysis across runs
   cellenv doctor                                        check the installation
 
 Server:
@@ -428,6 +429,29 @@ def cmd_export(a) -> int:
     return EXIT_OK
 
 
+def cmd_lake(a) -> int:
+    """Many runs as rows. The reason this exists: one study asks the same question of dozens of runs, and
+    an analysis of dozens cannot start by opening dozens of folders."""
+    from .lake import LakeError, export_lake
+    roots = a.runs or [a.out]
+    try:
+        record = export_lake(roots, a.output, fmt=a.format, verify=not a.no_verify)
+    except LakeError as e:
+        print(f"cellenv: {e}", file=sys.stderr)
+        return EXIT_FAILED
+    if a.json:
+        print(json.dumps(record, indent=1))
+        return EXIT_OK
+    print(f"wrote {a.output}/ from {record['runs']} runs"
+          + (f", {len(record['studies'])} studies" if record["studies"] else ""))
+    for name in ("runs", "trials", "channels"):
+        t = record["tables"][name]
+        print(f"  {t['file']:20} {t['rows']:>7} rows")
+    for s in record["skipped"]:
+        print(f"left out {s['run']}: {s['why']}", file=sys.stderr)
+    return EXIT_OK
+
+
 def cmd_env(a) -> int:
     """What software is here, and what changed since a recorded environment.
 
@@ -648,6 +672,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--author", action="append", metavar="NAME",
                    help='who to credit, optionally with an ORCID iD: "Ada Lovelace (0000-0002-1825-0097)". Repeatable')
     s.set_defaults(fn=cmd_export)
+    s = sub.add_parser("lake", parents=[js, out], help="write many runs as runs/trials/channels tables, for analysis")
+    s.add_argument("runs", nargs="*", metavar="RUN_OR_FOLDER",
+                   help="run folders, or folders of runs (default: the local runs folder)")
+    s.add_argument("-o", "--output", default="lake", metavar="DIR", help="where to write the tables (default lake/)")
+    s.add_argument("--format", choices=["parquet", "csv"], default="parquet",
+                   help="parquet (needs pyarrow: pip install 'cellenv[lake]') or csv, same columns either way")
+    s.add_argument("--no-verify", action="store_true",
+                   help="include a run whose files no longer match its manifest (they are left out by default)")
+    s.set_defaults(fn=cmd_lake)
     s = sub.add_parser("init", help="write a new template or backend package, ready to run")
     s.add_argument("kind", choices=["template", "backend"])
     s.add_argument("name", help="package name, e.g. burst-protocol")

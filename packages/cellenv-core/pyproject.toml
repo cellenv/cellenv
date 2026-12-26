@@ -22,6 +22,10 @@ classifiers = [
 requires-python = ">=3.11"
 dependencies = ["cellenv-envelope>=0.4,<0.5", "pydantic>=2", "numpy>=1.26"]
 
+[project.optional-dependencies]
+# Parquet output for `cellenv lake`. Without it the same columns are written as CSV.
+lake = ["pyarrow>=16"]
+
 [project.scripts]
 cellenv = "cellenv.cli:main"
 
