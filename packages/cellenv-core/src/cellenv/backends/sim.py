@@ -10,10 +10,11 @@ import time
 
 import numpy as np
 
-from ..device import SpikeWindow
+from ..device import DeviceSpec, SpikeWindow, grid_electrodes
 from ..envelope import Pulse
 
 GRID = 8
+PITCH_UM = 200.0
 DT = 0.001  # 1 ms bins
 
 
@@ -95,6 +96,16 @@ class SimDevice:
     def info(self) -> dict:
         return {"backend": "sim", "model": "cellenv-poisson-grid/1", "seed": self.seed,
                 "channel_count": self.channel_count, "simulated": True}
+
+    def spec(self) -> DeviceSpec:
+        """An 8x8 grid at 200 um, the calls this device implements, and the timings the model implies."""
+        return DeviceSpec(backend="sim", model="cellenv-poisson-grid/1", channel_count=self.channel_count,
+                          is_simulated=True, electrodes=grid_electrodes(GRID, GRID, PITCH_UM),
+                          calls=["stim", "observe", "record", "close"],
+                          round_trip_ms=None, settle_ms=round(1000 * 3 * self.tau, 3), measured=False,
+                          notes=["a simulated device: the layout is the model's grid, and settling is three time "
+                                 "constants of the evoked decay, where the evoked rate is 5% of its peak",
+                                 "the round trip is whatever this machine takes, so it is measured, not declared"])
 
     def close(self) -> None:
         pass

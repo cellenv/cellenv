@@ -45,6 +45,47 @@ Commands that take a template accept both, merged in this order:
 | `--out DIR` | `cellenv-runs` | Where result packages go (`CELLENV_RUNS_DIR`) |
 | `--json` | | One JSON line instead of the readable summary |
 
+## Device checks
+
+```bash
+cellenv backend spec sim                      # electrodes, calls and timings as the adapter reports them
+cellenv backend spec sim --save device.json   # ... written out, to correct into what the lab believes
+cellenv backend check sim --declared device.json   # read it, measure the timings, compare with the file
+```
+
+`check` exits 0 when the device agrees with the declaration, 2 when it differs, and prints each difference
+in one line. `--channel` picks the channel to probe (0 by default), `--repeats` the probe pulses for the
+round trip, `--settle-repeats` and `--settle-window` the pulses and the window for the settling measurement,
+and `--no-settle` skips it. `-O key=value` passes options to the adapter when the device is opened, so
+`-O seed=7` reaches the simulator.
+
+Probe pulses are stimulation like any other, so every one of them goes through the envelope before it
+reaches the device, and a denied pulse is not delivered -- the report says it was denied and stops, rather
+than measuring around it. `--policy` names the lab's envelope; without one the probe runs under its own
+limits alone (1 uA for 200 us, one channel, 100 nC in all), and a lab policy can only narrow those. The
+command prints what it is about to deliver -- the channel, the pulse count and the charge -- before it
+delivers any of it, and prints what it did deliver, under which policy, afterwards; a check whose charge
+would not fit the policy's budget for one run is refused before the first pulse rather than stopped part
+way. `--culture` names the culture the charge is spent on and `--health` its health score; the culture's
+charge for the day is kept in `OUT/culture-charge.jsonl` (`--out`), the same ledger `cellenv run` keeps, so
+checks and runs spend one budget between them. `--audit PATH` writes the probe's audit chain to a file,
+the same chain a run writes; the file must not already exist.
+
+`check` also exits 2 when a timing it set out to measure did not come back -- the policy stopped the probe,
+the device refused it, or nothing was visible on the channel -- because a script reading the exit code
+should not read a check that measured less than it tried for as a pass.
+
+```bash
+cellenv backend check cl --policy lab-policy.json --culture cul_8ff --channel 27 --yes
+```
+
+On a device that is not a simulator, `check` requires `--channel`, because channel 0 is a default and not a
+decision, and `--yes`, so that the pulses are delivered against someone's yes rather than against a default.
+
+The settling number is a lower bound read from spike counts, which is all a `Device` offers, so a quieter
+channel or fewer pulses can only make it shorter. That is why `check` faults a device for settling slower
+than the lab declared and never for settling faster.
+
 ## Server commands
 
 | Command | Does |

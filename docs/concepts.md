@@ -33,6 +33,23 @@ A `Backend` opens a `Device` with seven calls: `now`, `stim`, `observe`, `start_
 `cellenv`; every other name comes from an adapter package you install, none of which lives in this
 repository ([writing-backends.md](writing-backends.md)).
 
+### What a device says about itself
+
+An adapter may also answer `spec()` with a `DeviceSpec`: where its electrodes sit, in micrometres from the
+array's origin, which of the calls it really implements, how long one stim-and-observe turn takes, and how
+long after a pulse its data is usable again. `cellenv backend spec <name>` prints it, `--save` writes it to a
+file, and `cellenv backend check <name> --declared device.json` opens the device, measures the two timings
+and says every way the device differs from what the lab wrote down: a channel map off by a row, a channel
+that is not there, a call the adapter does not offer, a settling window longer than the lab assumed.
+
+The check says what is there; it decides nothing about safety. Every probe pulse goes through the guard like
+any other stimulus -- under the lab's policy narrowed by the probe's own limits, on the culture named, in the
+same audit chain -- and a denied pulse is not delivered. Where the policy's rate limit is slower than the
+measurement would like, the measurement waits on the device's clock rather than outrunning the limit. A
+device that agrees with its declaration is not thereby safe to run on.
+An adapter written before specs existed answers nothing, and the check says so rather than inventing a
+layout ([writing-backends.md](writing-backends.md), [cli.md](cli.md)).
+
 ## Policy, guard and envelope
 
 A policy (`cellenv-envelope/1`) is a set of limits: amplitude, width and its step, channels per pulse,

@@ -1044,6 +1044,85 @@
        }
       }
      },
+     "DeviceSpec": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "backend",
+         "calls",
+         "channel_count",
+         "electrodes",
+         "is_simulated",
+         "measured",
+         "model",
+         "notes",
+         "round_trip_ms",
+         "settle_ms"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "backend",
+         "model",
+         "channel_count",
+         "is_simulated",
+         "electrodes",
+         "calls",
+         "round_trip_ms?",
+         "settle_ms?",
+         "measured?",
+         "notes?"
+        ]
+       },
+       "as_dict": {
+        "kind": "method",
+        "params": []
+       },
+       "from_dict": {
+        "kind": "method",
+        "params": [
+         "d"
+        ]
+       },
+       "measured": {
+        "kind": "attribute"
+       },
+       "pitch_um": {
+        "kind": "property",
+        "params": []
+       },
+       "round_trip_ms": {
+        "kind": "attribute"
+       },
+       "settle_ms": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "Electrode": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "channel",
+         "x_um",
+         "y_um"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "channel",
+         "x_um",
+         "y_um"
+        ]
+       }
+      }
+     },
      "SpikeWindow": {
       "kind": "class",
       "members": {
@@ -1067,18 +1146,39 @@
        }
       }
      },
+     "grid_electrodes": {
+      "kind": "function",
+      "params": [
+       "rows",
+       "cols",
+       "pitch_um",
+       "origin?",
+       "skip?"
+      ]
+     },
      "merge_windows": {
       "kind": "function",
       "params": [
        "windows"
       ]
+     },
+     "spec_of": {
+      "kind": "function",
+      "params": [
+       "device"
+      ]
      }
     },
     "names": [
      "Backend",
+     "CALLS",
      "Device",
+     "DeviceSpec",
+     "Electrode",
      "SpikeWindow",
-     "merge_windows"
+     "grid_electrodes",
+     "merge_windows",
+     "spec_of"
     ]
    },
    "cellenv.provenance": {
@@ -1590,6 +1690,13 @@
         "params": [
          "entry",
          "error"
+        ]
+       },
+       "wait_s": {
+        "kind": "method",
+        "params": [
+         "t_s",
+         "channels"
         ]
        }
       }
@@ -2108,6 +2215,13 @@
         "params": [
          "entry",
          "error"
+        ]
+       },
+       "wait_s": {
+        "kind": "method",
+        "params": [
+         "t_s",
+         "channels"
         ]
        }
       }

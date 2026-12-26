@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Devices
+
+- **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
+  positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`
+  prints that and `--save` writes it out; `cellenv backend check <name> --declared device.json` opens the
+  device, measures how long one stim-and-observe turn takes and how long a pulse stays visible afterwards,
+  and names every way the device differs from what the lab wrote down -- a channel map off by a row, a
+  channel that is not there, a call the adapter does not offer, a settling window longer than assumed -- and
+  exits 2 when it differs. Settling is read from spike counts, so it is a lower bound: a device is faulted
+  for settling slower than declared, never for settling faster. The check says what is there and decides
+  nothing about safety: every probe pulse goes through the guard first, under the lab's policy (`--policy`)
+  narrowed by the probe's own limits, on the culture named (`--culture`, `--health`) and in the same audit
+  chain a run writes (`--audit`). The culture's charge for the day is the same ledger `cellenv run` keeps,
+  so a check cannot hand a culture its daily cap again by being run twice. A pulse the policy denies is not
+  delivered and the check says which code denied it; where a rate limit is slower than the measurement would
+  like, the measurement waits on the device's clock. The command prints the channel, the pulse count and
+  the charge before it delivers any of it, refuses a check whose charge would not fit the policy's budget
+  for one run, exits 2 when a timing it set out to measure did not come back, and requires `--channel` and `--yes` on any
+  device that does not say it is a simulator. An adapter written before
+  this keeps working, and the check says the layout is unknown instead of inventing one.
+- `Guard.wait_s(t_s, channels)` says how long until a channel may be stimulated again under the rate limit,
+  so a caller with a choice about when to stimulate can wait out a `RATE` denial rather than take it.
+
 ## [0.5.0] - 2026-12-27
 
 ### Upgrading from 0.4.0

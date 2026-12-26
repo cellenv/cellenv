@@ -1,7 +1,7 @@
 """Backend interface. Hardware vendors plug in by implementing Backend and Device."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 import numpy as np
@@ -27,6 +27,97 @@ def merge_windows(windows: list[SpikeWindow]) -> SpikeWindow:
                        [e for w in windows for e in w.events])
 
 
+@dataclass
+class Electrode:
+    """One electrode: its channel number and where it sits on the array, in micrometres from the array's origin."""
+    channel: int
+    x_um: float
+    y_um: float
+
+
+CALLS = ("stim", "observe", "record", "close")
+
+
+@dataclass
+class DeviceSpec:
+    """What a device says about itself, so a lab can check it is the device and the wiring it believes it has.
+
+    An adapter fills this in from the hardware, not from a datasheet: `electrodes` is the layout as the device
+    reports it, `calls` the operations the adapter actually implements, `round_trip_ms` how long a stim and a
+    short observe take to come back, and `settle_ms` how long after a pulse the adapter's own data is usable
+    again (a blanking window, amplifier recovery). `measured` says whether the two times were measured on this
+    device or carried from the adapter's own defaults.
+    """
+    backend: str
+    model: str
+    channel_count: int
+    is_simulated: bool
+    electrodes: list[Electrode]
+    calls: list[str]
+    round_trip_ms: float | None = None
+    settle_ms: float | None = None
+    measured: bool = False
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def pitch_um(self) -> float | None:
+        """The smallest distance between two electrodes, which is the pitch of a regular array."""
+        if len(self.electrodes) < 2:
+            return None
+        best = None
+        for i, a in enumerate(self.electrodes):
+            for b in self.electrodes[i + 1:]:
+                d = ((a.x_um - b.x_um) ** 2 + (a.y_um - b.y_um) ** 2) ** 0.5
+                if d > 0 and (best is None or d < best):
+                    best = d
+        return best
+
+    def as_dict(self) -> dict:
+        return {"backend": self.backend, "model": self.model, "channel_count": self.channel_count,
+                "is_simulated": self.is_simulated, "calls": list(self.calls),
+                "electrodes": [{"channel": e.channel, "x_um": e.x_um, "y_um": e.y_um} for e in self.electrodes],
+                "pitch_um": self.pitch_um, "round_trip_ms": self.round_trip_ms, "settle_ms": self.settle_ms,
+                "measured": self.measured, "notes": list(self.notes)}
+
+    @staticmethod
+    def from_dict(d: dict) -> DeviceSpec:
+        return DeviceSpec(backend=d.get("backend", ""), model=d.get("model", ""),
+                          channel_count=int(d.get("channel_count", 0)),
+                          is_simulated=bool(d.get("is_simulated", False)),
+                          electrodes=[Electrode(int(e["channel"]), float(e["x_um"]), float(e["y_um"]))
+                                      for e in d.get("electrodes", [])],
+                          calls=list(d.get("calls", [])),
+                          round_trip_ms=d.get("round_trip_ms"), settle_ms=d.get("settle_ms"),
+                          measured=bool(d.get("measured", False)), notes=list(d.get("notes", [])))
+
+
+def grid_electrodes(rows: int, cols: int, pitch_um: float, *, origin: tuple[float, float] = (0.0, 0.0),
+                    skip: tuple[int, ...] = ()) -> list[Electrode]:
+    """A regular grid, numbered row by row, with `skip` channel numbers left out (corners on many arrays)."""
+    out, ch = [], 0
+    for r in range(rows):
+        for c in range(cols):
+            if ch not in skip:
+                out.append(Electrode(ch, origin[0] + c * pitch_um, origin[1] + r * pitch_um))
+            ch += 1
+    return out
+
+
+def spec_of(device: Device) -> DeviceSpec:
+    """A device's own spec, or what can be made of `info()` for an adapter written before specs existed."""
+    if hasattr(device, "spec"):
+        return device.spec()
+    info = device.info() if hasattr(device, "info") else {}
+    calls = [c for c in CALLS if callable(getattr(device, c, None))]
+    if callable(getattr(device, "start_recording", None)) and "record" not in calls:
+        calls.append("record")
+    return DeviceSpec(backend=str(info.get("backend", "")), model=str(info.get("model", "")),
+                      channel_count=int(getattr(device, "channel_count", 0)),
+                      is_simulated=bool(getattr(device, "is_simulated", False)),
+                      electrodes=[], calls=calls,
+                      notes=["the adapter reports no spec, so the layout and the timings are unknown"])
+
+
 @runtime_checkable
 class Device(Protocol):
     """An open session on one culture. All times are seconds since session start."""
@@ -42,6 +133,8 @@ class Device(Protocol):
     def stop_recording(self) -> str | None: ...
     def info(self) -> dict: ...
     def close(self) -> None: ...
+    # Optional, and what `cellenv backend check` reads: see DeviceSpec and spec_of().
+    # def spec(self) -> DeviceSpec: ...
 
 
 @runtime_checkable
