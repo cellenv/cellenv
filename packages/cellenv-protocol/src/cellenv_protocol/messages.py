@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import time
 from typing import Any
 
@@ -48,8 +49,10 @@ MESSAGES: dict[str, tuple[str, tuple[str, ...]]] = {
 # culture, and where a result is sent. Signed when the two sides share a gateway key.
 SIGNED = frozenset({"assign", "cancel", "upload"})
 MAX_SIGNATURE_AGE_S = 300.0
-"""How old a signed message may be when it arrives. It bounds what a recorded message is good for: a run_id is
-used once, so a replayed assignment is turned down anyway, but a cancel is not tied to anything of its own."""
+"""How far a signed message's time may be from the receiver's, in either direction. It bounds what a recorded
+message is good for: a run_id is used once, so a replayed assignment is turned down anyway, but a cancel is not
+tied to anything of its own. Ahead as well as behind, so a message dated next week is not good all week, and so
+that two clocks that disagree by more than this are noticed instead of trusted."""
 
 
 class ProtocolError(ValueError):
@@ -83,13 +86,26 @@ def verify_message(msg: dict, keys: list[bytes], max_age_s: float = MAX_SIGNATUR
     sig, kid = msg.get("sig"), msg.get("key_id")
     if not sig or not kid:
         raise ProtocolError(f"{msg['type']}: not signed, and this agent accepts signed messages only")
+    # Anyone can put anything on the wire, so what a signature and a time are made of is checked before they are
+    # used: hmac compares ASCII text only, and a time is a number. Neither may raise past this function.
+    if not isinstance(sig, str) or not sig.isascii() or not isinstance(kid, str):
+        raise ProtocolError(f"{msg['type']}: its signature is not a signature")
     body = _signed_bytes(msg)
     if not any(hmac.compare_digest(sig, hmac.new(k, body, hashlib.sha256).hexdigest()) for k in keys):
         held = ", ".join(sorted({gateway_key_id(k) for k in keys})) or "none"
         raise ProtocolError(f"{msg['type']}: signed with key {kid}, which is not a key this agent holds ({held})")
-    age = (now if now is not None else time.time()) - float(msg.get("issued_at") or 0)
-    if age > max_age_s:
-        raise ProtocolError(f"{msg['type']}: signed {int(age)} s ago, older than the {int(max_age_s)} s this agent accepts")
+    try:
+        issued_at = float(msg.get("issued_at") or 0)
+        if not math.isfinite(issued_at):           # NaN compares false against any window, infinity overflows
+            raise ValueError(issued_at)
+    except (TypeError, ValueError, OverflowError):
+        raise ProtocolError(f"{msg['type']}: signed at {msg.get('issued_at')!r}, which is not a time") from None
+    off = (now if now is not None else time.time()) - issued_at
+    if off > max_age_s:
+        raise ProtocolError(f"{msg['type']}: signed {int(off)} s ago, older than the {int(max_age_s)} s this agent accepts")
+    if -off > max_age_s:
+        raise ProtocolError(f"{msg['type']}: signed {int(-off)} s from now; this agent and the gateway are more than "
+                            f"{int(max_age_s)} s apart, or the message was made for later")
     return msg
 
 

@@ -1,7 +1,7 @@
 """SQLite store for the lab server (stdlib, one file under data_dir). Result files stay on disk in
 runs/; the database indexes them. Schema changes go through MIGRATIONS, applied in order on start
 and never edited once released (0.1.0 released 1 and 2; 0.2.0 added 3; 0.3.0 added 4;
-5 is not released yet).
+0.4.0 added 5).
 
 Tables, scoped to one lab:
 users, devices, cultures, health_samples, template_holds, policies, jobs, job_events, audit.

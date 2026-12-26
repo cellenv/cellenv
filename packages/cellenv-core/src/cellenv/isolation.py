@@ -6,7 +6,8 @@ decides with the same `RunContext`, guard and audit log as any other run. A temp
 takes only its own process with it, and a cancel or a lease ending stops it even while it computes.
 
 The process is also kept small: it starts in a scratch folder of its own, with limits on memory, open files
-and core dumps, and what it writes to stderr is kept and quoted if it crashes instead of going to the lab's log.
+and core dumps (as far as the system sets them; `unsupported_limits` says), and what it writes to stderr is kept
+and quoted if it crashes instead of going to the lab's log.
 
 What this does not do: the template's process runs as the same operating-system user. It can still open files
 that user can, reach the network, or open a device that any program of that user can open. Against code written
@@ -59,9 +60,9 @@ class Limits:
     def enforced(self) -> bool:
         """False where the operating system offers none of this (Windows), so a caller can say so.
 
-        True does not promise every one of them: macOS will not cap address space, and a memory limit is then
-        asked for as a limit on the heap instead. What a run's process could not set is in the lab's log, and
-        `unset` on the process that ran it."""
+        True does not promise every one of them: macOS will not cap address space, and the limit on the heap tried
+        in its place was refused as well on the macOS this was checked on, so no memory limit applies there. What
+        a run's process could not set is in the lab's log, and `unset` on the process that ran it."""
         return os.name == "posix"
 
 

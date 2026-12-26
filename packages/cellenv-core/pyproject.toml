@@ -1,6 +1,6 @@
 [project]
 name = "cellenv"
-version = "0.3.0"
+version = "0.4.0"
 description = "Vendor-neutral experiment templates, runner and CLI for cultured-neuron hardware (simulator included)."
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 requires-python = ">=3.11"
-dependencies = ["cellenv-envelope>=0.3,<0.4", "pydantic>=2", "numpy>=1.26"]
+dependencies = ["cellenv-envelope>=0.4,<0.5", "pydantic>=2", "numpy>=1.26"]
 
 [project.scripts]
 cellenv = "cellenv.cli:main"

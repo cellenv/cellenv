@@ -102,7 +102,7 @@ wheels = [
 
 [[package]]
 name = "cellenv"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/cellenv-core" }
 dependencies = [
     { name = "cellenv-envelope" },
@@ -119,12 +119,12 @@ requires-dist = [
 
 [[package]]
 name = "cellenv-envelope"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/cellenv-envelope" }
 
 [[package]]
 name = "cellenv-protocol"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/cellenv-protocol" }
 dependencies = [
     { name = "cellenv" },
@@ -141,7 +141,7 @@ requires-dist = [
 
 [[package]]
 name = "cellenv-server"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "services/server" }
 dependencies = [
     { name = "cellenv" },

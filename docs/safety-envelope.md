@@ -89,10 +89,11 @@ A template's process runs under limits on memory (4 GiB), open files (256), file
 The process sets them on itself before the template is loaded, as hard limits, so the template cannot raise them
 again, and never above what the agent itself was given. `LocalRunner(isolation_limits=Limits(...))` changes them.
 
-Not every system sets every limit. Windows has none of this. macOS refuses to cap address space, so a memory
-limit is asked for there as a limit on the heap, which is as close as it gets; where even that is refused the
-run still goes ahead and the lab's log says which limit was left to the machine.
-`cellenv.isolation.unsupported_limits()` answers the same question without starting a run.
+Not every system sets every limit. Windows has none of this. macOS refuses to cap address space; a limit on the
+heap is tried instead, and on the macOS this was checked on (26) that is refused too, so no memory limit applies
+there. Where a limit cannot be set the run still goes ahead and the lab's log says which one was left to the
+machine. `cellenv.isolation.unsupported_limits()` answers the same question without starting a run; the open
+files, file size and core dump limits hold on every POSIX system tried.
 
 The limits bound a mistake rather than stop an attacker: nothing here keeps a template off the network or away
 from that user's files.
