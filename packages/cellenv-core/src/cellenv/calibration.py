@@ -33,6 +33,7 @@ PROBE_POLICY = Envelope(id="cellenv-probe", version="1", max_amplitude_ua=1.0, m
 -- 250 probe pulses. A lab's own policy is intersected with this, so naming a policy can only narrow it."""
 TOLERANCE_MS = 0.5          # a measured time this far from the declared one, or closer, agrees with it
 TOLERANCE_FRACTION = 0.25   # ... and beyond that, a quarter of the declared value still agrees
+WAIT_TRIES = 8              # observations allowed while waiting out a rate limit on a rounding clock
 
 
 @dataclass
@@ -88,9 +89,16 @@ class Probe:
         self.denied: list[str] = []
 
     def wait(self, channel: int) -> None:
-        """Observe until this channel may be stimulated again, so the policy is respected, not outrun."""
-        left = self.guard.wait_s(self.device.now(), [channel])
-        if left > 0:
+        """Observe until this channel may be stimulated again, so the policy is respected, not outrun.
+
+        Asked again after each observation, because a device's clock is its own: a simulator that rounds a
+        wait up to its bin, or hardware that returns a little early, would otherwise leave the channel a
+        rounding error short of free and the next pulse would be denied with `RATE`.
+        """
+        for _ in range(WAIT_TRIES):
+            left = self.guard.wait_s(self.device.now(), [channel])
+            if left <= 0:
+                return
             self.device.observe(left)
 
     def stim(self, channels: list[int], pulse: Pulse) -> float:
@@ -176,6 +184,9 @@ def settle(probe: Probe, *, channel: int | None = None, pulse: Pulse = PROBE,
     it shorter -- which is why `compare` faults a device for settling slower than the lab declared and never
     for settling faster.
     """
+    if bin_s <= 0 or window_s < 2 * bin_s or baseline_s <= 0 or repeats < 1:
+        raise ValueError(f"settling needs a window of at least two bins and one pulse, and got "
+                         f"window_s={window_s}, bin_s={bin_s}, baseline_s={baseline_s}, repeats={repeats}")
     ch = 0 if channel is None else channel
     device = probe.device
     notes: list[str] = []
@@ -316,7 +327,7 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
           repeats: int = 5, with_settle: bool = True, channel: int | None = None,
           settle_repeats: int | None = None, settle_window_s: float | None = None,
           policy: Envelope | None = None, culture_id: str = "unassigned", health: float = 1.0,
-          audit: AuditLog | None = None, confirmed: bool = False) -> dict:
+          audit: AuditLog | None = None, confirmed: bool = False, store=None) -> dict:
     """Open the device, read its spec, measure the timings under a guard, and compare with the declaration.
 
     The guard is the lab's policy narrowed by `PROBE_POLICY`, on the culture named, with the same audit
@@ -333,7 +344,12 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
         if not 0 <= ch < max(1, count):
             raise ValueError(f"channel {ch} is not on this device, which has {count} channels "
                              f"(0 to {count - 1})")
-        if not found.is_simulated:
+        # Both the spec and the device itself have to say "simulator"; either one saying otherwise, or
+        # saying nothing at all, counts as hardware. An adapter whose spec() claims a simulator while the
+        # device says otherwise is exactly the case where a wrong guess delivers into a real culture, and
+        # the cost of being wrong the other way is a refusal with --channel and --yes in it.
+        simulated = found.is_simulated and bool(getattr(device, "is_simulated", False))
+        if not simulated:
             # A check delivers real pulses into a real culture. On hardware the channel is the operator's to
             # name -- channel 0 is a default, not a decision -- and the run waits for a yes it can point to.
             if channel is None:
@@ -342,7 +358,17 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
             if not confirmed:
                 raise ValueError("this is not a simulator, so confirm the probe with --yes after reading the "
                                  "charge it will deliver")
-        probe = probe_for(device, policy=policy, culture_id=culture_id, health=health, audit=audit)
+        probe = probe_for(device, policy=policy, culture_id=culture_id, health=health, audit=audit,
+                          store=store)
+        planned = planned_charge_nc(PROBE, repeats, with_settle,
+                                    40 if settle_repeats is None else settle_repeats)
+        room = probe.guard.policy.max_charge_per_run_nc
+        if planned > room + 1e-9:
+            # Known before the first pulse, so it is said before the first pulse rather than after a
+            # hundred of them: a run that cannot finish should not start.
+            raise ValueError(f"this check would deliver {planned:.3g} nC and the policy allows "
+                             f"{room:.3g} nC in one run, so it would stop part way; lower --repeats or "
+                             f"--settle-repeats, or raise the policy's charge per run")
         measured = measure(probe, repeats=repeats, with_settle=with_settle, channel=channel,
                            settle_repeats=settle_repeats, settle_window_s=settle_window_s)
     finally:

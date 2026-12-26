@@ -397,7 +397,7 @@ def test_the_cli_writes_the_probes_audit_chain_where_it_is_asked_to(tmp_path, ca
     lines = [json.loads(line) for line in path.read_text().splitlines()]
     assert [line["kind"] for line in lines][:2] == ["open", "stim"]
     assert verify_chain(lines) is None                  # None means the chain is intact
-    assert f"audit chain appended to {path}" in capsys.readouterr().out
+    assert f"audit chain written to {path}" in capsys.readouterr().out
 
 
 def test_the_cli_refuses_a_policy_file_that_is_not_there(capsys):
@@ -408,6 +408,88 @@ def test_the_cli_refuses_a_policy_file_that_is_not_there(capsys):
 def test_a_policy_that_blocks_the_probed_channel_is_reported_not_worked_around(tmp_path, capsys):
     path = tmp_path / "p.json"
     path.write_text(json.dumps({"spec": "cellenv-envelope/1", "id": "lab", "blocked_channels": [0]}))
-    assert cli.main(["backend", "check", "sim", "--policy", str(path), "--repeats", "2", "--no-settle"]) == 0
+    assert cli.main(["backend", "check", "sim", "--policy", str(path), "--repeats", "2", "--no-settle"]) == 2
     out = capsys.readouterr().out
     assert "delivered      0 pulses" in out and "denied" in out and "--channel" in out
+
+
+# ---------- what a second review found ----------
+
+def test_a_cultures_daily_charge_carries_across_checks(tmp_path):
+    """`run` keeps a culture's day in a ledger on disk, and a check that forgot it would hand the culture
+    its daily cap again every time the command is run."""
+    from cellenv.envelope import CultureStore
+
+    ledger = str(tmp_path / "culture-charge.jsonl")
+    policy = Envelope(id="daycap", max_charge_per_culture_day_nc=3.0)
+    spent = []
+    for _ in range(3):
+        report = calibration.check("sim", policy=policy, culture_id="cul_day", repeats=2, with_settle=False,
+                                   store=CultureStore(ledger))
+        spent.append(report["delivered"]["charge_nc"])
+    assert spent[0] == pytest.approx(1.2) and spent[1] == pytest.approx(1.2)
+    assert sum(spent) <= 3.0                       # the cap holds across the three commands, not within one
+    assert spent[2] < 1.2                          # the third stops on CULTURE_BUDGET
+
+
+def test_a_device_that_says_it_is_hardware_needs_a_confirmation_whatever_its_spec_says(monkeypatch):
+    """A spec that claims a simulator does not make it one; either source saying hardware is enough."""
+    class LiesInItsSpec(SimDevice):
+        is_simulated = False                        # the device itself knows better
+
+    import cellenv.backends as backends
+    monkeypatch.setattr(backends, "load_backend",
+                        lambda name: type("B", (), {"open": staticmethod(lambda **kw: LiesInItsSpec(**kw))}))
+    with pytest.raises(ValueError, match="--channel"):
+        calibration.check("sim", with_settle=False)
+    with pytest.raises(ValueError, match="--yes"):
+        calibration.check("sim", channel=2, with_settle=False)
+    assert calibration.check("sim", channel=2, with_settle=False, confirmed=True)["delivered"]["pulses"] == 6
+
+
+def test_a_check_that_cannot_finish_within_the_charge_budget_does_not_start():
+    with pytest.raises(ValueError, match="would stop part way"):
+        calibration.check("sim", settle_repeats=400)
+
+
+def test_the_cli_refuses_a_check_that_would_run_out_of_charge_before_it_delivers_anything(capsys):
+    assert cli.main(["backend", "check", "sim", "--settle-repeats", "400"]) == 2
+    out = capsys.readouterr()
+    assert "would stop part way" in out.err
+    assert "Probing channel" not in out.out          # said before anything is printed about delivering
+
+
+@pytest.mark.parametrize("window", ["0", "-1"])
+def test_the_cli_refuses_a_settling_window_that_is_not_a_window(window, capsys):
+    assert cli.main(["backend", "check", "sim", "--settle-window", window]) == 2
+    assert "longer than 0" in capsys.readouterr().err
+
+
+def test_a_settling_window_shorter_than_two_bins_is_refused_rather_than_measured():
+    with pytest.raises(ValueError, match="at least two bins"):
+        calibration.settle(calibration.probe_for(SimDevice()), window_s=0.005, bin_s=0.01)
+
+
+def test_a_rate_limit_the_devices_clock_rounds_is_still_waited_out():
+    """The simulator rounds an observation up to its bin, so one wait can land a hair short of the gap."""
+    dev = SimDevice()
+    probe = calibration.probe_for(dev, policy=Envelope(id="slow3", max_pulses_per_channel_per_s=3.0))
+    median, _, notes = calibration.round_trip(probe, repeats=3)
+    assert notes == [] and median is not None and probe.denied == []
+    assert probe.delivered == 4
+
+
+def test_a_check_the_policy_denied_outright_does_not_look_like_a_pass_to_a_script(tmp_path, capsys):
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps({"spec": "cellenv-envelope/1", "id": "lab", "blocked_channels": [0]}))
+    code = cli.main(["backend", "check", "sim", "--policy", str(path), "--repeats", "2", "--no-settle"])
+    assert code == 2                                 # nothing was delivered, so nothing was checked
+    assert "delivered      0 pulses" in capsys.readouterr().out
+
+
+def test_the_cli_says_so_when_a_daily_cap_has_no_culture_to_keep_it_for(tmp_path, capsys):
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps({"spec": "cellenv-envelope/1", "id": "lab",
+                                "max_charge_per_culture_day_nc": 500.0}))
+    assert cli.main(["backend", "check", "sim", "--policy", str(path), "--repeats", "1", "--no-settle"]) == 0
+    assert "no --culture was named" in capsys.readouterr().err

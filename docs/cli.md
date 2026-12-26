@@ -64,9 +64,15 @@ reaches the device, and a denied pulse is not delivered -- the report says it wa
 than measuring around it. `--policy` names the lab's envelope; without one the probe runs under its own
 limits alone (1 uA for 200 us, one channel, 100 nC in all), and a lab policy can only narrow those. The
 command prints what it is about to deliver -- the channel, the pulse count and the charge -- before it
-delivers any of it, and prints what it did deliver, under which policy, afterwards. `--culture` names the
-culture the charge is spent on, `--health` its health score, and `--audit PATH` writes the probe's audit
-chain to a file, the same chain a run writes.
+delivers any of it, and prints what it did deliver, under which policy, afterwards; a check whose charge
+would not fit the policy's budget for one run is refused before the first pulse rather than stopped part
+way. `--culture` names the culture the charge is spent on and `--health` its health score; the culture's
+charge for the day is kept in `OUT/culture-charge.jsonl` (`--out`), the same ledger `cellenv run` keeps, so
+checks and runs spend one budget between them. `--audit PATH` writes the probe's audit chain to a file,
+the same chain a run writes; the file must not already exist.
+
+`check` also exits 2 when the policy denied every probe pulse, because nothing was measured and a script
+reading the exit code should not read that as a pass.
 
 ```bash
 cellenv backend check cl --policy lab-policy.json --culture cul_8ff --channel 27 --yes

@@ -547,7 +547,7 @@ def cmd_backend(a) -> int:
     that will not repeat."""
     from . import calibration
     from .device import DeviceSpec
-    from .envelope import AuditLog
+    from .envelope import AuditLog, CultureStore
 
     options = dict(a.option or [])
     for k, v in list(options.items()):
@@ -582,6 +582,19 @@ def cmd_backend(a) -> int:
             print(f"cellenv: cannot read {a.declared}: {e}", file=sys.stderr)
             return EXIT_USAGE
     policy = _load_policy(a.policy) if a.policy else None
+    # The same ledger `cellenv run` keeps, so a day's charge on a culture is one total however it was spent:
+    # a check that forgot what an earlier check delivered would hand the culture its daily cap again.
+    named = a.culture != UNNAMED_CULTURE
+    store = None
+    if named:
+        Path(a.out).mkdir(parents=True, exist_ok=True)
+        store = CultureStore(str(Path(a.out) / "culture-charge.jsonl"))
+    if policy is not None and policy.max_charge_per_culture_day_nc is not None and not named:
+        print("note: the policy caps a culture's daily charge, but no --culture was named, so only this "
+              "check counts", file=sys.stderr)
+    if a.settle_window is not None and a.settle_window <= 0:
+        print("cellenv: --settle-window must be longer than 0 seconds", file=sys.stderr)
+        return EXIT_USAGE
     if a.settle_repeats is not None and a.settle_repeats < 1:
         print("cellenv: --settle-repeats must be at least 1", file=sys.stderr)
         return EXIT_USAGE
@@ -594,6 +607,14 @@ def cmd_backend(a) -> int:
     settle_repeats = 40 if a.settle_repeats is None else a.settle_repeats
     charge = calibration.planned_charge_nc(calibration.PROBE, a.repeats, not a.no_settle, settle_repeats)
     pulses = a.repeats + 1 + (settle_repeats if not a.no_settle else 0)
+    room = calibration.PROBE_POLICY.max_charge_per_run_nc if policy is None else min(
+        calibration.PROBE_POLICY.max_charge_per_run_nc, policy.max_charge_per_run_nc)
+    if charge > room + 1e-9:
+        # A run that cannot finish should not start, and this is known before the first pulse.
+        print(f"cellenv: this check would deliver {charge:.3g} nC and the policy allows {room:.3g} nC in one "
+              f"run, so it would stop part way; lower --repeats or --settle-repeats, or raise the policy's "
+              f"charge per run", file=sys.stderr)
+        return EXIT_USAGE
     if not a.json:
         print(f"Probing channel {0 if a.channel is None else a.channel} on {a.backend}: up to {pulses} pulses "
               f"of {calibration.PROBE.amplitude_ua:g} uA for {calibration.PROBE.width_us} us, "
@@ -609,7 +630,7 @@ def cmd_backend(a) -> int:
                                    with_settle=not a.no_settle, channel=a.channel,
                                    settle_repeats=a.settle_repeats, settle_window_s=a.settle_window,
                                    policy=policy, culture_id=a.culture, health=a.health, audit=audit,
-                                   confirmed=a.yes)
+                                   confirmed=a.yes, store=store)
     except ValueError as e:
         print(f"cellenv: {e}", file=sys.stderr)
         return EXIT_USAGE
@@ -637,7 +658,7 @@ def cmd_backend(a) -> int:
             print(f"    - the envelope denied {len(d['denied'])} pulse(s): {', '.join(sorted(set(d['denied'])))}"
                   + ("; name a channel the policy allows with --channel" if not d["pulses"] else ""))
         if a.audit:
-            print(f"    - audit chain appended to {a.audit}")
+            print(f"    - audit chain written to {a.audit}")
         if declared is None:
             print("\nNo declaration given, so nothing was compared. Write one with "
                   "`cellenv backend spec --save device.json`, correct it to what the lab believes, and pass it "
@@ -648,6 +669,10 @@ def cmd_backend(a) -> int:
             print(f"\nDiffers from {a.declared}:")
             for d in report["differences"]:
                 print(f"  - {d['message']}")
+    if report["delivered"]["denied"] and not report["delivered"]["pulses"]:
+        # Nothing was measured because the policy allowed nothing. That is a refusal, not a pass, and a
+        # script that only reads the exit code has to be able to see the difference.
+        return EXIT_REJECTED
     if declared is not None and not report["agrees"]:
         return EXIT_REJECTED
     return EXIT_OK
@@ -882,7 +907,10 @@ def build_parser() -> argparse.ArgumentParser:
                            help="the culture being probed, for the charge budget and the audit record")
             x.add_argument("--health", type=float, default=1.0, metavar="SCORE",
                            help="the culture's health score, which scales the policy (default 1.0)")
-            x.add_argument("--audit", metavar="PATH", help="append the probe's audit chain to this file")
+            x.add_argument("--audit", metavar="PATH", help="write the probe's audit chain to this file, "
+                           "which must not already exist")
+            x.add_argument("--out", default=DEFAULT_OUT, metavar="PATH",
+                           help=f"runs folder holding the culture's charge ledger (default {DEFAULT_OUT})")
             x.add_argument("--yes", action="store_true",
                            help="confirm the probe on a device that is not a simulator")
         x.set_defaults(fn=cmd_backend)
