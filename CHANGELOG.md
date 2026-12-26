@@ -13,6 +13,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   while the run's closing baseline is being recorded cuts that recording short and keeps what it measured, so
   the run still completes.
 
+### Agent protocol
+
+- **The gateway can sign what it tells a device to do.** With `CELLENV_GATEWAY_KEY` on the server and the same key
+  on an agent (`--gateway-key-file`, `CELLENV_AGENT_GATEWAY_KEYS`), every `assign`, `cancel` and `upload` carries an
+  HMAC-SHA256 signature over the whole message. An agent given a key runs nothing that is unsigned, signed with
+  another key, or more than 300 s old, and answers with `reject SIGNATURE_INVALID` without stimulating the culture;
+  a gateway that cannot sign turns such an agent away at the handshake rather than after a run is set up. An agent
+  with no key behaves as before, so both sides can be given the key one at a time, and holding two keys at once is
+  how a key is replaced. `/environment` names the key in force (`gateway_key_id`); no key is ever sent over the wire.
+
 ### Lab server
 
 - **Queued runs are taken in a fair order, not the order they arrived.** Each culture has a score, health ×

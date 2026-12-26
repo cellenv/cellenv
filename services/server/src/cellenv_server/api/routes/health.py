@@ -1,6 +1,8 @@
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
+from cellenv_protocol import gateway_key_id
+
 from ... import __version__
 from ..deps import LabDep, User
 
@@ -33,6 +35,7 @@ def environment(user: User, lab: LabDep) -> dict:
     env = provenance.environment()
     return {**env, "lab": lab.settings.lab_name, "server_version": __version__,
             "max_stop_s": lab.settings.max_stop_s,          # the longest a stop may take on this gateway
+            "gateway_key_id": gateway_key_id(k) if (k := lab.settings.gateway_key_bytes) else None,
             "devices": lab.inventory.environments()}
 
 

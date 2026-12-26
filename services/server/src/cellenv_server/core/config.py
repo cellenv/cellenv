@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     policy_file: Path | None = None                       # first lab policy (cellenv-envelope/1 JSON), imported once
     audit_key: SecretStr | None = None                    # HMAC-signs audit entries when set
     audit_verify_keys: list[SecretStr] = []               # keys that only check: replaced ones, and the agents' own
+    gateway_key: SecretStr | None = None                  # signs what this gateway tells an agent to do, when set
     audit_witness: Path | None = None                     # a file outside data_dir that is told the chain's head
 
     # scheduling and agents
@@ -76,6 +77,10 @@ class Settings(BaseSettings):
     @property
     def audit_key_bytes(self) -> bytes | None:
         return self.audit_key.get_secret_value().encode() if self.audit_key else None
+
+    @property
+    def gateway_key_bytes(self) -> bytes | None:
+        return self.gateway_key.get_secret_value().encode() if self.gateway_key else None
 
     @property
     def audit_keys(self) -> list[bytes]:

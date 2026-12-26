@@ -12,7 +12,17 @@ import logging
 from fastapi import WebSocket, WebSocketDisconnect
 
 from cellenv_envelope import key_id
-from cellenv_protocol import LEGACY_PROTOCOLS, PROTOCOL, ProtocolError, decode, encode, make
+from cellenv_protocol import (
+    LEGACY_PROTOCOLS,
+    PROTOCOL,
+    SIGNED,
+    ProtocolError,
+    decode,
+    encode,
+    gateway_key_id,
+    make,
+    sign_message,
+)
 
 from ..core.logging import log
 from .audit import LabAudit
@@ -23,11 +33,18 @@ logger = logging.getLogger("cellenv.agents")
 
 
 class AgentHub:
-    def __init__(self, jobs: Jobs, inventory: Inventory, audit: LabAudit, heartbeat_s: float):
+    def __init__(self, jobs: Jobs, inventory: Inventory, audit: LabAudit, heartbeat_s: float,
+                 gateway_key: bytes | None = None):
         self.jobs, self.inv, self.audit, self.heartbeat_s = jobs, inventory, audit, heartbeat_s
+        self.gateway_key = gateway_key
         self.loop: asyncio.AbstractEventLoop | None = None
         self._conns: dict[str, WebSocket] = {}
         jobs.send_to_agent = self.send
+
+    def frame(self, msg: dict) -> str:
+        """A message on the wire. What tells a device what to do to a culture is signed, so an agent given this
+        gateway's key runs it and turns down anything else, whatever stands between the two."""
+        return encode(sign_message(msg, self.gateway_key) if self.gateway_key and msg["type"] in SIGNED else msg)
 
     def send(self, device_id: str, msg: dict) -> bool:
         """Thread-safe: queue a message to a connected agent. False if the agent is not connected."""
@@ -39,7 +56,7 @@ class AgentHub:
 
     async def _send(self, device_id: str, ws: WebSocket, msg: dict) -> None:
         try:
-            await ws.send_text(encode(msg))
+            await ws.send_text(self.frame(msg))
         except Exception as e:                       # the next heartbeat timeout will notice
             log(logger, logging.WARNING, "send to agent failed", device=device_id, error=str(e))
 
@@ -90,8 +107,18 @@ class AgentHub:
                                                                 "server does not have: add it to CELLENV_AUDIT_VERIFY_KEYS there")))
                 await ws.close(code=4403, reason="unknown audit key")
                 return
+            # Refused here for the same reason as an audit key it cannot check: an agent that runs signed
+            # assignments only would turn every assignment down after the run had been set up for it.
+            if msg.get("requires_signed") and not self.gateway_key:
+                log(logger, logging.ERROR, "agent refused: it runs signed assignments only and this server has no "
+                                           "gateway key", device=name)
+                await ws.send_text(encode(make("error", message="this agent runs signed assignments only: set "
+                                                                "CELLENV_GATEWAY_KEY on the server to the same key")))
+                await ws.close(code=4403, reason="no gateway key")
+                return
             self.inv.hello(did, msg)
-            await ws.send_text(encode(make("welcome", device_id=did, heartbeat_s=self.heartbeat_s)))
+            await ws.send_text(encode(make("welcome", device_id=did, heartbeat_s=self.heartbeat_s,
+                                           **({"gateway_key_id": gateway_key_id(self.gateway_key)} if self.gateway_key else {}))))
             self.audit.append("device", "record", f"agent {name} connected ({msg['backend']}, agent {msg['agent_version']})")
             self.jobs.kick()
         elif t == "heartbeat":
@@ -105,7 +132,7 @@ class AgentHub:
             self.jobs.on_run_event(msg["run_id"], msg["event"])
         elif t == "artifact_ready":
             url = self.jobs.expect_bundle(msg["run_id"], msg["sha256"])
-            await ws.send_text(encode(make("upload", run_id=msg["run_id"], url=url)))
+            await ws.send_text(self.frame(make("upload", run_id=msg["run_id"], url=url)))
         elif t == "complete":
             done = await asyncio.to_thread(self.jobs.on_complete, msg["run_id"], msg["state"], msg.get("error"),
                                            msg.get("summary"), msg["manifest"])
