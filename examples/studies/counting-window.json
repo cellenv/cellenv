@@ -1,0 +1,49 @@
+{
+  "title": "How much of the evoked response falls outside a 50 ms window?",
+  "question": "Do 100 ms and 200 ms counting windows record more spikes per trial than 50 ms?",
+  "hypothesis": "Most of the evoked response arrives within 50 ms; the longer windows add under 20%.",
+  "template": "stim_response",
+  "approval": {
+    "authority": "<your ethics board>",
+    "protocol_id": "<approval number>",
+    "approved_on": "<YYYY-MM-DD>",
+    "expires_on": "<YYYY-MM-DD, or remove this line>",
+    "scope_note": "<what the approval covers, in the board's words>"
+  },
+  "params": {
+    "channels": [
+      27,
+      28
+    ],
+    "trials": 50,
+    "amplitude_ua": 1.5,
+    "width_us": 200,
+    "iti_s": 1.0,
+    "baseline_s": 10
+  },
+  "arms": [
+    {
+      "name": "short",
+      "params": {
+        "window_ms": 50
+      },
+      "planned_n": 10
+    },
+    {
+      "name": "control",
+      "params": {
+        "window_ms": 100
+      },
+      "planned_n": 10
+    },
+    {
+      "name": "long",
+      "params": {
+        "window_ms": 200
+      },
+      "planned_n": 10
+    }
+  ],
+  "control": "control",
+  "notes": "A window shorter than the inter-trial interval keeps the trials apart; the template spaces its pulses by whichever of the two is longer."
+}

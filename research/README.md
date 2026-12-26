@@ -24,7 +24,10 @@ needs belongs in that question's own notebook, with the model it argues for.
 
 Register the question with the lab server before running it (`POST /api/v1/studies`, or the console's
 **Studies** screen): the protocol, the arms and how many runs each plans for are fixed in a digest before
-the first run, the server gives each run its arm, and a run that would depart from the plan is refused. Put
+the first run, the server gives each run its arm, and a run that would depart from the plan is refused.
+Three designs are ready to fill in under `examples/studies/`, each with a block for the ethics approval the
+work runs under -- the board, the approval number, the dates -- which is fixed in the digest with the rest
+and travels with every table exported from the study. Put
 that study id in the question's README; every run of it carries the id, the arm and the digest in its
 provenance, so an analysis can tell the arms apart without a spreadsheet kept on the side.
 

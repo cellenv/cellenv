@@ -1,0 +1,42 @@
+{
+  "title": "Does a longer rest between trials raise the evoked response?",
+  "question": "Does a 400 ms inter-trial interval evoke more spikes per trial than 200 ms on the same culture?",
+  "hypothesis": "The 400 ms arm evokes at least 20% more spikes per trial than the 200 ms control arm.",
+  "template": "stim_response",
+  "approval": {
+    "authority": "<your ethics board>",
+    "protocol_id": "<approval number>",
+    "approved_on": "<YYYY-MM-DD>",
+    "expires_on": "<YYYY-MM-DD, or remove this line>",
+    "scope_note": "<what the approval covers, in the board's words>"
+  },
+  "params": {
+    "channels": [
+      27,
+      28
+    ],
+    "trials": 50,
+    "amplitude_ua": 1.5,
+    "width_us": 200,
+    "window_ms": 100,
+    "baseline_s": 10
+  },
+  "arms": [
+    {
+      "name": "control",
+      "params": {
+        "iti_s": 0.2
+      },
+      "planned_n": 12
+    },
+    {
+      "name": "long_rest",
+      "params": {
+        "iti_s": 0.4
+      },
+      "planned_n": 12
+    }
+  ],
+  "control": "control",
+  "notes": "Runs of both arms are meant to be spread over several cultures: the analysis treats the culture as a random effect, and arms that each sit on their own culture cannot be told apart from it."
+}

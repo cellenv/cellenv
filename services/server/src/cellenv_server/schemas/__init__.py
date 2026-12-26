@@ -1,5 +1,6 @@
 """Request bodies. Responses are the service dicts; their shapes are listed in docs/api.md and typed in
 web/console/src/api/types.ts. Field names follow proto/v1 where one exists."""
+import datetime as dt
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,6 +25,21 @@ class StudyArm(BaseModel):
     planned_n: int = Field(ge=1, le=10000, description="how many completed runs this arm plans for")
 
 
+class StudyApproval(BaseModel):
+    """The ethics approval a study runs under: who gave it, under which number, and until when.
+
+    It is part of what registration fixes, so the number cannot be put on afterwards or quietly changed,
+    and a lab that publishes a dataset can say which approval the work was carried out under."""
+    model_config = ConfigDict(str_strip_whitespace=True)
+    authority: str = Field(min_length=1, max_length=120, examples=["University of Seoul IRB"],
+                           description="the board or committee that gave the approval")
+    protocol_id: str = Field(min_length=1, max_length=64, examples=["UOS-2026-117"],
+                             description="the approval (IRB) number, as the board writes it")
+    approved_on: dt.date = Field(description="the day the approval was given (YYYY-MM-DD)")
+    expires_on: dt.date | None = Field(None, description="the last day it covers; left out where it does not expire")
+    scope_note: str | None = Field(None, max_length=500, description="what the approval covers, in the board's words")
+
+
 class StudyCreate(BaseModel):
     """Registered before the first run, and never changed afterwards."""
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -34,6 +50,7 @@ class StudyCreate(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict, description="the parameters the protocol fixes for every arm")
     arms: list[StudyArm] = Field(min_length=2, max_length=20)
     control: str | None = Field(None, description="the name of the arm the others are compared against")
+    approval: StudyApproval | None = Field(None, description="the ethics approval this study runs under")
     notes: str | None = Field(None, max_length=4000)
 
 

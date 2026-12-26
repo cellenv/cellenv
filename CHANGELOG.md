@@ -13,6 +13,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Research track
 
+- **A study says which ethics approval it runs under.** Registering a study can record the board, the
+  approval (IRB) number, the day it was given and the last day it covers. The record is part of the
+  protocol digest, so it cannot be put on afterwards or quietly changed; it travels with every lake export,
+  on `study.json` and on each row of `runs`; and once the approval has run out the server stops giving arms
+  to new runs (`APPROVAL_EXPIRED`) while the runs already given one keep theirs. `CELLENV_REQUIRE_APPROVAL=1`
+  makes it a condition of registering at all. The console asks for it and shows the days left. Three
+  designs are ready to fill in under `examples/studies/`: a rest-interval comparison, an amplitude
+  dose-response and a counting-window comparison.
 - **Arms compared without counting runs twice.** `cellenv analyze lake/` fits `response ~ arm + (1|culture)`
   by REML over an exported lake: each arm's estimate, each difference from the control arm with a 95%
   interval and a p-value, and the spread between cultures against the spread within one. Degrees of freedom

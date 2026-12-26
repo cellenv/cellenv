@@ -73,6 +73,7 @@ export interface StudyRequest {
   title: string; question: string; hypothesis: string; template: string
   params: Record<string, unknown>; arms: { name: string; params: Record<string, unknown>; planned_n: number }[]
   control?: string | null; notes?: string | null
+  approval?: { authority: string; protocol_id: string; approved_on: string; expires_on: string | null; scope_note: string | null } | null
 }
 
 let vocabulary: Promise<Vocabulary> | null = null      // it changes only with the server's version

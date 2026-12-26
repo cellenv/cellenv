@@ -45,6 +45,8 @@ RUN_COLUMNS: dict[str, str] = {
     "policy_digest": "str", "audit_head": "str", "environment_digest": "str",
     "cellenv_core": "str", "server_version": "str", "agent_version": "str",
     "params_json": "str", "summary_json": "str", "source": "str",
+    # Under which ethics approval the study was carried out, for a table that leaves the lab.
+    "approval_authority": "str", "approval_protocol_id": "str",
 }
 TRIAL_COLUMNS: dict[str, str] = {
     "run_id": "str", "culture_id": "str", "study_id": "str", "arm": "str",

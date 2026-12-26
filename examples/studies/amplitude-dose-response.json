@@ -1,0 +1,49 @@
+{
+  "title": "How does the evoked response change with the stimulus amplitude?",
+  "question": "Across 0.5, 1.0 and 2.0 uA, how do spikes per trial and response probability change?",
+  "hypothesis": "Spikes per trial rise with amplitude and flatten between 1.0 and 2.0 uA.",
+  "template": "stim_response",
+  "approval": {
+    "authority": "<your ethics board>",
+    "protocol_id": "<approval number>",
+    "approved_on": "<YYYY-MM-DD>",
+    "expires_on": "<YYYY-MM-DD, or remove this line>",
+    "scope_note": "<what the approval covers, in the board's words>"
+  },
+  "params": {
+    "channels": [
+      27,
+      28
+    ],
+    "trials": 50,
+    "width_us": 200,
+    "iti_s": 1.0,
+    "window_ms": 100,
+    "baseline_s": 10
+  },
+  "arms": [
+    {
+      "name": "low",
+      "params": {
+        "amplitude_ua": 0.5
+      },
+      "planned_n": 10
+    },
+    {
+      "name": "control",
+      "params": {
+        "amplitude_ua": 1.0
+      },
+      "planned_n": 10
+    },
+    {
+      "name": "high",
+      "params": {
+        "amplitude_ua": 2.0
+      },
+      "planned_n": 10
+    }
+  ],
+  "control": "control",
+  "notes": "The envelope caps the amplitude and the charge per run whatever this says; an arm above your lab policy is refused at preflight rather than delivered."
+}

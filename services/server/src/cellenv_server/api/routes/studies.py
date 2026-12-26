@@ -36,7 +36,7 @@ def register(body: StudyCreate, lab: LabDep, user: User) -> dict:
         cfg_errors = _config_errors(tpl, body)
         if cfg_errors:
             raise HTTPException(422, {"message": "; ".join(cfg_errors), "code": "SPEC_INVALID"})
-        return lab.studies.register(user, body.model_dump(), tpl.version)
+        return lab.studies.register(user, body.model_dump(mode="json"), tpl.version)
     except StudyError as e:
         raise _err(e) from None
 

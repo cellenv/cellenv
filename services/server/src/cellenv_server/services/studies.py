@@ -10,9 +10,16 @@ and the close, so the record of what was planned predates the runs that answer i
 
 Arms differ only in the parameters they override. One arm with no overrides is the control arm of a
 study whose other arms change something; `control` names which arm that is, for the analysis.
+
+A study may also record the ethics approval it runs under: the board, the approval (IRB) number, the day
+it was given and the day it runs out. It is part of the digest, so the number cannot be added afterwards
+or quietly changed, and the server stops giving arms to new runs once the approval has run out -- the
+runs already finished keep theirs. `CELLENV_REQUIRE_APPROVAL=1` makes the record a condition of
+registering at all, for a lab whose rules say no study is preregistered without one.
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import logging
@@ -48,12 +55,38 @@ def protocol_digest(body: dict) -> str:
     """Over everything a study fixes, so a deviation can be told from the plan it departs from."""
     fixed = {"spec": SPEC, "template": body["template"], "template_version": body["template_version"],
              "params": body["params"], "arms": body["arms"], "control": body.get("control")}
+    if body.get("approval"):
+        # Only in the digest when there is one, so every study registered before approvals existed keeps
+        # the digest it was registered with.
+        fixed["approval"] = body["approval"]
     return hashlib.sha256(json.dumps(fixed, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def approval_state(approval: dict | None, now: float | None = None) -> dict | None:
+    """Where an approval stands today: how many days are left, and whether it has run out.
+
+    `days_left` counts whole days from today to the last day the approval covers, so 0 means it covers
+    today and nothing after. An approval with no end date never runs out and has no count.
+
+    Today is the server's own date, not UTC: a board writes its dates in the lab's calendar, and a lab
+    nine hours ahead of UTC would otherwise read one day too many all morning and keep taking runs under
+    an approval that ran out the night before."""
+    if not approval:
+        return None
+    today = dt.date.fromtimestamp(now if now is not None else time.time())
+    out = {**approval, "expired": False, "days_left": None}
+    if approval.get("expires_on"):
+        last = dt.date.fromisoformat(approval["expires_on"])
+        out["days_left"] = (last - today).days
+        out["expired"] = out["days_left"] < 0
+    return out
+
+
 class Studies:
-    def __init__(self, db: Database, audit: LabAudit, rng: random.Random | None = None):
+    def __init__(self, db: Database, audit: LabAudit, rng: random.Random | None = None,
+                 require_approval: bool = False):
         self.db, self.audit = db, audit
+        self.require_approval = require_approval
         # Allocation among the arms that are furthest behind is drawn, not taken in turn, so the next
         # arm cannot be worked out in advance. Tests pass a seeded Random.
         self.rng = rng or random.SystemRandom()
@@ -66,25 +99,46 @@ class Studies:
         names = [a["name"] for a in arms]
         if len(set(names)) != len(names):
             raise StudyError(400, "each arm needs its own name")
+        approval = body.get("approval")
+        if approval is None and self.require_approval:
+            raise StudyError(400, "this lab registers no study without its ethics approval: give the board, the "
+                             "approval number and the dates", "APPROVAL_REQUIRED")
+        if approval:
+            given, last = dt.date.fromisoformat(approval["approved_on"]), approval.get("expires_on")
+            if last is not None:
+                last = dt.date.fromisoformat(last)
+                if last < given:
+                    raise StudyError(400, f"the approval runs out on {last} but was given on {given}")
+            state = approval_state(approval)
+            if state["expired"]:
+                raise StudyError(400, f"approval {approval['protocol_id']} ran out on {approval['expires_on']}: "
+                                 "a study cannot be registered under an approval that has run out",
+                                 "APPROVAL_EXPIRED")
         control = body.get("control")
         if control is not None and control not in names:
             raise StudyError(400, f"the control arm {control!r} is not one of the arms ({', '.join(names)})")
         fixed = {"template": body["template"], "template_version": template_version,
                  "params": body.get("params") or {}, "arms": arms, "control": control}
+        if approval:
+            fixed["approval"] = approval
         for arm in arms:
             clash = sorted(set(arm["params"]) & set(fixed["params"]))
             if clash:
                 raise StudyError(400, f"arm {arm['name']!r} overrides {', '.join(clash)}, which the protocol fixes")
         row = {"id": new_id("study"), "title": body["title"], "question": body["question"],
-               "hypothesis": body["hypothesis"], **fixed, "digest": protocol_digest(fixed),
+               "hypothesis": body["hypothesis"], "approval": approval, **fixed,
+               "digest": protocol_digest(fixed),
                "status": OPEN, "notes": body.get("notes"), "registered_by": user["id"],
                "registered_at": time.time(), "closed_at": None, "closed_by": None, "close_note": None}
         self.db.insert("studies", row)
         planned = sum(a["planned_n"] for a in arms)
         self.audit.append("study", "record",
                           f"{row['title']} preregistered: {row['template']}@{template_version}, "
-                          f"{len(arms)} arms, {planned} runs planned",
-                          study=row["id"], digest=row["digest"], arms=names, control=control)
+                          f"{len(arms)} arms, {planned} runs planned"
+                          + (f", under approval {approval['protocol_id']} ({approval['authority']})"
+                             if approval else ""),
+                          study=row["id"], digest=row["digest"], arms=names, control=control,
+                          approval=approval["protocol_id"] if approval else None)
         log(logger, logging.INFO, "study registered", study=row["id"], arms=len(arms), planned=planned)
         return self.view(row["id"])
 
@@ -132,7 +186,7 @@ class Studies:
         study = self._row(sid)
         names = {u["id"]: u["name"] for u in self.db.all("SELECT id, name FROM users")}
         names.update({"local": "local admin", "admin": "admin token"})
-        return {**study, **self.progress(sid),
+        return {**study, **self.progress(sid), "approval": approval_state(study.get("approval")),
                 "registered_by_name": names.get(study["registered_by"], study["registered_by"]),
                 "closed_by_name": names.get(study["closed_by"], study["closed_by"]) if study["closed_by"] else None}
 
@@ -156,6 +210,13 @@ class Studies:
         """The arm that is furthest from its planned number of runs; a draw among those that tie."""
         if study["status"] != OPEN:
             raise StudyError(409, f"study {study['id']} is closed to new runs", "STUDY_CLOSED")
+        # The approval covers the runs it covers. One that has run out stops new runs here, where the
+        # server hands out an arm, rather than at the device: a run already given an arm keeps it.
+        state = approval_state(study.get("approval"))
+        if state and state["expired"]:
+            raise StudyError(409, f"approval {state['protocol_id']} for {study['title']} ran out on "
+                             f"{state['expires_on']}: renew it and register the study that follows it",
+                             "APPROVAL_EXPIRED")
         p = self.progress(study["id"])
         open_arms = [a for a in p["arms"] if a["assigned"] < a["planned_n"]]
         if not open_arms:
@@ -191,7 +252,10 @@ class Studies:
             raise StudyError(409, f"{study['title']} has no finished run to export yet", "STUDY_EMPTY")
         # What the lab knows and a result package does not: which study and arm the run was, and the culture
         # it ran on by the lab's own id.
+        approval = study.get("approval") or {}
         extra = {r["id"]: {"study_id": sid, "arm": r["arm"], "study_digest": study["digest"],
+                           "approval_authority": approval.get("authority"),
+                           "approval_protocol_id": approval.get("protocol_id"),
                            "culture_id": r["culture_id"],
                            "div_days": ((r["provenance"] or {}).get("culture") or {}).get("div_days"),
                            "server_version": (r["provenance"] or {}).get("server_version")} for r in runs}
