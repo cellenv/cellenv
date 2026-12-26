@@ -215,4 +215,11 @@ Apache-2.0, "AS IS" and without warranties of any kind. See [LICENSE](LICENSE), 
 The name "Cellenv" is not licensed with the code: see [TRADEMARKS.md](TRADEMARKS.md).
 Device adapters are separate packages under their vendor's own terms; none is redistributed here
 ([docs/writing-backends.md](docs/writing-backends.md)).
-If you use Cellenv in research, please cite it ([CITATION.cff](CITATION.cff)).
+
+### Credit and citation
+
+If you pass on Cellenv or something built from its code, the licence asks you to keep the copyright notice and the text
+of [NOTICE](NOTICE). Beyond that, credit is a request and not a condition: in research, please cite the version you ran
+([CITATION.cff](CITATION.cff), or **Cite this repository** on GitHub), and in a product or a project, a line such as
+"Built with Cellenv" is welcome. [ATTRIBUTION.md](ATTRIBUTION.md) has the wording for each case, and which licence covers
+the specification, the datasets and the model.

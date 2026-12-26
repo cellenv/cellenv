@@ -5,8 +5,8 @@ description = "Vendor-neutral experiment templates, runner and CLI for cultured-
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
-authors = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
-maintainers = [{ name = "myeongjin.ji", email = "mjinttt@gmail.com" }]
+authors = [{ name = "Myeongjin Ji", email = "mjinttt@gmail.com" }]
+maintainers = [{ name = "Myeongjin Ji", email = "mjinttt@gmail.com" }]
 keywords = ["organoid intelligence", "biocomputing", "experiment templates", "multi-electrode array"]
 classifiers = [
     "Development Status :: 3 - Alpha",

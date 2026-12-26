@@ -1,4 +1,5 @@
 """Every released package carries the same version, in pyproject.toml and in __version__, and it matches the tag.
+The citation files carry it too, with the release date the changelog gives.
 
     python scripts/check_versions.py            # all versions agree
     python scripts/check_versions.py v0.1.0     # ... and equal the tag (release workflow)
@@ -9,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,9 +20,12 @@ INITS = ["packages/cellenv-envelope/src/cellenv_envelope/__init__.py", "packages
          "packages/cellenv-protocol/src/cellenv_protocol/__init__.py", "services/server/src/cellenv_server/__init__.py"]
 CONSOLE = "web/console/package.json"
 CITATION = "CITATION.cff"
+CODEMETA = "codemeta.json"
+CHANGELOG = "CHANGELOG.md"
 PY_RE = re.compile(r'^version = "([^"]+)"', re.M)
 INIT_RE = re.compile(r'^__version__ = "([^"]+)"', re.M)
 CFF_RE = re.compile(r"^version: (\S+)", re.M)
+CFF_DATE_RE = re.compile(r"^date-released: (\S+)", re.M)
 DEP_RE = re.compile(r'"(cellenv(?:-[a-z]+)?)>=([0-9.]+),<([0-9.]+)"')
 
 
@@ -32,7 +37,18 @@ def found() -> dict[str, str]:
         out[p] = INIT_RE.search((ROOT / p).read_text()).group(1)
     out[CONSOLE] = json.loads((ROOT / CONSOLE).read_text())["version"]
     out[CITATION] = CFF_RE.search((ROOT / CITATION).read_text()).group(1)
+    out[CODEMETA] = json.loads((ROOT / CODEMETA).read_text())["version"]
     return out
+
+
+def wrong_dates(v: str) -> list[str]:
+    """The release date people cite is the one the changelog gives this version."""
+    m = re.search(rf"^## \[{re.escape(v)}\] - (\S+)", (ROOT / CHANGELOG).read_text(), re.M)
+    if not m:
+        return [f"{CHANGELOG} has no dated entry for {v}"]
+    dates = {CITATION: CFF_DATE_RE.search((ROOT / CITATION).read_text()).group(1),
+             CODEMETA: json.loads((ROOT / CODEMETA).read_text())["datePublished"]}
+    return [f"{path} says {d}, {CHANGELOG} says {m.group(1)}" for path, d in dates.items() if d != m.group(1)]
 
 
 def set_all(v: str) -> None:
@@ -45,8 +61,12 @@ def set_all(v: str) -> None:
     f = ROOT / CONSOLE
     f.write_text(re.sub(r'"version": "[^"]+"', f'"version": "{v}"', f.read_text(), count=1))
     f = ROOT / CITATION
-    f.write_text(CFF_RE.sub(f"version: {v}", f.read_text(), count=1))
-    print(f"set {len(PYPROJECTS) + len(INITS) + 2} files to {v}; check the >=x,<y pins between packages, then `uv lock`")
+    today = date.today().isoformat()
+    f.write_text(CFF_DATE_RE.sub(f"date-released: {today}", CFF_RE.sub(f"version: {v}", f.read_text(), count=1), count=1))
+    f = ROOT / CODEMETA
+    f.write_text(re.sub(r'"datePublished": "[^"]+"', f'"datePublished": "{today}"',
+                        re.sub(r'"version": "[^"]+"', f'"version": "{v}"', f.read_text(), count=1), count=1))
+    print(f"set {len(PYPROJECTS) + len(INITS) + 3} files to {v}; check the >=x,<y pins between packages, then `uv lock`")
 
 
 def main(argv: list[str]) -> int:
@@ -68,6 +88,9 @@ def main(argv: list[str]) -> int:
             if not (lo_t <= major_minor < hi_t):
                 print(f"check_versions: {p} pins {name}>={lo},<{hi}, which excludes {v}", file=sys.stderr)
                 return 1
+    if wrong := wrong_dates(v):
+        print("check_versions: release dates disagree: " + "; ".join(wrong), file=sys.stderr)
+        return 1
     if argv:
         tag = argv[0].removeprefix("refs/tags/").removeprefix("v")
         if tag != v:
