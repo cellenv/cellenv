@@ -126,7 +126,7 @@
 | 재시작해도 작업 유지, 실행 중이던 것은 중단으로 표시 | `recover` | `test_restart_keeps_jobs_and_marks_interrupted_runs` | ✅ |
 | 로컬 밖으로 열 때는 토큰 필수 | `main.py` | `test_exposed_host_needs_a_token`, `test_token_required_when_configured` | ✅ |
 | 스케줄러 공정 분배(WFQ), 배양체 점수 = 건강 × (1 − 오늘 사용률) | | 지금은 도착 순서 | ⬜ |
-| 실행 후 기준선이 30% 넘게 떨어지면 그 배양체에서 같은 템플릿 자동 보류, 운영자가 사유를 남겨야 해제 | `activity_drop`, `Inventory.hold`, `template_holds` | `test_a_template_that_leaves_a_culture_less_active_is_held_until_an_operator_releases_it`, `test_a_run_already_queued_waits_for_the_release`, `test_a_hold_survives_a_restart`, `test_a_drop_is_told_from_counting_noise` | ✅ 시뮬레이터. 30%가 실제 배양체에 맞는지는 확인하지 못함 |
+| 실행 후 기준선이 30% 넘게 떨어지면 같은 템플릿 자동 보류 | | | ⬜ |
 | 배정 메시지에 서버 서명 | | 장비 토큰과 TLS에 의존 | ⬜ |
 
 ### Part B 연구 트랙

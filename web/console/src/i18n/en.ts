@@ -1,7 +1,7 @@
 // English text for the console. Same keys as ko.ts.
 export const CHECK_LABEL: Record<string, string> = {
   HEALTH: 'Culture health', CHANNELS: 'Channels', AMPLITUDE: 'Amplitude', WIDTH: 'Pulse width', RATE: 'Rate',
-  RUN_BUDGET: 'Charge per run', CULTURE_BUDGET: 'Culture charge today', CULTURE_UNAVAILABLE: 'Culture', CULTURE_DEGRADED: 'Culture health', TEMPLATE_HELD: 'Held after activity drop', SPEC_INVALID: 'Input',
+  RUN_BUDGET: 'Charge per run', CULTURE_BUDGET: 'Culture charge today', CULTURE_UNAVAILABLE: 'Culture', CULTURE_DEGRADED: 'Culture health', SPEC_INVALID: 'Input',
   REAL_ACCESS: 'Real device access', QUOTA_EXCEEDED: 'Monthly quota',
 }
 
@@ -20,7 +20,6 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   HW_REJECTED: { text: 'The device agent rejected it in its own check.', fix: 'Check the device limits.' },
   TEMPLATE_MISMATCH: { text: 'The device agent does not have this template version.', fix: 'Update the agent.' },
   CULTURE_DEGRADED: { text: 'The culture health score is below 0.5, so it takes no experiments.', fix: 'Pick another culture or ask the lab to check it.' },
-  TEMPLATE_HELD: { text: 'An earlier run left this culture much less active, so this template is on hold for it.', fix: 'An operator checks the culture and releases the hold.' },
   LEASE_EXPIRED: { text: 'The reserved time ran out and the device stopped by itself.', fix: 'Reduce the trials or reserve more time.' },
   AGENT_LOST: { text: 'The device agent was disconnected for more than 30 minutes.', fix: 'Check the device connection. It is not rerun automatically.' },
   INTERRUPTED: { text: 'The server restarted during the run.', fix: 'Check the culture, then submit again.' },

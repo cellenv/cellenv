@@ -33,7 +33,6 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
   progress: (d) => `${d.phase === 'recording' ? t('기록', 'recording') : t('반복', 'trial')} ${d.done}/${d.total}`,
   trial: (d) => t(`반복 ${Number(d.i) + 1}회째: 스파이크 ${d.spikes}개`, `Trial ${Number(d.i) + 1}: ${d.spikes} spikes`),
   cancel_requested: (d) => t(`${d.by} 님이 중단을 요청함`, `${d.by} asked to stop`),
-  hold: (d) => t(`배양체 활동이 ${Math.round(Number(d.drop) * 100)}% 줄어 이 배양체에서 템플릿을 보류함`, `Activity fell ${Math.round(Number(d.drop) * 100)}%: template held on this culture`),
   health: (d) => t(`배양체 건강 점수: ${Number(d.health).toFixed(2)}`, `Culture health score: ${Number(d.health).toFixed(2)}`),
 }
 
@@ -110,7 +109,7 @@ export function JobDetail() {
             <div className="row between"><h2 style={{ margin: 0 }}>{t('진행', 'Progress')}</h2>
               <span className="small muted">{job.progress && `${num(job.progress.done)}/${num(job.progress.total)} · `}{t('예상 소요 시간', 'expected time')} {dur(job.estimate_s)}</span></div>
             <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
-            {job.state === 'QUEUED' && job.queue && <div className="small muted">{t(`대기열 ${job.queue.position}번째`, `Position ${job.queue.position} in the queue`)} · {offline ? t(`${job.device_name} 장비가 연결되어 있지 않습니다. 연결되면 시작합니다`, `${job.device_name} is not connected. The run starts once it is`) : job.queue.held ? t('템플릿이 보류 중입니다. 운영자가 해제하면 시작합니다', 'The template is on hold. The run starts once an operator releases it') : job.queue.wait_s ? t(`약 ${dur(job.queue.wait_s)} 뒤 시작`, `starts in about ${dur(job.queue.wait_s)}`) : t('곧 시작', 'starts soon')}{job.queue.culture_rest_s ? ` (${t(`배양체 휴식이 ${dur(job.queue.culture_rest_s)} 남음`, `culture rests ${dur(job.queue.culture_rest_s)} more`)})` : ''}</div>}
+            {job.state === 'QUEUED' && job.queue && <div className="small muted">{t(`대기열 ${job.queue.position}번째`, `Position ${job.queue.position} in the queue`)} · {offline ? t(`${job.device_name} 장비가 연결되어 있지 않습니다. 연결되면 시작합니다`, `${job.device_name} is not connected. The run starts once it is`) : job.queue.wait_s ? t(`약 ${dur(job.queue.wait_s)} 뒤 시작`, `starts in about ${dur(job.queue.wait_s)}`) : t('곧 시작', 'starts soon')}{job.queue.culture_rest_s ? ` (${t(`배양체 휴식이 ${dur(job.queue.culture_rest_s)} 남음`, `culture rests ${dur(job.queue.culture_rest_s)} more`)})` : ''}</div>}
             {counts ? (<><div className="small muted">{t('마지막 반복의 채널별 스파이크 (주황: 자극 채널)', 'Spikes per channel in the last trial (orange: stimulated)')}</div><Bars values={counts} highlight={stim} /></>)
               : <div className="small muted">{job.state === 'RUNNING' ? t('첫 반복을 기다리고 있습니다.', 'Waiting for the first trial.') : live ? t('실행이 시작되면 채널별 스파이크가 여기에 나옵니다.', 'Spikes per channel appear here once the run starts.') : t('채널별로 표시할 기록이 없습니다.', 'There is nothing to show per channel.')}</div>}
           </section>

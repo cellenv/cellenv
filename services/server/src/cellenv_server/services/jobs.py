@@ -34,7 +34,7 @@ from ..core.config import Settings
 from ..core.logging import log
 from ..db import Database
 from .audit import LabAudit
-from .inventory import Inventory, activity_drop, describe_drop
+from .inventory import Inventory
 from .policies import Policies, PolicyError
 from .security import new_id
 from .share import pulse_log, review, verify_run
@@ -155,13 +155,6 @@ class Jobs:
             report["denied"].append(ccode)
             report["checks"].append({"code": ccode, "ok": False, "value": culture["status"], "limit": "active",
                                      "unit": "", "source": ["culture"], "message": f"culture {culture['label']} is {culture['status']}"})
-        for h in self.inv.holds(culture["id"], tpl.id)[:1]:
-            report["allowed"] = False
-            report["denied"].append("TEMPLATE_HELD")
-            report["checks"].append({"code": "TEMPLATE_HELD", "ok": False, "value": round(1 - h["post_hz"] / h["pre_hz"], 3),
-                                     "limit": self.s.activity_drop_hold, "unit": "", "source": ["culture"], "job_id": h["job_id"],
-                                     "message": f"{tpl.id} is held on culture {culture['label']} until an operator releases it: "
-                                                f"{describe_drop(h['pre_hz'], h['post_hz'])}, {h['job_id']}"})
         out.update(report)
         out["estimate"]["duration_s"] = round(cfg.estimate_duration_s(), 1)
         out["queue"] = self.queue_estimate(device["id"], culture["id"])
@@ -334,8 +327,7 @@ class Jobs:
             else:
                 wait += max(0.0, est - (time.time() - (r["started_at"] or r["assigned_at"] or time.time())))
         rest = self._rest_left(row["culture_id"])
-        return {"position": pos, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1),
-                "held": bool(self.inv.holds(row["culture_id"], row["template"]))}
+        return {"position": pos, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1)}
 
     # ======================= events =======================
     def _event(self, job_id: str, kind: str, **data) -> dict:
@@ -386,8 +378,6 @@ class Jobs:
             cul = self.inv.culture(job["culture_id"])
             if cul is None or cul["status"] != "active" or cul["rest_until"] > now or cul["id"] in busy_cultures:
                 continue
-            if self.inv.holds(cul["id"], job["template"]):
-                continue                                    # until an operator releases it
             tpl = REGISTRY.get(job["template"])
             if tpl is None or tpl.version != job["template_version"]:
                 self._finish(job["id"], "FAILED", "TEMPLATE_CHANGED",
@@ -552,20 +542,6 @@ class Jobs:
                 missing = unknown_key(entries[bad], keys) if keys and bad < len(entries) else None
                 state, code, error = "FAILED", "AUDIT_BROKEN", f"AUDIT_BROKEN: per-pulse audit chain breaks at seq {bad}" + (
                     f": signed with key {missing}, which is not in CELLENV_AUDIT_VERIFY_KEYS" if missing else "")
-        # 3. the activity it left behind, before the job ends and the next one on this culture can start
-        drop = None
-        if state == "COMPLETED":
-            try:
-                pre, post = (self._baseline(out / f"baseline_{when}.json") for when in ("pre", "post"))
-                drop = activity_drop(pre, post)
-            except (KeyError, TypeError, ValueError) as e:
-                state, code = "FAILED", "RESULT_CORRUPT"
-                error = f"RESULT_CORRUPT: the activity before and after the run cannot be read ({type(e).__name__}: {e})"
-        tpl = REGISTRY.get(job["template"])
-        held = drop is not None and drop > self.s.activity_drop_hold and (tpl is None or tpl.stimulates)
-        if held:
-            self.inv.hold(job["culture_id"], job["template"], job_id, pre["mean_rate_hz"], post["mean_rate_hz"])
-            self._event(job_id, "hold", template=job["template"], drop=round(drop, 3))
         charge = float(manifest.get("total_charge_nc") or 0)
         if not charge_counted and charge:
             self.store.add(job["culture_id"], time.time(), charge)   # agents keep their own ledger; mirror it here
@@ -581,10 +557,6 @@ class Jobs:
         self._after_run(job, state, summary, out)
         return True
 
-    @staticmethod
-    def _baseline(path: Path) -> dict | None:
-        return json.loads(path.read_text()) if path.exists() else None
-
     def _after_run(self, job: dict, state: str, summary: dict | None, out: Path) -> None:
         cul = self.inv.culture(job["culture_id"])
         dev = self.inv.device(job["device_id"])
@@ -596,9 +568,11 @@ class Jobs:
             return
         baseline = None
         for name in ("baseline_post.json", "baseline_pre.json"):
-            baseline = self._baseline(out / name)
-            if baseline:
-                break
+            p = out / name
+            if p.exists():
+                baseline = json.loads(p.read_text())
+                if baseline:
+                    break
         if baseline is None and job["template"] == "baseline":
             baseline = summary
         responsiveness = (summary or {}).get("response_probability")

@@ -5,14 +5,9 @@ to this server. A culture lives on one device; jobs run on a culture. Health is 
 baselines: 0.4 active-channel ratio + 0.3 firing-rate stability + 0.3 stimulus responsiveness
 (Part A initial weights, to be calibrated on real devices). Below 0.5 a culture is degraded and
 taken out of scheduling.
-
-A run records activity before and after it. If a template that stimulates leaves the culture much less
-active, that template is held on that culture until an operator releases it. Other templates, and
-recording without stimulation, still run, so the culture can be looked at.
 """
 from __future__ import annotations
 
-import math
 import statistics
 import time
 
@@ -28,25 +23,6 @@ CULTURE_STATUSES = ("active", "resting", "degraded", "retired")
 DEGRADED_BELOW = 0.5
 WEIGHTS = {"active_ratio": 0.4, "stability": 0.3, "responsiveness": 0.3}
 SIM_DEVICE = "sim-01"
-
-
-def activity_drop(pre: dict | None, post: dict | None) -> float | None:
-    """The share of the firing rate lost between two `firing_stats`, or None if they show no loss.
-
-    A loss within three standard deviations of counting noise is no loss: with a baseline of a few spikes,
-    a third of them go missing by chance."""
-    if not pre or not post:
-        return None
-    (before, n_before), (after, n_after) = (
-        (float(s["mean_rate_hz"]), float(s["duration_s"]) * len(s["per_channel_hz"])) for s in (pre, post))
-    if not all(math.isfinite(x) and x >= 0 for x in (before, after)) or not (n_before > 0 and n_after > 0):
-        raise ValueError("not a firing rate")
-    lost = before - after
-    return lost / before if lost > 3 * math.sqrt(before / n_before + after / n_after) else None
-
-
-def describe_drop(pre_hz: float, post_hz: float) -> str:
-    return f"activity fell {1 - post_hz / pre_hz:.0%} during a run ({pre_hz:.2f} to {post_hz:.2f} spikes/s per channel)"
 
 
 class InventoryError(ValueError):
@@ -236,34 +212,3 @@ class Inventory:
                               "taken out of scheduling, operator review needed", culture_id=c["id"], job_id=job_id, code="HEALTH")
         self.db.update("cultures", "id", c["id"], health=health, status=status)
         return sample
-
-    # ---------- holds ----------
-    def holds(self, cid: str, template: str | None = None) -> list[dict]:
-        """The templates held on a culture now, oldest first."""
-        rows = self.db.all("SELECT job_id, template, pre_hz, post_hz, created_at FROM template_holds "
-                           "WHERE culture_id=? AND released_at IS NULL ORDER BY created_at", (cid,))
-        return [r for r in rows if template is None or r["template"] == template]
-
-    def hold(self, cid: str, template: str, job_id: str, pre_hz: float, post_hz: float) -> None:
-        """Hold a template on a culture. A run holds once, however often its result is taken in."""
-        if self.db.one("SELECT job_id FROM template_holds WHERE job_id=?", (job_id,)):
-            return
-        self.audit.append("health", "deny", f"template {template} held: {describe_drop(pre_hz, post_hz)}, "
-                          "operator release needed", culture_id=cid, job_id=job_id, code="TEMPLATE_HELD",
-                          template=template, pre_hz=pre_hz, post_hz=post_hz)
-        self.db.insert("template_holds", {"job_id": job_id, "culture_id": cid, "template": template, "pre_hz": pre_hz,
-                                          "post_hz": post_hz, "created_at": time.time()})
-
-    def release(self, cid: str, template: str, user: dict, note: str) -> dict:
-        """Let a held template run on a culture again. The note says why, and is kept in the audit log."""
-        c = self.culture(cid)
-        if c is None:
-            raise InventoryError(404, "no such culture")
-        held = self.holds(c["id"], template)
-        if not held:
-            raise InventoryError(409, f"template {template} is not held on culture {c['label']}")
-        self.audit.append("health", "record", f"template {template} released on culture {c['label']} by {user['name']}: {note}",
-                          culture_id=c["id"], template=template, held_by=[h["job_id"] for h in held])
-        for h in held:
-            self.db.update("template_holds", "job_id", h["job_id"], released_at=time.time(), released_by=user["id"], note=note)
-        return {**self.culture(c["id"]), "holds": self.holds(c["id"])}
