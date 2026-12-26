@@ -11,6 +11,7 @@ from .audit import LabAudit
 from .inventory import Inventory
 from .jobs import Jobs
 from .policies import Policies
+from .studies import Studies
 from .users import Users
 from .witness import Witness
 
@@ -47,7 +48,8 @@ class Lab:
         self.users = Users(self.db)
         self.policies = Policies(self.db, self.audit)
         self.inventory = Inventory(self.db, self.audit, settings.unreachable_after_s)
-        self.jobs = Jobs(settings, self.db, self.audit, self.policies, self.inventory)
+        self.studies = Studies(self.db, self.audit)
+        self.jobs = Jobs(settings, self.db, self.audit, self.policies, self.inventory, self.studies)
         self.agents = AgentHub(self.jobs, self.inventory, self.audit, settings.heartbeat_s,
                                gateway_key=settings.gateway_key_bytes)
         self.policies.seed(settings.policy_file, settings.lab_name)

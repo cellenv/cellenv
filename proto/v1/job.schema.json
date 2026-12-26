@@ -1,6 +1,7 @@
 {
   "properties": {
     "template": {
+      "description": "with `study`, it has to be the template that study registered",
       "examples": [
         "stim_response"
       ],
@@ -50,6 +51,32 @@
       "default": null,
       "description": "project whose policy applies on top of the lab policy",
       "title": "Project"
+    },
+    "study": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "run this under a preregistered study; the server gives it an arm",
+      "title": "Study"
+    },
+    "arm": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "only with `study`, and only to repeat a run of an arm already given",
+      "title": "Arm"
     }
   },
   "required": [

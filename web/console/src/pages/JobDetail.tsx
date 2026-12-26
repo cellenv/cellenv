@@ -140,6 +140,10 @@ export function JobDetail() {
             <h2 style={{ margin: 0 }}>{t('제출 당시 조건', 'Conditions at the time')}</h2>
             <dl className="kv">
               <dt>{t('정책 지문', 'Policy fingerprint')}</dt><dd className="mono">{short(job.policy.digest, 16)}</dd>
+              {job.study_id && <>
+                <dt>{t('연구', 'Study')}</dt><dd><Link to="/studies">{t('사전등록된 연구', 'A preregistered study')}</Link></dd>
+                <dt>{t('배정된 군', 'Arm')}</dt><dd>{job.arm}{job.provenance?.study?.digest && <> · <span className="mono">{short(job.provenance.study.digest, 12)}</span></>}</dd>
+              </>}
               {job.provenance && <>
                 {job.provenance.culture.description && <><dt>{t('배양체 설명', 'About the culture')}</dt><dd><DescriptionText d={job.provenance.culture.description} /></dd></>}
                 {job.provenance.culture.div_days !== null && <><dt>{t('배양 일수 (DIV)', 'Days in vitro')}</dt><dd>{t(`${job.provenance.culture.div_days.toFixed(1)}일`, job.provenance.culture.div_days.toFixed(1))}</dd></>}

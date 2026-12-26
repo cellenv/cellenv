@@ -23,6 +23,9 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   CULTURE_DEGRADED: { text: '배양체 건강 점수가 기준(0.5)보다 낮아 실험할 수 없습니다.', fix: '다른 배양체를 고르거나 연구실에 상태 확인을 요청하세요.' },
   TEMPLATE_HELD: { text: '이전 실행 뒤 배양체 활동이 크게 줄어 이 템플릿이 보류되었습니다.', fix: '운영자가 배양체를 확인하고 보류를 해제하면 다시 실행할 수 있습니다.' },
   LEASE_EXPIRED: { text: '예약한 시간이 끝나 장비가 자동으로 멈췄습니다.', fix: '반복 횟수를 줄이거나 예약 시간을 늘리세요.' },
+  STUDY_MISMATCH: { text: '사전등록한 프로토콜과 다른 실행입니다.', fix: '등록한 값 그대로 제출하거나, 새 연구로 사전등록하세요.' },
+  STUDY_CLOSED: { text: '종료된 연구에는 실행을 추가할 수 없습니다.', fix: '새 연구를 사전등록하세요.' },
+  STUDY_COMPLETE: { text: '모든 군이 계획한 횟수를 채웠습니다.', fix: '분석으로 넘어가거나, 새 연구를 사전등록하세요.' },
   AGENT_LOST: { text: '장비 에이전트와 연결이 30분 넘게 끊겼습니다.', fix: '장비 연결을 확인하세요. 자동으로 다시 실행하지 않습니다.' },
   INTERRUPTED: { text: '실행 도중 서버가 다시 시작되어 중단되었습니다.', fix: '배양체 상태를 확인한 뒤 다시 제출하세요.' },
   AUDIT_BROKEN: { text: '펄스 감사 기록이 온전한지 확인하지 못했습니다.', fix: '이 결과를 사용하지 말고 운영자에게 알리세요.' },
@@ -39,7 +42,7 @@ export const STATE: Record<string, string> = {
 }
 export const STAGE: Record<string, string> = {
   preflight: '사전 검사', submit: '제출', assign: '배정', admit: '장비 검사', progress: '진행', result: '결과',
-  cancel: '중단', health: '배양체', policy: '정책', device: '장비', audit: '감사 기록',
+  cancel: '중단', health: '배양체', policy: '정책', device: '장비', audit: '감사 기록', study: '연구',
 }
 export const ROLE: Record<string, string> = { researcher: '연구원', approver: '승인자', operator: '운영자', admin: '관리자' }
 export const LAYER: Record<string, string> = { device: '장비', lab: '연구실', project: '프로젝트', template: '템플릿', health: '건강 점수',

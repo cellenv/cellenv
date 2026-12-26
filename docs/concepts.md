@@ -103,6 +103,24 @@ The console offers the same export on a run's **Share or export** page, after ch
 
 `make crate-check` runs the community's validator over a described run, a bare one and a failed one.
 
+## Preregistration and control arms
+
+A **study** is what a question was planned as, registered before the first run of it: the question, the
+hypothesis, the template at a version, the parameters the protocol fixes, and the arms with how many runs
+each plans for. An arm differs from the others only in the parameters it overrides, and the arm that
+overrides nothing is usually the control. Registering fixes a digest over all of it; nothing in a study
+changes afterwards, so a different protocol is a different study.
+
+A run submitted under a study (`POST /api/v1/jobs` with `study` and the template that study registered, and
+no parameters of its own) is given its arm by the server, drawn among the arms that are furthest from their planned number of runs. A
+request that asks for another template, or for a parameter the study or the arm fixed, is refused with
+`STUDY_MISMATCH` and recorded in the audit log: a deviation leaves a trace instead of quietly becoming the
+result. The job keeps its study and arm, and so does the provenance in its result package. The console's
+**Studies** screen registers a study, shows how far each arm is, and submits the next run.
+
+A run that was refused never reached a culture, so it leaves its arm open for the next one. Runs are counted
+per arm as given and as finished, and a study can be closed to new runs with a reason at any time.
+
 ## Server, agents and roles
 
 `cellenv-server` adds what a lab shares: devices, cultures with health scores and rest periods, users with

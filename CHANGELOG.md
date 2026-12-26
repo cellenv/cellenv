@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Research track
+
+- **A question is registered before it is run.** A study fixes the question, the hypothesis, the template at
+  a version, the parameters the protocol fixes and the arms with how many runs each plans for, and a digest
+  over all of it. Nothing in a study changes afterwards; a different protocol is a different study.
+  `POST /api/v1/studies`, `GET /api/v1/studies`, `GET /api/v1/studies/{id}`, `POST /api/v1/studies/{id}:close`,
+  and the console's new **Studies** screen, which also submits the next run.
+- **The server decides which arm a run is**, drawn among the arms furthest from their planned number of runs,
+  so whoever submits does not choose which arm a culture goes into. The job and its result's provenance keep
+  the study, the arm and the digest.
+- **A run that would depart from the plan is refused and recorded.** Another template, or a parameter the
+  study or the arm fixed, is turned down with `STUDY_MISMATCH`; a closed study with `STUDY_CLOSED`, and one
+  with every arm filled with `STUDY_COMPLETE`. The registration, every arm given out, every refusal and the
+  close are entries in the lab's audit chain, under the new `study` stage. A refused run never reached a
+  culture, so it leaves its arm open for the next one.
+- The database moves to schema 6 when the server starts (the `studies` table, and `study_id` and `arm` on
+  jobs). Back up the data folder first: 0.4.0 refuses to open it afterwards.
+
+### Fixed
+
+- A reason of its own in a job error (`NO_ELIGIBLE_CULTURE`, and now the study codes) is answered as
+  `detail.code`, where clients and the console's own messages read it, instead of a level deeper.
+
 ## [0.4.0] - 2026-12-26
 
 ### Upgrading from 0.3.0

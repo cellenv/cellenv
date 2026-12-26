@@ -138,7 +138,9 @@
 | --- | --- | --- | --- |
 | 모든 실행에 배양체 ID, DIV, 직전 자극량, 템플릿·서버·에이전트 버전 (프로토콜 5번) | 배정 시 `jobs.provenance` 기록, 작업 화면에 표시 | `test_provenance_recorded_on_every_run` | ✅ (DIV는 배양체에 `plated_at`이 있을 때) |
 | 시뮬레이터 대조군 (판독기가 자극 산물만 배우는지) | 모든 결과에 `simulated` 표시, 같은 템플릿을 sim에서 실행 | `test_agent_runs_a_job_and_uploads_a_verified_result` | ✅ |
-| 사전등록, 대조군 배치, 혼합 효과 분석 | | `research/README.md`에 자리만 | ⬜ |
+| 사전등록: 질문·가설·프로토콜·군별 계획 횟수를 실행 전에 등록하고 지문으로 고정 | `Studies.register`, 스키마 6 | `test_a_study_is_registered_with_its_protocol_fixed_in_a_digest`, `test_the_registration_is_in_the_audit_log_before_any_run` | ✅ |
+| 대조군 배치: 군은 서버가 정하고, 계획에서 벗어난 실행은 거부하고 기록 | `Studies.allocate`, `Studies.plan`, `Jobs._under_study` | `test_the_server_gives_a_run_its_arm_and_balances_over_the_arms`, `test_a_run_that_would_depart_from_the_plan_is_refused_and_recorded` | ✅ |
+| 혼합 효과 분석 | | `research/README.md`에 자리만 | ⬜ |
 | 연구 데이터 레이크 (Parquet 내보내기) | | | ⬜ |
 | 실험 오케스트레이터, 디지털 트윈 | | | ⬜ |
 | 연구용 `@0.x` 템플릿과 윤리 심의 번호 등록 | | | ⬜ |

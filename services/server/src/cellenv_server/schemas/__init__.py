@@ -6,11 +6,40 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class JobRequest(BaseModel):
-    template: str = Field(examples=["stim_response"])
+    template: str = Field(examples=["stim_response"],
+                          description="with `study`, it has to be the template that study registered")
     params: dict[str, Any] = Field(default_factory=dict)
     device: str | None = Field(None, description="device id or name; default: the built-in simulator")
     culture: str | None = Field(None, description="culture id or label; default: the device's first active culture")
     project: str | None = Field(None, description="project whose policy applies on top of the lab policy")
+    study: str | None = Field(None, description="run this under a preregistered study; the server gives it an arm")
+    arm: str | None = Field(None, description="only with `study`, and only to repeat a run of an arm already given")
+
+
+class StudyArm(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=40, examples=["control", "stim"])
+    params: dict[str, Any] = Field(default_factory=dict,
+                                   description="what this arm changes; a control arm usually changes nothing")
+    planned_n: int = Field(ge=1, le=10000, description="how many completed runs this arm plans for")
+
+
+class StudyCreate(BaseModel):
+    """Registered before the first run, and never changed afterwards."""
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=120)
+    question: str = Field(min_length=1, max_length=2000)
+    hypothesis: str = Field(min_length=1, max_length=2000)
+    template: str = Field(examples=["stim_response"])
+    params: dict[str, Any] = Field(default_factory=dict, description="the parameters the protocol fixes for every arm")
+    arms: list[StudyArm] = Field(min_length=2, max_length=20)
+    control: str | None = Field(None, description="the name of the arm the others are compared against")
+    notes: str | None = Field(None, max_length=4000)
+
+
+class StudyClose(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    note: str = Field(min_length=1, max_length=500, description="why it is closed; kept in the audit log")
 
 
 class CancelRequest(BaseModel):
