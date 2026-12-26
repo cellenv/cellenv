@@ -82,6 +82,7 @@ export function Lab() {
                   <option value="degraded">{t('상태 나쁨', 'Degraded')}</option><option value="retired">{t('폐기', 'Retired')}</option></select>)}</td>
             </tr>))}</tbody>
         </table></div>
+        <div className="small muted">{t('대기열 순서는 배양체 점수 = 건강 점수 × (1 − 오늘 쓴 전하 비율)이 높은 쪽부터입니다. 점수가 같으면 먼저 제출한 쪽부터입니다.', 'Queued runs are taken by culture score = health × (1 − the share of today’s charge used), highest first, and by arrival time within the same score.')}</div>
         <div className="small muted">{t('건강 점수 = 0.4 × 활성 채널 비율 + 0.3 × 발화율 안정성 + 0.3 × 반응성. 0.5보다 낮아지면 “상태 나쁨”으로 바뀌고 한도가 줄어듭니다.', 'Health = 0.4 × share of active channels + 0.3 × firing-rate stability + 0.3 × responsiveness. Below 0.5 the culture becomes degraded and the limits shrink.')}</div>
         {can('culture.manage') && (
           <div className="row">

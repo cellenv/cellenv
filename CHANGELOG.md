@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Lab server
 
+- **Queued runs are taken in a fair order, not the order they arrived.** Each culture has a score, health ×
+  (1 − the share of today's charge budget it has used), and the queue takes the highest first; runs on the same
+  score keep arrival order. A culture that has been worked hard all day no longer keeps a device while a rested
+  one waits behind it. A culture with no health score yet, or under no daily cap, scores as if unused. The score
+  is in the audit log on each assignment, and the console says it on the workbench and on a queued run.
 - **A template that leaves a culture much less active is put on hold for it.** The server compares the activity recorded
   before and after each completed run. If a template that stimulates loses more than 30% of it
   (`CELLENV_ACTIVITY_DROP_HOLD`), that template takes no more runs on that culture, queued ones included, until an operator
