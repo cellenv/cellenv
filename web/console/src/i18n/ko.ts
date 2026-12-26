@@ -1,7 +1,7 @@
 // One sentence and one fix per reason code.
 export const CHECK_LABEL: Record<string, string> = {
   HEALTH: '배양체 건강', CHANNELS: '채널', AMPLITUDE: '진폭', WIDTH: '펄스 폭', RATE: '자극 빈도',
-  RUN_BUDGET: '실행 한 번의 전하', CULTURE_BUDGET: '배양체 하루 전하', CULTURE_UNAVAILABLE: '배양체', CULTURE_DEGRADED: '배양체 건강', SPEC_INVALID: '입력값',
+  RUN_BUDGET: '실행 한 번의 전하', CULTURE_BUDGET: '배양체 하루 전하', CULTURE_UNAVAILABLE: '배양체', CULTURE_DEGRADED: '배양체 건강', TEMPLATE_HELD: '활동 급감 보류', SPEC_INVALID: '입력값',
   REAL_ACCESS: '실제 장비 접근', QUOTA_EXCEEDED: '월 사용 한도',
 }
 
@@ -20,6 +20,7 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   HW_REJECTED: { text: '장비 에이전트의 자체 검사에서 거부되었습니다.', fix: '장비 한도를 확인하세요.' },
   TEMPLATE_MISMATCH: { text: '장비 에이전트에 이 템플릿 버전이 없습니다.', fix: '에이전트를 업데이트하세요.' },
   CULTURE_DEGRADED: { text: '배양체 건강 점수가 기준(0.5)보다 낮아 실험할 수 없습니다.', fix: '다른 배양체를 고르거나 연구실에 상태 확인을 요청하세요.' },
+  TEMPLATE_HELD: { text: '이전 실행 뒤 배양체 활동이 크게 줄어 이 템플릿이 보류되었습니다.', fix: '운영자가 배양체를 확인하고 보류를 해제하면 다시 실행할 수 있습니다.' },
   LEASE_EXPIRED: { text: '예약한 시간이 끝나 장비가 자동으로 멈췄습니다.', fix: '반복 횟수를 줄이거나 예약 시간을 늘리세요.' },
   AGENT_LOST: { text: '장비 에이전트와 연결이 30분 넘게 끊겼습니다.', fix: '장비 연결을 확인하세요. 자동으로 다시 실행하지 않습니다.' },
   INTERRUPTED: { text: '실행 도중 서버가 다시 시작되어 중단되었습니다.', fix: '배양체 상태를 확인한 뒤 다시 제출하세요.' },

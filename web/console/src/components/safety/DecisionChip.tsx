@@ -3,6 +3,8 @@ import { CHECK_LABEL, REASON, t } from '../../i18n'
 import { num, unit } from '../../app/format'
 import { useLayerName } from '../../app/text'
 
+const pct = (v: unknown) => `${Math.round(Number(v) * 100)}%`
+
 /** A sentence from the check's numbers; falls back to the server's English message. */
 export function say(c: Check): string {
   if ((c.value === null || c.value === undefined) && (c.limit === null || c.limit === undefined))
@@ -15,6 +17,7 @@ export function say(c: Check): string {
     case 'HEALTH': return (c.scale ?? 1) >= 1 ? t(`건강 점수 ${score}, 한도 조정 없음`, `score ${score}, limits unchanged`) : t(`건강 점수 ${score}, 진폭과 전하 한도를 ${num(c.scale)}배로 줄임`, `score ${score}, amplitude and charge limits ×${num(c.scale)}`)
     case 'CULTURE_BUDGET': return c.ok ? t(`이번 실행까지 ${vl} (한도 ${lm})`, `${vl} with this run (limit ${lm})`) : t(`이번 실행까지 ${vl}, 한도 ${lm}를 넘습니다`, `${vl} today would exceed the limit ${lm}`)
     case 'CULTURE_UNAVAILABLE': case 'CULTURE_DEGRADED': return `${REASON[c.code]?.text ?? c.message}`
+    case 'TEMPLATE_HELD': return t(`이전 실행 뒤 배양체 활동이 ${pct(c.value)} 줄었습니다 (보류 기준 ${pct(c.limit)}). 운영자가 해제해야 합니다`, `an earlier run left the culture ${pct(c.value)} less active (holds above ${pct(c.limit)}); an operator has to release it`)
     default: return c.ok ? t(`${vl} (한도 ${lm})`, `${vl} (limit ${lm})`) : t(`${vl}, 한도 ${lm}를 넘습니다`, `${vl} exceeds the limit ${lm}`)
   }
 }

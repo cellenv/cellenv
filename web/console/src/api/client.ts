@@ -89,6 +89,8 @@ export const api = {
     request<Culture>(`/cultures/${id}/description`, { method: 'PUT', body: JSON.stringify(d) }),
   setCulture: (id: string, status: string, note = '') =>
     request<Culture>(`/cultures/${id}`, { method: 'PATCH', body: JSON.stringify({ status, note }) }),
+  releaseTemplate: (id: string, template: string, note: string) =>
+    request<Culture>(`/cultures/${id}/holds/${encodeURIComponent(template)}:release`, { method: 'POST', body: JSON.stringify({ note }) }),
 
   users: () => request<{ id: string; name: string; role: Me['role']; created_at: number }[]>('/users'),
   addUser: (name: string, role: string) => post<{ id: string; name: string; role: string; token: string }>('/users', { name, role }),
