@@ -1,5 +1,6 @@
 """Preregistration and control arms: what a study fixes, how arms are allocated, and what happens to
 a run that would depart from the plan."""
+import json
 import random
 import time
 import uuid
@@ -178,3 +179,39 @@ def test_a_finished_run_counts_for_its_arm_and_carries_the_study_in_its_provenan
     arms = {a["name"]: a for a in client.get(f"/api/v1/studies/{s['id']}").json()["arms"]}
     assert arms["control"]["completed"] == 1 and arms["control"]["remaining"] == 1
     assert arms["long_rest"]["completed"] == 0
+
+
+def test_the_finished_runs_of_a_study_come_out_as_one_zip_of_tables(client):
+    import io
+    import zipfile
+
+    s = register(client).json()
+    job = submit(client, {"study": s["id"], "template": "stim_response", "arm": "control"}).json()
+    end = time.time() + 60
+    while time.time() < end:
+        job = client.get(f"/api/v1/jobs/{job['id']}").json()
+        if job["state"] in ("COMPLETED", "FAILED", "REJECTED", "CANCELLED"):
+            break
+        time.sleep(0.05)
+    assert job["state"] == "COMPLETED", job.get("error")
+
+    r = client.get(f"/api/v1/studies/{s['id']}/lake", params={"format": "csv"})
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert sorted(z.namelist()) == ["channels.csv", "lake.json", "runs.csv", "study.json", "trials.csv"]
+        runs = z.read("runs.csv").decode().splitlines()
+        assert runs[0].startswith("run_id,state,template")
+        assert len(runs) == 2 and f",{s['id']},control," in runs[1]
+        assert json.loads(z.read("study.json"))["digest"] == s["digest"]
+        assert json.loads(z.read("lake.json"))["runs"] == 1
+    exported = [e for e in client.get("/api/v1/audit", params={"stage": "study"}).json()["items"]
+                if "exported" in e["message"]]
+    assert len(exported) == 1 and exported[0]["data"]["runs"] == 1
+
+
+def test_a_study_with_no_finished_run_says_so_instead_of_an_empty_zip(client):
+    s = register(client).json()
+    r = client.get(f"/api/v1/studies/{s['id']}/lake")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "STUDY_EMPTY"
+    assert client.get("/api/v1/studies/study_nope/lake").status_code == 404
+    assert client.get(f"/api/v1/studies/{s['id']}/lake", params={"format": "arrow"}).status_code == 422

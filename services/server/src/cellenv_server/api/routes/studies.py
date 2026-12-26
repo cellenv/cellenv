@@ -1,4 +1,10 @@
+import shutil
+import tempfile
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 
 from cellenv.templates import REGISTRY
 
@@ -55,6 +61,24 @@ def get_study(study_id: str, lab: LabDep, user: User, limit: int = Query(100, le
         return {**lab.studies.view(study_id), "runs": lab.studies.runs(study_id, limit)}
     except StudyError as e:
         raise _err(e) from None
+
+
+@router.get("/{study_id}/lake")
+def lake(study_id: str, lab: LabDep, user: User, format: str = Query("parquet", pattern="^(parquet|csv)$")):
+    """The finished runs of this study as one zip of tables: `runs`, `trials` and `channels`, with the
+    registration in `study.json`. Parquet needs pyarrow on the server; `format=csv` has the same columns."""
+    work = Path(tempfile.mkdtemp(prefix="cellenv-lake-"))
+    try:
+        lab.studies.export_lake(study_id, work / "lake", fmt=format)
+        shutil.make_archive(str(work / "lake"), "zip", root_dir=work / "lake")
+    except StudyError as e:
+        shutil.rmtree(work, ignore_errors=True)
+        raise _err(e) from None
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return FileResponse(work / "lake.zip", media_type="application/zip", filename=f"{study_id}-lake.zip",
+                        background=BackgroundTask(shutil.rmtree, work, ignore_errors=True))
 
 
 @router.post("/{study_id}:close")

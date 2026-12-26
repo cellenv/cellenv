@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Research track
 
+- **Many runs as one table.** `cellenv lake` reads result folders -- a local runs folder, a lab server's
+  `runs/`, a single run -- and writes `runs`, `trials` and `channels` side by side, with `lake.json` saying
+  what went in and what was left out. The keys an analysis groups by (culture, study, arm) are repeated on
+  every row, so the common questions need no join, and nothing is recomputed: every column is copied from
+  what the run recorded. A package whose files no longer match its manifest is left out and named, unless
+  `--no-verify` says to take it as it is. Parquet is the default and needs pyarrow
+  (`pip install "cellenv[lake]"`, or `cellenv-server[lake]` on a server); `--format csv` writes the same
+  columns without it. `GET /api/v1/studies/{id}/lake` serves one study's finished runs as a zip, with the
+  registration in `study.json` beside the tables, and the console offers it on the study.
+
 - **A question is registered before it is run.** A study fixes the question, the hypothesis, the template at
   a version, the parameters the protocol fixes and the arms with how many runs each plans for, and a digest
   over all of it. Nothing in a study changes afterwards; a different protocol is a different study.

@@ -141,7 +141,7 @@
 | 사전등록: 질문·가설·프로토콜·군별 계획 횟수를 실행 전에 등록하고 지문으로 고정 | `Studies.register`, 스키마 6 | `test_a_study_is_registered_with_its_protocol_fixed_in_a_digest`, `test_the_registration_is_in_the_audit_log_before_any_run` | ✅ |
 | 대조군 배치: 군은 서버가 정하고, 계획에서 벗어난 실행은 거부하고 기록 | `Studies.allocate`, `Studies.plan`, `Jobs._under_study` | `test_the_server_gives_a_run_its_arm_and_balances_over_the_arms`, `test_a_run_that_would_depart_from_the_plan_is_refused_and_recorded` | ✅ |
 | 혼합 효과 분석 | | `research/README.md`에 자리만 | ⬜ |
-| 연구 데이터 레이크 (Parquet 내보내기) | | | ⬜ |
+| 연구 데이터 레이크 (Parquet 내보내기): 여러 실행을 실행·시행·채널 표로, 매니페스트와 어긋난 실행은 제외 | `cellenv.lake`, `cellenv lake`, `GET /studies/{id}/lake` | `test_two_runs_become_rows_of_runs_trials_and_channels`, `test_a_run_whose_files_no_longer_match_its_manifest_is_left_out`, `test_the_finished_runs_of_a_study_come_out_as_one_zip_of_tables` | ✅ |
 | 실험 오케스트레이터, 디지털 트윈 | | | ⬜ |
 | 연구용 `@0.x` 템플릿과 윤리 심의 번호 등록 | | | ⬜ |
 

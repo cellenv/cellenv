@@ -12,6 +12,10 @@ One folder per research question, named `rqN-<slug>/`, each with:
 
 `shared/` holds helpers used by more than one question (loading result folders, plotting).
 
+`cellenv lake -o lake/` (or `GET /api/v1/studies/{id}/lake` for one study) turns the runs into `runs`,
+`trials` and `channels` tables, so an analysis starts from three files instead of dozens of folders. Keep
+the tables out of git with the rest of `results/`; record the run ids and the study digest instead.
+
 Register the question with the lab server before running it (`POST /api/v1/studies`, or the console's
 **Studies** screen): the protocol, the arms and how many runs each plans for are fixed in a digest before
 the first run, the server gives each run its arm, and a run that would depart from the plan is refused. Put
