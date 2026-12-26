@@ -42,6 +42,7 @@ from .inventory import Inventory, activity_drop, describe_drop
 from .policies import Policies, PolicyError
 from .security import new_id
 from .share import pulse_log, review, verify_run
+from .studies import Studies, StudyError
 from .users import can
 
 logger = logging.getLogger("cellenv.jobs")
@@ -88,8 +89,10 @@ class EventBus:
 
 
 class Jobs:
-    def __init__(self, settings: Settings, db: Database, audit: LabAudit, policies: Policies, inventory: Inventory):
+    def __init__(self, settings: Settings, db: Database, audit: LabAudit, policies: Policies, inventory: Inventory,
+                 studies: Studies | None = None):
         self.s, self.db, self.audit, self.policies, self.inv = settings, db, audit, policies, inventory
+        self.studies = studies or Studies(db, audit)
         self.store = CultureStore(str(settings.culture_ledger))
         self.bus = EventBus()
         self.sim = load_backend("sim")
@@ -251,12 +254,30 @@ class Jobs:
                 "score": scores.get(culture_id or "") if culture_id else None}
 
     # ======================= submit / cancel =======================
+    def _under_study(self, req: dict) -> tuple[dict, dict | None]:
+        """A run under a preregistered study takes the study's template and parameters, and the arm the
+        server gives it. Anything else the request asks for is a deviation, refused and recorded."""
+        if not req.get("study"):
+            if req.get("arm"):
+                raise JobError(400, "arm is only for a run under a study")
+            return req, None
+        study = self.studies.get(req["study"])
+        if study is None:
+            raise JobError(404, f"no such study {req['study']!r}")
+        try:
+            plan = self.studies.plan(study, req.get("arm"), req)
+        except StudyError as e:
+            self.studies.refused(study, str(e), e.code)
+            raise JobError(e.status, str(e), {"code": e.code} if e.code else None) from None
+        return {**req, "template": plan["template"], "params": plan["params"]}, plan
+
     def submit(self, user: dict, req: dict, idempotency_key: str) -> dict:
         if not can(user, "submit"):
             raise JobError(403, "your role cannot submit experiments")
         existing = self.db.one("SELECT id FROM jobs WHERE idempotency_key=?", (idempotency_key,))
         if existing:
             return self.get(existing["id"])
+        req, plan = self._under_study(req)
         v = self.validate(req)
         tpl = REGISTRY[v["template"]["id"]]
         layers = self.policies.layers(self.inv.device(v["device"]["id"]), v["project"], None)
@@ -275,6 +296,7 @@ class Jobs:
                 bad = [c for c in v["checks"] if not c["ok"]]
                 error = "SAFETY_ENVELOPE: " + "; ".join(f"{c['code']}: {c['message']}" for c in bad)
         row = {"id": jid, "template": tpl.id, "template_version": tpl.version, "params": req.get("params") or {},
+               "study_id": plan["study"]["id"] if plan else None, "arm": plan["arm"] if plan else None,
                "device_id": v["device"]["id"], "culture_id": v["culture"]["id"], "project": v["project"],
                "state": "QUEUED" if allowed else "REJECTED", "code": code, "error": error,
                "policy": {"site": site.to_dict(), "digest": (v.get("policy") or {}).get("digest"),
@@ -292,6 +314,8 @@ class Jobs:
                else (error or "")[:300])
         self.audit.append("preflight", "pass" if allowed else "deny", msg, job_id=jid, culture_id=v["culture"]["id"],
                           code=None if allowed else (denied[0] if denied else code), checks=denied)
+        if plan:
+            self.studies.assigned(plan["study"], plan["arm"], jid, v["culture"]["id"])
         self._event(jid, "state", state=row["state"], code=code)
         if allowed:
             self.kick()
@@ -468,6 +492,9 @@ class Jobs:
                        "backend": info.get("backend"), "agent_version": dev.get("agent_version")},
             "template": {"id": job["template"], "version": job["template_version"]},
             "policy_digest": (job.get("policy") or {}).get("digest"),
+            **({"study": {"id": job["study_id"], "arm": job["arm"],
+                          "digest": (self.studies.get(job["study_id"]) or {}).get("digest")}}
+               if job.get("study_id") else {}),
             "server_version": __version__,
         }
 

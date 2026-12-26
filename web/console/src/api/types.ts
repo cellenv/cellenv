@@ -79,6 +79,21 @@ export interface Job {
   queue?: { position: number; wait_s: number; culture_rest_s?: number; held?: boolean; score?: number | null }
   events?: JobEvent[]
   provenance?: Provenance | null
+  study_id: string | null; arm: string | null
+}
+/** A preregistered study: what was planned, and what each arm has been given and finished. */
+export interface Study {
+  id: string; title: string; question: string; hypothesis: string
+  template: string; template_version: string; params: Record<string, unknown>
+  arms: StudyArm[]; control: string | null; digest: string; status: 'open' | 'closed'; notes: string | null
+  registered_by: string; registered_by_name: string; registered_at: number
+  closed_at: number | null; closed_by_name: string | null; close_note: string | null
+  planned: number; assigned: number; completed: number; complete: boolean
+  runs?: { id: string; arm: string | null; state: JobState; code: string | null; culture_id: string | null; created_at: number; ended_at: number | null }[]
+}
+export interface StudyArm {
+  name: string; params: Record<string, unknown>; planned_n: number
+  assigned: number; completed: number; remaining: number; is_control: boolean
 }
 /** Fixed when the job is assigned: what research analysis needs on every run. */
 export interface Provenance {
@@ -86,6 +101,7 @@ export interface Provenance {
   stimulation_before_nc: { today: number; yesterday: number }
   device: { id: string; name: string; kind: string | null; driver: string | null; backend: string | null; agent_version: string | null }
   template: { id: string; version: string }
+  study?: { id: string; arm: string | null; digest: string | null }
   policy_digest: string | null
   server_version: string
 }

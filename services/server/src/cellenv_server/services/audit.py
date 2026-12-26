@@ -1,5 +1,5 @@
 """The lab audit chain: one append-only, hash-chained record of every decision the lab server makes
-(preflight, assign, admit, result, health, policy, cancel). It uses the same chaining rules as
+(preflight, assign, admit, result, health, policy, cancel, study). It uses the same chaining rules as
 cellenv-envelope's AuditLog, so `verify_chain` checks it. Each job's per-pulse chain (audit.jsonl in its
 result folder) is anchored here by its head hash in the `result` entry.
 
@@ -19,7 +19,7 @@ from ..db import Database
 from .witness import Witness
 
 logger = logging.getLogger("cellenv.audit")
-STAGES = ("preflight", "submit", "assign", "admit", "progress", "result", "cancel", "health", "policy", "device", "audit")
+STAGES = ("preflight", "submit", "assign", "admit", "progress", "result", "cancel", "health", "policy", "device", "audit", "study")
 
 
 class AuditKeyError(RuntimeError):

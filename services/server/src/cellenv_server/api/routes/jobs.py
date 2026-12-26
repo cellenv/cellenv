@@ -18,7 +18,16 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
 def _err(e: JobError) -> HTTPException:
-    return HTTPException(e.status, {"message": str(e), **({"detail": e.detail} if e.detail else {})})
+    """A reason of its own (NO_ELIGIBLE_CULTURE, STUDY_MISMATCH, ...) goes where clients read it,
+    next to the message; anything else the error carries stays under `detail`."""
+    out: dict = {"message": str(e)}
+    rest = e.detail
+    if isinstance(rest, dict) and "code" in rest:
+        out["code"] = rest["code"]
+        rest = {k: v for k, v in rest.items() if k != "code"}
+    if rest:
+        out["detail"] = rest
+    return HTTPException(e.status, out)
 
 
 @router.post(":validate")

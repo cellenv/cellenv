@@ -1,5 +1,5 @@
 import type {
-  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, PulseLog, Results, ShareReview, Stack, TemplateInfo, Validation, Vocabulary,
+  AuditEntry, ChainStatus, Culture, CultureTimeline, Device, Job, Me, Overview, PolicyDiff, PolicyVersion, PulseLog, Results, ShareReview, Stack, Study, TemplateInfo, Validation, Vocabulary,
 } from './types'
 import { t } from '../i18n'
 
@@ -68,7 +68,12 @@ const qs = (p: Record<string, string | number | undefined | null>) => {
   return out ? `?${out}` : ''
 }
 
-export interface JobRequest { template: string; params: Record<string, unknown>; device?: string; culture?: string; project?: string }
+export interface JobRequest { template: string; params?: Record<string, unknown>; device?: string; culture?: string; project?: string; study?: string; arm?: string }
+export interface StudyRequest {
+  title: string; question: string; hypothesis: string; template: string
+  params: Record<string, unknown>; arms: { name: string; params: Record<string, unknown>; planned_n: number }[]
+  control?: string | null; notes?: string | null
+}
 
 let vocabulary: Promise<Vocabulary> | null = null      // it changes only with the server's version
 
@@ -116,6 +121,11 @@ export const api = {
     request<{ total: number; items: AuditEntry[] }>(`/audit${qs(p)}`),
   verifyAudit: () => request<ChainStatus>('/audit/verify'),
   verifyJobAudit: (id: string) => request<ChainStatus & { allowed: number; denied: number }>(`/audit/jobs/${id}/verify`),
+
+  studies: (status?: string) => request<Study[]>(`/studies${qs({ status })}`),
+  study: (id: string) => request<Study>(`/studies/${id}`),
+  registerStudy: (body: StudyRequest) => post<Study>('/studies', body),
+  closeStudy: (id: string, note: string) => post<Study>(`/studies/${id}:close`, { note }),
 
   policies: (scope?: string) => request<{ items: PolicyVersion[]; active_lab: PolicyVersion | null; projects: string[] }>(`/policies${qs({ scope })}`),
   stack: (p: { device?: string; project?: string; template?: string; culture?: string }) => request<Stack>(`/policies/stack${qs(p)}`),
