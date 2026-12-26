@@ -4,6 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Runner
+
+- **A stop takes at most two seconds.** A cancel, a lease ending or the server shutting down used to wait for the
+  observation in progress, which can be ten minutes; a recording longer than `max_stop_s`
+  (`CELLENV_MAX_STOP_S`, `cellenv-agent --max-stop`) is now taken in slices of that length, with the stop looked
+  at in between. The window a template receives is the same as before. A stop never interrupts a pulse. A stop
+  while the run's closing baseline is being recorded cuts that recording short and keeps what it measured, so
+  the run still completes.
+
 ### Lab server
 
 - **Queued runs are taken in a fair order, not the order they arrived.** Each culture has a score, health ×

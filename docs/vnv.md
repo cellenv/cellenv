@@ -81,7 +81,7 @@
 | 분리된 템플릿은 장비, 안전 검사, 감사 기록에 닿지 못함 | `run_isolated` | `test_no_way_around_the_guard_reaches_the_device`, `test_secrets_of_the_runner_are_not_in_the_templates_environment` | 🟡 운영체제 사용자는 같음 |
 | 분리해도 결과, 이벤트, 감사 기록이 같음 | `run_isolated` | `test_a_built_in_template_gives_the_same_result_events_and_audit_log` | ✅ (시뮬레이터, 기본 템플릿 4종) |
 | 멈추거나 비정상 종료한 템플릿을 끝내고 기록을 남김 | `run_isolated` | `test_a_lease_ends_a_template_that_never_comes_back`, `test_a_template_that_fails_leaves_a_record` | ✅ |
-| 정지 요청은 다음 자극 전에 반영. 진행 중인 관찰은 끝까지 기다림 | `RunContext` | `test_cancel_stops_at_next_boundary_and_keeps_records` | 🟡 정지까지 걸리는 시간의 상한은 없음 |
+| 정지 요청은 다음 자극 전에 반영. 긴 관찰은 `max_stop_s`(기본 2초)마다 끊어서 확인 | `RunContext.observe`, `LocalRunner._baseline_after` | `test_cancel_stops_at_next_boundary_and_keeps_records`, `test_a_long_recording_is_taken_in_slices_so_a_stop_is_seen_within_the_bound`, `test_what_a_sliced_recording_returns_is_the_window_one_call_would_give`, `test_a_stop_while_the_run_is_being_measured_afterwards_keeps_what_was_measured` | ✅ |
 
 ### 배양체 설명과 용어
 

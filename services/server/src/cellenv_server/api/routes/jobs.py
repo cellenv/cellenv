@@ -58,7 +58,8 @@ def get_job(job_id: str, lab: LabDep, user: User) -> dict:
 
 @router.post("/{job_id}:cancel")
 def cancel(job_id: str, body: CancelRequest, lab: LabDep, user: User) -> dict:
-    """Queued: cancelled at once. Running: stops at the next stimulation boundary; data so far is kept."""
+    """Queued: cancelled at once. Running: stops at the next stimulation boundary, within `CELLENV_MAX_STOP_S`
+    seconds (2 by default) even in the middle of a long recording; data so far is kept."""
     try:
         return lab.jobs.cancel(user, job_id, body.reason)
     except JobError as e:

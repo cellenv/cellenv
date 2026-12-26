@@ -606,7 +606,8 @@
          "store?",
          "audit_key?",
          "isolate?",
-         "culture_info?"
+         "culture_info?",
+         "max_stop_s?"
         ]
        },
        "policy_for": {
@@ -669,7 +670,8 @@
          "config",
          "guard",
          "on_event?",
-         "should_stop?"
+         "should_stop?",
+         "max_stop_s?"
         ]
        },
        "emit": {
@@ -785,6 +787,12 @@
        "**kwargs"
       ]
      },
+     "merge_windows": {
+      "kind": "function",
+      "params": [
+       "windows"
+      ]
+     },
      "recover_run": {
       "kind": "function",
       "params": [
@@ -817,6 +825,7 @@
      "TemplateConfig",
      "__version__",
      "load_backend",
+     "merge_windows",
      "recover_run",
      "unfinished_runs"
     ]
@@ -1050,12 +1059,19 @@
         ]
        }
       }
+     },
+     "merge_windows": {
+      "kind": "function",
+      "params": [
+       "windows"
+      ]
      }
     },
     "names": [
      "Backend",
      "Device",
-     "SpikeWindow"
+     "SpikeWindow",
+     "merge_windows"
     ]
    },
    "cellenv.provenance": {
@@ -1175,7 +1191,8 @@
          "store?",
          "audit_key?",
          "isolate?",
-         "culture_info?"
+         "culture_info?",
+         "max_stop_s?"
         ]
        },
        "policy_for": {
@@ -1226,6 +1243,7 @@
      "Job",
      "JobState",
      "LocalRunner",
+     "MAX_STOP_S",
      "RunInProgress",
      "recover_run",
      "unfinished_runs"
@@ -1294,7 +1312,8 @@
          "config",
          "guard",
          "on_event?",
-         "should_stop?"
+         "should_stop?",
+         "max_stop_s?"
         ]
        },
        "emit": {
@@ -1387,6 +1406,7 @@
      "C",
      "Cancelled",
      "GuardedDevice",
+     "MAX_STOP_S",
      "RunContext",
      "Template",
      "TemplateConfig",
