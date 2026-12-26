@@ -7,6 +7,10 @@ State machine:
     ASSIGNED --(agent rejects)--> REJECTED
     QUEUED --(cancel)--> CANCELLED
 A failure after a run started is never retried automatically: the run may have changed the culture.
+
+Queued runs are taken in order of their culture's score, health x (1 - the share of today's charge
+budget already used), and by arrival time within the same score. Arrival order alone let one culture
+that had been worked hard all day keep a device while a rested one waited behind it.
 """
 from __future__ import annotations
 
@@ -196,6 +200,28 @@ class Jobs:
                     fixes["RUN_BUDGET"] = {"param": name, "value": n}
         return fixes
 
+    # ======================= fair queue =======================
+    def culture_scores(self) -> dict[str, float]:
+        """Each culture's claim on a device now: health x (1 - the share of today's budget it has used).
+
+        A culture with no health score yet counts as healthy, and one under no daily cap as unused: both
+        are what is known, and neither invents a reason to put that culture last."""
+        now, out = time.time(), {}
+        for c in self.inv.cultures():
+            _, cap = self._day_caps(c)
+            used = self.store.charge_on(c["id"], now)
+            share = min(1.0, used / cap) if cap else 0.0
+            health = c["health"] if c["health"] is not None else 1.0
+            out[c["id"]] = round(max(0.0, min(1.0, health)) * (1 - share), 6)
+        return out
+
+    @staticmethod
+    def _fair_key(culture_id: str | None, created_at: float, scores: dict[str, float]) -> tuple[float, float]:
+        return (-scores.get(culture_id or "", 1.0), created_at)
+
+    def _fair_order(self, rows: list[dict], scores: dict[str, float]) -> list[dict]:
+        return sorted(rows, key=lambda r: self._fair_key(r["culture_id"], r["created_at"], scores))
+
     def _rest_left(self, culture_id: str | None) -> float:
         if not culture_id:
             return 0.0
@@ -203,19 +229,26 @@ class Jobs:
         return max(0.0, (c["rest_until"] or 0) - time.time()) if c else 0.0
 
     def queue_estimate(self, device_id: str, culture_id: str | None = None) -> dict:
-        rows = self.db.all("SELECT estimate_s, state, started_at, assigned_at FROM jobs WHERE device_id=? AND state IN "
-                           "('QUEUED','ASSIGNED','RUNNING')", (device_id,))
-        ahead = sum(1 for r in rows if r["state"] == "QUEUED")
-        wait = 0.0
+        """Where a run submitted on this culture now would land on this device, and how long it would wait."""
+        now = time.time()
+        rows = self.db.all("SELECT estimate_s, state, started_at, assigned_at, created_at, culture_id FROM jobs "
+                           "WHERE device_id=? AND state IN ('QUEUED','ASSIGNED','RUNNING')", (device_id,))
+        # The score is part of the answer about this culture, so it is worked out whenever one is named,
+        # queue or no queue; without a culture it is only needed to order what is already waiting.
+        scores = self.culture_scores() if culture_id or any(r["state"] == "QUEUED" for r in rows) else {}
+        mine = self._fair_key(culture_id, now, scores)
+        ahead, wait = 0, 0.0
         for r in rows:
             est = r["estimate_s"] or 0
-            if r["state"] == "QUEUED":
+            if r["state"] != "QUEUED":
+                began = r["started_at"] or r["assigned_at"] or now
+                wait += max(0.0, est - (now - began))
+            elif self._fair_key(r["culture_id"], r["created_at"], scores) < mine:
+                ahead += 1
                 wait += est
-            else:
-                began = r["started_at"] or r["assigned_at"] or time.time()
-                wait += max(0.0, est - (time.time() - began))
         rest = self._rest_left(culture_id)
-        return {"position": ahead + 1, "ahead": ahead, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1)}
+        return {"position": ahead + 1, "ahead": ahead, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1),
+                "score": scores.get(culture_id or "") if culture_id else None}
 
     # ======================= submit / cancel =======================
     def submit(self, user: dict, req: dict, idempotency_key: str) -> dict:
@@ -321,10 +354,15 @@ class Jobs:
         return row
 
     def _position(self, row: dict) -> dict:
-        rows = self.db.all("SELECT id, estimate_s, state, started_at, assigned_at, created_at FROM jobs WHERE device_id=? AND state IN "
-                           "('QUEUED','ASSIGNED','RUNNING') ORDER BY created_at", (row["device_id"],))
+        """This queued run's place on its device, in the order the scheduler will take them."""
+        rows = self.db.all("SELECT id, estimate_s, state, started_at, assigned_at, created_at, culture_id FROM jobs "
+                           "WHERE device_id=? AND state IN ('QUEUED','ASSIGNED','RUNNING')", (row["device_id"],))
+        scores = self.culture_scores()
+        now = time.time()
+        running = [r for r in rows if r["state"] != "QUEUED"]
+        queued = self._fair_order([r for r in rows if r["state"] == "QUEUED"], scores)
         wait, pos = 0.0, 1
-        for r in rows:
+        for r in running + queued:
             if r["id"] == row["id"]:
                 break
             est = r["estimate_s"] or 0
@@ -332,9 +370,10 @@ class Jobs:
                 pos += 1
                 wait += est
             else:
-                wait += max(0.0, est - (time.time() - (r["started_at"] or r["assigned_at"] or time.time())))
+                wait += max(0.0, est - (now - (r["started_at"] or r["assigned_at"] or now)))
         rest = self._rest_left(row["culture_id"])
         return {"position": pos, "wait_s": round(max(wait, rest), 1), "culture_rest_s": round(rest, 1),
+                "score": scores.get(row["culture_id"] or ""),
                 "held": bool(self.inv.holds(row["culture_id"], row["template"]))}
 
     # ======================= events =======================
@@ -377,7 +416,11 @@ class Jobs:
         busy_devices = {r["device_id"] for r in self.db.all("SELECT device_id FROM jobs WHERE state IN ('ASSIGNED','RUNNING')")}
         busy_cultures = {r["culture_id"] for r in self.db.all("SELECT culture_id FROM jobs WHERE state IN ('ASSIGNED','RUNNING')")}
         now = time.time()
-        for job in self.db.all("SELECT * FROM jobs WHERE state='QUEUED' ORDER BY created_at"):
+        queued = self.db.all("SELECT * FROM jobs WHERE state='QUEUED'")
+        if not queued:
+            return
+        scores = self.culture_scores()
+        for job in self._fair_order(queued, scores):
             if job["device_id"] in busy_devices:
                 continue
             dev = self.inv.device(job["device_id"])
@@ -402,7 +445,7 @@ class Jobs:
             self.db.update("jobs", "id", job["id"], state="ASSIGNED", assigned_at=now, lease_until=lease,
                            provenance=self.provenance(job, dev, cul, now))
             self.audit.append("assign", "record", f"assigned to {dev['name']}", job_id=job["id"], culture_id=cul["id"],
-                              device=dev["name"], lease_until=round(lease))
+                              device=dev["name"], lease_until=round(lease), culture_score=scores.get(cul["id"]))
             self._event(job["id"], "state", state="ASSIGNED", device=dev["name"])
             busy_devices.add(dev["id"])
             busy_cultures.add(cul["id"])

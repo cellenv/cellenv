@@ -193,7 +193,7 @@ export function Compose() {
           <SafetyPanel v={v} busy={busy} error={verr} onFix={fix} />
           <section className="card stack">
             <div className="small">
-              {v && !v.allowed ? t('안전 패널에 표시된 항목을 고치면 제출할 수 있습니다.', 'Fix what the safety panel lists, then you can submit.') : v?.queue && dev ? <>{t(`제출하면 ${dev.name} 대기열의 ${v.queue.position}번째가 됩니다`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)} · {offline ? t('장비가 연결되면 시작', 'starts once the device is connected') : v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 뒤 시작`, `starts in about ${dur(v.queue.wait_s)}`) : t('곧 시작', 'starts soon')} · {t('소요 시간', 'takes')} {dur(v.estimate?.duration_s)}</>
+              {v && !v.allowed ? t('안전 패널에 표시된 항목을 고치면 제출할 수 있습니다.', 'Fix what the safety panel lists, then you can submit.') : v?.queue && dev ? <>{t(`제출하면 ${dev.name} 대기열의 ${v.queue.position}번째가 됩니다`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)}{v.queue.score != null && v.queue.ahead > 0 ? ` (${t(`배양체 점수 ${v.queue.score.toFixed(2)}`, `culture score ${v.queue.score.toFixed(2)}`)})` : ''} · {offline ? t('장비가 연결되면 시작', 'starts once the device is connected') : v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 뒤 시작`, `starts in about ${dur(v.queue.wait_s)}`) : t('곧 시작', 'starts soon')} · {t('소요 시간', 'takes')} {dur(v.estimate?.duration_s)}</>
                 : t('안전 검사 결과를 기다리고 있습니다.', 'Waiting for the safety check.')}
             </div>
             <div className="row">

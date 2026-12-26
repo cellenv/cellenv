@@ -114,6 +114,74 @@ def test_job_runs_to_completion_with_results_and_audit_trail(client):
     assert cul["health"] is not None and cul["history"]
 
 
+# ---------------- the order queued runs are taken in ----------------
+def _two_cultures(client):
+    """Two cultures on the simulator, so the queue has something to choose between."""
+    client.post("/api/v1/cultures", json={"label": "C-A", "device": "sim-01"})
+    client.post("/api/v1/cultures", json={"label": "C-B", "device": "sim-01"})
+    return {c["label"]: c["id"] for c in client.get("/api/v1/cultures").json()}
+
+
+def test_a_rested_culture_goes_before_one_that_has_been_worked_hard_today(client):
+    ids = _two_cultures(client)
+    lab = client.app.state.lab
+    cap = lab.jobs._day_caps(lab.inventory.culture(ids["C-A"]))[1]
+    lab.jobs.store.add(ids["C-A"], time.time(), 0.9 * cap)        # C-A has used most of its day
+    scores = lab.jobs.culture_scores()
+    assert scores[ids["C-A"]] == pytest.approx(0.1, abs=0.01) and scores[ids["C-B"]] == 1.0
+
+    blocker = submit(client, {"template": "baseline", "params": {"duration_s": 20}, "culture": "SIM-01"}).json()
+    wait(client, blocker["id"], states=("RUNNING",))              # the device is busy, so both runs queue
+    # submitted first, but on the culture that has had the most today
+    first = submit(client, {**SR, "culture": "C-A", "params": {**SR["params"], "trials": 2}}).json()
+    second = submit(client, {**SR, "culture": "C-B", "params": {**SR["params"], "trials": 2}}).json()
+    client.post(f"/api/v1/jobs/{blocker['id']}:cancel", json={})
+    assert wait(client, second["id"])["state"] == "COMPLETED"
+    assert wait(client, first["id"])["state"] == "COMPLETED"
+    starts = [client.get(f"/api/v1/jobs/{j['id']}").json()["started_at"] for j in (first, second)]
+    assert starts[1] < starts[0]                                  # the rested culture ran first
+    assert any(e["data"].get("culture_score") == 1.0 for e in client.get("/api/v1/audit").json()["items"]
+               if e["stage"] == "assign")
+
+
+def test_the_same_score_keeps_arrival_order_and_the_queue_says_where_a_run_stands(client):
+    ids = _two_cultures(client)
+    lab = client.app.state.lab
+    long_run = {"template": "baseline", "params": {"duration_s": 20}, "culture": "C-A"}
+    running = submit(client, long_run).json()
+    wait(client, running["id"], states=("RUNNING",))
+    a = submit(client, {**SR, "culture": "C-A"}).json()
+    b = submit(client, {**SR, "culture": "C-B"}).json()
+    assert [client.get(f"/api/v1/jobs/{j['id']}").json()["queue"]["position"] for j in (a, b)] == [1, 2]
+
+    lab.jobs.store.add(ids["C-A"], time.time(), 0.5 * lab.jobs._day_caps(lab.inventory.culture(ids["C-A"]))[1])
+    swapped = [client.get(f"/api/v1/jobs/{j['id']}").json()["queue"] for j in (a, b)]
+    assert [q["position"] for q in swapped] == [2, 1]            # C-B now has the better claim
+    assert swapped[0]["score"] == pytest.approx(0.5, abs=0.01) and swapped[1]["score"] == 1.0
+    # and what the workbench offers a new run matches
+    v = client.post("/api/v1/jobs:validate", json={**SR, "culture": "C-A"}).json()
+    assert v["queue"]["position"] == 3 and v["queue"]["score"] == pytest.approx(0.5, abs=0.01)
+    assert client.post("/api/v1/jobs:validate", json={**SR, "culture": "C-B"}).json()["queue"]["score"] == 1.0
+    client.post(f"/api/v1/jobs/{running['id']}:cancel", json={})
+    for j in (a, b):
+        client.post(f"/api/v1/jobs/{j['id']}:cancel", json={})
+
+
+def test_the_score_is_answered_for_a_culture_even_with_nothing_waiting(client):
+    """A caller that asks about a culture gets its score, not null because the queue happens to be empty."""
+    q = client.post("/api/v1/jobs:validate", json=SR).json()["queue"]
+    assert q["ahead"] == 0 and q["score"] == 1.0
+    assert client.get("/api/v1/devices").json()[0]["queue"]["score"] is None      # no culture named
+
+
+def test_a_culture_without_a_health_score_or_a_cap_is_not_put_last(client, tmp_path):
+    """What is not known is not held against a culture: a fresh one competes with a healthy one."""
+    ids = _two_cultures(client)
+    lab = client.app.state.lab
+    lab.db.update("cultures", "id", ids["C-A"], health=1.0)
+    assert lab.jobs.culture_scores() == {i: 1.0 for i in ids.values()}
+
+
 # ---------------- a template that leaves a culture less active ----------------
 @pytest.fixture
 def fading(monkeypatch):

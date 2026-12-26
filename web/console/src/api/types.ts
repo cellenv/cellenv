@@ -19,7 +19,7 @@ export interface Device {
   id: string; name: string; kind: string; driver: 'inproc' | 'agent'; enabled: boolean
   status: 'online' | 'unreachable' | 'never_connected' | 'disabled'; last_seen: number | null
   agent_version: string | null; templates: Record<string, string> | null; running_job: string | null
-  queue?: { position: number; ahead: number; wait_s: number }
+  queue?: { position: number; ahead: number; wait_s: number; score?: number | null }
 }
 export interface Term { name: string | null; id: string | null }
 export interface CultureDescription { species?: Term; cell_line?: Term; cell_type?: Term }
@@ -62,7 +62,7 @@ export interface Validation {
   policy: { id: string; version: string; digest: string } | null
   estimate: { pulses: number; charge_nc: number; duration_s: number } | null
   budget: { culture: string; used_nc: number; added_nc: number; cap_nc: number | null } | null
-  queue?: { position: number; ahead: number; wait_s: number }
+  queue?: { position: number; ahead: number; wait_s: number; score?: number | null }
   fixes: Record<string, Fix>
 }
 
@@ -76,7 +76,7 @@ export interface Job {
   started_at: number | null; ended_at: number | null; lease_until: number | null
   summary: Record<string, unknown> | null; manifest: Manifest | null
   policy: { digest: string | null; layers: { kind: string; name: string; digest: string }[]; denied: string[] }
-  queue?: { position: number; wait_s: number; culture_rest_s?: number; held?: boolean }
+  queue?: { position: number; wait_s: number; culture_rest_s?: number; held?: boolean; score?: number | null }
   events?: JobEvent[]
   provenance?: Provenance | null
 }
