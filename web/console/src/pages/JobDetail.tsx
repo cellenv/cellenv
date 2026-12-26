@@ -154,7 +154,7 @@ export function JobDetail() {
 
       <dialog ref={dlg} aria-labelledby="cancel-title">
         <h2 id="cancel-title">{t('실행을 중단할까요?', 'Stop this run?')}</h2>
-        <p className="small">{job.state === 'QUEUED' ? t('대기열에서 바로 빠지고 실행되지 않습니다.', 'It leaves the queue right away.') : t('다음 자극을 주기 전에 멈춥니다. 그때까지의 결과와 감사 기록은 남고, 자동으로 다시 실행하지 않습니다.', 'It stops before the next pulse. Records and the audit log up to then are kept. It is not rerun on the same culture automatically.')}</p>
+        <p className="small">{job.state === 'QUEUED' ? t('대기열에서 바로 빠지고 실행되지 않습니다.', 'It leaves the queue right away.') : t('기록 중이라도 몇 초 안에, 다음 자극을 주기 전에 멈춥니다. 그때까지의 결과와 감사 기록은 남고, 자동으로 다시 실행하지 않습니다.', 'It stops within seconds even mid-recording, and before the next pulse. Records and the audit log up to then are kept. It is not rerun on the same culture automatically.')}</p>
         <label className="field">{t('이유 (선택)', 'Reason (optional)')}<input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} /></label>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
           <button className="btn ghost" onClick={() => dlg.current?.close()}>{t('중단하지 않기', 'Keep it')}</button>

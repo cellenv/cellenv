@@ -493,7 +493,8 @@ class Jobs:
             tpl = REGISTRY[job["template"]]
             runner = LocalRunner(self.sim, out_root=str(self.s.runs_dir), policy=Policy.from_dict(job["policy"]["site"]),
                                  culture_id=cul["id"], health=cul["health"] if cul["health"] is not None else 1.0,
-                                 store=self.store, audit_key=self.s.audit_key_bytes, culture_info=cul["description"])
+                                 store=self.store, audit_key=self.s.audit_key_bytes, culture_info=cul["description"],
+                                 max_stop_s=self.s.max_stop_s)
             run = runner.submit(tpl, **job["params"])          # the runner's own check, as an agent would do
             run.id = jid
             if run.state == JobState.REJECTED:

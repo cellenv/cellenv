@@ -31,6 +31,7 @@ from websockets.sync.client import connect
 
 from cellenv import JobState, LocalRunner, RunInProgress, load_backend, provenance, recover_run, unfinished_runs
 from cellenv.envelope import CultureStore, Policy
+from cellenv.template import MAX_STOP_S
 from cellenv.templates import REGISTRY
 from cellenv.terms import CULTURE_FIELDS, describe_culture
 from cellenv_envelope import key_id
@@ -54,6 +55,7 @@ class AgentConfig:
     audit_key: bytes | None = None
     reconnect_max_s: float = 30.0
     isolate: bool = True              # each template in a process of its own (cellenv.isolation)
+    max_stop_s: float = MAX_STOP_S    # the longest a cancel, or a lease ending, may take to stop a run
 
     def __post_init__(self) -> None:
         """Refuse a gateway address this agent cannot finish a job with.
@@ -253,7 +255,8 @@ class Agent:
             runner = LocalRunner(self.backend, out_root=str(self.runs_dir), device_options=self.cfg.device_options,
                                  policy=policy, culture_id=a["culture_id"], health=float(a["health"]),
                                  store=self.store, audit_key=self.cfg.audit_key,
-                                 isolate=self.cfg.isolate, culture_info=self._culture_info(a))
+                                 isolate=self.cfg.isolate, culture_info=self._culture_info(a),
+                                 max_stop_s=self.cfg.max_stop_s)
         except ValueError as e:
             self.send(make("reject", run_id=run_id, code="SPEC_INVALID", reason=f"policy: {e}"))
             return None

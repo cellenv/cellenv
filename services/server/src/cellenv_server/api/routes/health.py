@@ -32,6 +32,7 @@ def environment(user: User, lab: LabDep) -> dict:
     from cellenv import provenance
     env = provenance.environment()
     return {**env, "lab": lab.settings.lab_name, "server_version": __version__,
+            "max_stop_s": lab.settings.max_stop_s,          # the longest a stop may take on this gateway
             "devices": lab.inventory.environments()}
 
 

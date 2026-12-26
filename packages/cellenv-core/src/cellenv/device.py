@@ -18,6 +18,15 @@ class SpikeWindow:
     events: list[tuple[float, int]]
 
 
+def merge_windows(windows: list[SpikeWindow]) -> SpikeWindow:
+    """One window from several observed back to back: the counts add up and the events keep their times."""
+    if not windows:
+        raise ValueError("no windows to merge")
+    return SpikeWindow(windows[0].start_s, windows[-1].end_s,
+                       np.sum([w.counts for w in windows], axis=0),
+                       [e for w in windows for e in w.events])
+
+
 @runtime_checkable
 class Device(Protocol):
     """An open session on one culture. All times are seconds since session start."""

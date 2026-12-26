@@ -7,7 +7,7 @@ from typing import ClassVar, Generic, TypeVar
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
-from .device import Device, SpikeWindow
+from .device import Device, SpikeWindow, merge_windows
 from .envelope import Envelope, Guard, Pulse
 
 
@@ -21,6 +21,14 @@ class TemplateConfig(BaseModel):
 
 
 C = TypeVar("C", bound=TemplateConfig)
+
+
+_NOTHING_LEFT = 1e-9                  # shorter than any device records: the rest of a sliced observation
+MAX_STOP_S = 2.0
+"""How long a stop may take. An observation longer than this is taken in slices, so a cancel, a lease
+ending or the server shutting down is seen within this many seconds instead of at the end of a ten-minute
+recording. Each slice is a separate call to the device, which is what the device does anyway between
+observations; the window a template receives is the same either way."""
 
 
 class Cancelled(Exception):
@@ -65,12 +73,15 @@ class RunContext:
     """What a template sees while running: guarded stimulation, observation and event output.
 
     `on_event` receives every event as it happens (progress streams, agents); `should_stop` is polled
-    before each stimulation and observation, so a cancel takes effect at the next boundary and never
-    in the middle of a pulse."""
+    before each stimulation and observation, and inside a long observation every `max_stop_s`, so a cancel
+    takes effect within that time and never in the middle of a pulse."""
 
     def __init__(self, device: Device, config: TemplateConfig, guard: Guard,
                  on_event: Callable[[dict], None] | None = None,
-                 should_stop: Callable[[], bool] | None = None):
+                 should_stop: Callable[[], bool] | None = None, max_stop_s: float = MAX_STOP_S):
+        if not max_stop_s > 0:
+            raise ValueError(f"max_stop_s must be more than 0, got {max_stop_s}")
+        self.max_stop_s = max_stop_s
         self._device, self.config = device, config
         self.device = GuardedDevice(device, self)
         self.ledger = guard
@@ -96,8 +107,19 @@ class RunContext:
         return t
 
     def observe(self, duration_s: float) -> SpikeWindow:
+        """Record for duration_s. Longer than `max_stop_s` it is taken in slices, so a stop is seen within
+        that time; what comes back is the same window as one call would give."""
         self._check_stop()
-        return self._device.observe(duration_s)
+        if duration_s <= self.max_stop_s:
+            return self._device.observe(duration_s)
+        windows, left = [], duration_s
+        while left > _NOTHING_LEFT:
+            step = min(self.max_stop_s, left)
+            windows.append(self._device.observe(step))
+            left -= step
+            if left > _NOTHING_LEFT:
+                self._check_stop()          # a cancel here throws the window away: the run is ending anyway
+        return merge_windows(windows)
 
     def emit(self, kind: str, **data) -> None:
         event = {"kind": kind, "t_s": round(self._device.now(), 6), **data}

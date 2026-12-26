@@ -13,10 +13,10 @@ from pathlib import Path
 from cellenv_envelope.audit import GENESIS as _GENESIS
 
 from . import provenance
-from .device import Backend
+from .device import Backend, Device, SpikeWindow, merge_windows
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .isolation import TemplateError, run_isolated, target_of
-from .template import Cancelled, RunContext, Template, firing_stats
+from .template import _NOTHING_LEFT, MAX_STOP_S, Cancelled, RunContext, Template, firing_stats
 from .terms import describe_culture
 
 try:
@@ -56,10 +56,11 @@ class LocalRunner:
     def __init__(self, backend: Backend, out_root: str = "cellenv-runs", device_options: dict | None = None,
                  policy: Envelope | None = None, culture_id: str = "unassigned", health: float = 1.0,
                  store: CultureStore | None = None, audit_key: bytes | None = None, isolate: bool = False,
-                 culture_info: dict | None = None):
+                 culture_info: dict | None = None, max_stop_s: float = MAX_STOP_S):
         """`isolate` runs each template in a process of its own, without the device or the guard in reach
         (`cellenv.isolation`). `culture_info` says what is in the dish (`cellenv.terms.describe_culture`); it goes
-        into the result and takes no part in what the guard decides."""
+        into the result and takes no part in what the guard decides. `max_stop_s` is the longest a stop may
+        take: no observation runs longer than this without looking at `should_stop` again."""
         self.backend, self.out_root = backend, Path(out_root)
         self.device_options = device_options or {}
         self.queue: list[Job] = []
@@ -70,6 +71,9 @@ class LocalRunner:
         self.audit_key = audit_key
         self.isolate = isolate
         self.culture_info = describe_culture(**culture_info) if culture_info else None
+        if not max_stop_s > 0:
+            raise ValueError(f"max_stop_s must be more than 0, got {max_stop_s}")
+        self.max_stop_s = max_stop_s
 
     def policy_for(self, template: type[Template]) -> Envelope:
         """Template envelope intersected with the site/lab policy: the strictest limit wins."""
@@ -144,6 +148,20 @@ class LocalRunner:
             raise interrupt
         return job
 
+    def _baseline_after(self, device: Device, seconds: float, should_stop) -> SpikeWindow:
+        """The activity the run leaves behind, recorded in slices so a stop is seen within `max_stop_s`.
+
+        A stop here cuts the recording short and keeps what it has: the experiment itself is already over,
+        and a shorter measurement of what the run left behind is worth more than none."""
+        windows, left = [], seconds
+        while left > _NOTHING_LEFT:
+            step = min(self.max_stop_s, left)
+            windows.append(device.observe(step))
+            left -= step
+            if should_stop is not None and should_stop():
+                break
+        return merge_windows(windows)
+
     def _execute(self, job: Job, cfg, out: Path, record: dict, on_event, should_stop) -> BaseException | None:
         """Everything between marking the folder and writing the manifest. Returns a Ctrl-C or exit that
         stopped the run, for the caller to raise once the record is complete."""
@@ -179,7 +197,8 @@ class LocalRunner:
                 # force on a device is the stack -- lab, device and template intersected -- which exists
                 # nowhere as a file. Recording it makes the digest checkable from the package alone.
                 _write_json(out / "policy.json", guard.base_policy.to_dict())
-                ctx = RunContext(device, cfg, guard, keep, should_stop)   # second safety check, at every stimulation
+                # second safety check, at every stimulation
+                ctx = RunContext(device, cfg, guard, keep, should_stop, self.max_stop_s)
                 if cfg.record:
                     device.start_recording(str(out / "recording"))
                     recording = True
@@ -190,7 +209,7 @@ class LocalRunner:
                     result = tpl().run(ctx)
                 json.dumps(result)                  # a summary that cannot be written fails here, not at the end
                 summary = result
-                post = firing_stats(device.observe(cfg.baseline_s)) if cfg.baseline_s else None
+                post = firing_stats(self._baseline_after(device, cfg.baseline_s, should_stop)) if cfg.baseline_s else None
                 job.state = JobState.COMPLETED
             except Cancelled as c:
                 # A user cancel is CANCELLED; anything else that stops the run (a lease ending) is a failure.
