@@ -690,6 +690,22 @@ def _finished_run(tmp_path, *, channel_count: int, active_channels: int) -> Path
     return out
 
 
+@pytest.mark.parametrize("device", ["rig-7", None, 7, ["sim"]])
+def test_a_manifest_whose_device_is_not_an_object_does_not_stop_the_queue(client, tmp_path, device):
+    """One odd manifest used to leave the job RUNNING, the device unreachable and the next job queued."""
+    ids = _two_cultures(client)
+    lab = client.app.state.lab
+    dev = lab.inventory.devices()[0]
+    out = _finished_run(tmp_path, channel_count=64, active_channels=64)
+    (out / "manifest.json").write_text(json.dumps({"device": device}))
+    job = {"id": "job_odd", "culture_id": ids["C-A"], "device_id": dev["id"], "template": "baseline"}
+
+    lab.jobs._after_run(job, "COMPLETED", {"active_channels": 64, "mean_rate_hz": 2.5}, out)
+
+    # the run is scored against the channel count the handshake gave, and nothing raised on the way
+    assert lab.inventory.health_history(ids["C-A"])[-1]["active_ratio"] == pytest.approx(1.0, abs=0.001)
+
+
 @pytest.mark.parametrize(("channel_count", "active", "ratio"), [
     (32, 32, 1.0),      # a shank with every site alive is a whole culture, not 32/64 of one
     (256, 256, 1.0),

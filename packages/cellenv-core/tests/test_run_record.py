@@ -258,3 +258,20 @@ def test_the_manifest_says_how_many_channels_the_device_had(tmp_path):
     r.run_one(job)
     manifest = json.loads((Path(job.output_dir) / "manifest.json").read_text())
     assert manifest["device"] == {"backend": "quiet", "channel_count": 32}
+
+
+def test_an_adapter_whose_info_is_not_a_dict_still_finishes(tmp_path):
+    """How an adapter describes itself must not fail a run that measured fine."""
+    class Odd(SimDevice):
+        def __init__(self, **kw):
+            super().__init__(**{**kw, "layout": "probe-32"})
+
+        def info(self):
+            return None                          # and a string, and a list, are the same kind of answer
+
+    r = LocalRunner(On(Odd), str(tmp_path))
+    job = r.submit(REGISTRY["baseline"], duration_s=0.2, baseline_s=0)
+    r.run_one(job)
+    assert (job.state.value, job.error) == ("COMPLETED", None)
+    manifest = json.loads((Path(job.output_dir) / "manifest.json").read_text())
+    assert manifest["device"] == {"channel_count": 32}       # nothing said, but the array size is kept

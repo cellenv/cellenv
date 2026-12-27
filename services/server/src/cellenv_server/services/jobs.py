@@ -54,6 +54,19 @@ FIXABLE = {"AMPLITUDE": "amplitude_ua", "WIDTH": "width_us", "RATE": "iti_s", "C
            "RUN_BUDGET": "trials"}
 
 
+def _device_of(manifest: dict) -> dict:
+    """What a result package says about its device, as a dict.
+
+    A manifest is written by whatever adapter and whatever version of cellenv ran the job, including
+    adapters whose `info()` answers with a string or nothing at all. Reading it as an object that is only
+    sometimes an object is how one odd result stops a device: the error leaves the job in RUNNING, the
+    device goes unreachable, and the next job never leaves the queue. Anything that is not a dict here
+    tells us nothing, which is what an empty one means.
+    """
+    device = manifest.get("device")
+    return device if isinstance(device, dict) else {}
+
+
 class JobError(ValueError):
     def __init__(self, status: int, message: str, detail: Any = None):
         super().__init__(message)
@@ -637,7 +650,7 @@ class Jobs:
         # A replay hands back a recording: nothing was observed of the culture now and nothing was
         # delivered to it, so what the windows say is the recorded device's past and not this culture's
         # present. It must not move the culture's health, its rest, or a hold on a template.
-        replayed = (manifest.get("device") or {}).get("backend") == "replay"
+        replayed = _device_of(manifest).get("backend") == "replay"
         # 3. the activity it left behind, before the job ends and the next one on this culture can start
         drop = None
         if state == "COMPLETED" and not replayed:
@@ -652,6 +665,22 @@ class Jobs:
         if held:
             self.inv.hold(job["culture_id"], job["template"], job_id, pre["mean_rate_hz"], post["mean_rate_hz"])
             self._event(job_id, "hold", template=job["template"], drop=round(drop, 3))
+        # The submission check reads the device's own account of itself, which a device that has never
+        # connected has not given yet: such a device can be named in a study arm and only turn out to be a
+        # replay when its result arrives. The run keeps its data and leaves the study, rather than filling
+        # an arm with a recording of a day that is already in it.
+        if replayed and job.get("study_id"):
+            study = self.studies.get(job["study_id"])
+            why = (f"the result says this run replayed a recording ({_device_of(manifest).get('source') or 'a file'}), "
+                   "and a study arm is runs on a culture, so it was taken out of the study")
+            if study is not None:
+                self.studies.refused(study, why, "REPLAY_DEVICE")
+            # The provenance was fixed at assignment and says the study there too; a reader of the run
+            # must not find a study in it that the study no longer counts.
+            prov = {k: v for k, v in (job.get("provenance") or {}).items() if k != "study"}
+            self.db.update("jobs", "id", job_id, study_id=None, arm=None, provenance=prov)
+            self._event(job_id, "study_removed", code="REPLAY_DEVICE", why=why)
+            job = {**job, "study_id": None, "arm": None}
         charge = float(manifest.get("total_charge_nc") or 0)
         if not charge_counted and charge:
             self.store.add(job["culture_id"], time.time(), charge)   # agents keep their own ledger; mirror it here
@@ -675,7 +704,7 @@ class Jobs:
         """How many channels the device had during this run, as its result package records it."""
         try:
             manifest = self._baseline(out / "manifest.json") or {}
-            count = int((manifest.get("device") or {}).get("channel_count") or 0)
+            count = int(_device_of(manifest).get("channel_count") or 0)
         except (OSError, AttributeError, TypeError, ValueError, OverflowError, json.JSONDecodeError):
             return None                      # somebody else's adapter wrote it; it is not ours to trust
         return count if count > 0 else None

@@ -273,11 +273,20 @@ def _device_record(device) -> dict:
 
     Every device has `channel_count`; not every `info()` mentions it, and a reader that needs the size of
     the array -- the share of it that is alive, for one -- has nowhere else to get it.
+
+    An `info()` that answers with something other than a dict is read as having said nothing. It is a
+    thing an adapter does, and a run that measured fine should not fail over how its adapter describes
+    itself; the count below is filled in either way, so the manifest still carries the size of the array.
+    A count that is a numpy integer counts as a number, since that is what an adapter built on arrays has.
     """
-    info = dict(device.info() if hasattr(device, "info") else {})
+    answer = device.info() if hasattr(device, "info") else {}
+    info = dict(answer) if isinstance(answer, dict) else {}
     count = getattr(device, "channel_count", None)
-    if not info.get("channel_count") and isinstance(count, int) and count > 0:
-        info["channel_count"] = count
+    if not info.get("channel_count") and not isinstance(count, (str, bytes, bool)):
+        with contextlib.suppress(TypeError, ValueError, OverflowError):
+            whole = int(count)                      # a numpy integer is a number here; a string is not
+            if whole > 0:
+                info["channel_count"] = whole
     return info
 
 
