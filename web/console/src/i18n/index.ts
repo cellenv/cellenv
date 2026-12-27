@@ -41,10 +41,14 @@ export const reason = (code: string | null | undefined) => (code ? REASON[code] 
  * to do about it; a code this console does not know keeps the server's sentence rather than showing
  * nothing. The server's own words follow in `detail`, for a bug report. */
 export const problem = (e: unknown): string => {
-  const { text, fix } = said(e)
-  return fix ? `${text} ${fix}` : text
+  const { text, fix, detail, wide } = said(e)
+  // A wide code -- a plain 409, a plain 400, or one the server says more about than the code does -- keeps
+  // the server's own sentence beside the words: "that cannot be done in the current state" on its own does
+  // not tell an operator that the name is already taken, or that the loop would run late.
+  const parts = [text, wide && detail && detail !== text ? `(${detail})` : '', fix]
+  return parts.filter(Boolean).join(' ')
 }
-export const said = (e: unknown): { text: string; fix: string; detail: string } => {
+export const said = (e: unknown): { text: string; fix: string; detail: string; wide?: boolean } => {
   const message = e instanceof Error ? e.message : String(e ?? '')
   const code = (e as { detail?: { code?: string } } | null)?.detail?.code
   const known = code ? REASON[code] : undefined

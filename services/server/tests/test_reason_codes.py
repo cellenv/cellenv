@@ -39,3 +39,33 @@ def test_every_code_the_server_answers_with_has_words(language):
 
 def test_the_two_languages_say_the_same_set_of_things():
     assert _known("ko") == _known("en")
+
+
+def _entries(language: str) -> dict[str, str]:
+    text = (I18N / f"{language}.ts").read_text()
+    block = text.split("export const REASON", 1)[1].split("\n}", 1)[0]
+    return {m[0]: m[1] for m in re.findall(r"^  ([A-Z][A-Z_]+): \{ (.*) \},$", block, re.M)}
+
+
+def _nav_labels(language: str) -> set[str]:
+    """What the console calls its own pages, as the navigation spells them."""
+    text = (ROOT / "web/console/src/app/Layout.tsx").read_text()
+    pairs = re.findall(r"t\('([^']+)', '([^']+)'\)", text)
+    return {ko if language == "ko" else en for ko, en in pairs}
+
+
+@pytest.mark.parametrize("language", ["ko", "en"])
+def test_a_code_that_stands_for_a_whole_status_keeps_the_servers_own_sentence(language):
+    """`CONFLICT` says only that the state is wrong; the server's sentence says the name is taken. Marking
+    those codes `wide` is what puts that sentence on screen next to the words."""
+    answered, entries = _answered(), _entries(language)
+    for code in sorted(set(BY_STATUS.values()) & answered):
+        assert "wide: true" in entries[code], f"{code} stands for a whole status and needs the sentence"
+    assert "wide: true" in entries["VALIDATION_REQUIRED"], "which device, and whether the loop keeps up"
+
+
+@pytest.mark.parametrize("language", ["ko", "en"])
+def test_a_fix_that_sends_an_operator_somewhere_names_a_page_that_exists(language):
+    """The first words for this one sent operators to a device-checks screen the console does not have."""
+    fix = _entries(language)["VALIDATION_REQUIRED"]
+    assert any(label in fix for label in _nav_labels(language)), fix

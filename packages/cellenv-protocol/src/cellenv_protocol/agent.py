@@ -24,6 +24,7 @@ import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from numbers import Integral, Real
 from pathlib import Path
 
 from websockets.exceptions import ConnectionClosed
@@ -41,6 +42,25 @@ from .limits import default_limits
 from .messages import PROTOCOL, SIGNED, ProtocolError, decode, encode, gateway_key_id, make, verify_message
 
 log = logging.getLogger("cellenv.agent")
+
+# How long the device has to describe itself at handshake before the agent connects without it.
+DESCRIBE_TIMEOUT_S = 10.0
+
+
+def _wire(value):
+    """One value of a device's own description, as the wire can carry it.
+
+    An adapter built on arrays answers with `int64` and `str_`; `json.dumps` refuses the first outright, so
+    a device whose firmware was a numpy integer never connected at all. Numbers come through as numbers,
+    anything else as the text it prints as, and nothing as nothing.
+    """
+    if value is None or isinstance(value, (str, bool)):
+        return value
+    if isinstance(value, Integral):
+        return int(value)
+    if isinstance(value, Real):
+        return float(value)
+    return str(value)
 
 
 @dataclass
@@ -116,7 +136,21 @@ class Agent:
         except (ConnectionClosed, OSError):
             return False
 
-    def describe_device(self) -> dict | None:
+    def _device_answer(self) -> dict:
+        """Open the device, read what it says about itself, and close it again."""
+        from cellenv.backends import _open_from
+        from cellenv.device import info_of, spec_of
+        dev = _open_from(self.backend, dict(self.cfg.device_options))
+        try:
+            spec, info = spec_of(dev), info_of(dev)
+        finally:
+            dev.close()
+        return {"layout": _wire(info.get("layout")), "firmware": _wire(info.get("firmware")),
+                "adapter_version": _wire(info.get("adapter_version") or info.get("version")),
+                "model": _wire(spec.model or info.get("model")),
+                "channel_count": int(spec.channel_count or 0) or None}
+
+    def describe_device(self, timeout_s: float = DESCRIBE_TIMEOUT_S) -> dict | None:
         """What the device says it is, read from the device itself at handshake.
 
         A validation record stands only while the device answers with the spec it was taken against, so the
@@ -125,23 +159,30 @@ class Agent:
         opened for this and closed again, and never while a run is on. An adapter that will not open, or
         says nothing, leaves this out rather than keeping the device offline: what is not known is not
         reported as a change.
+
+        The read is given `timeout_s` and then given up on, in a thread of its own, because an adapter that
+        takes a minute to open -- or never finishes -- would otherwise hold the handshake for that long and
+        leave the device offline the whole time. The thread goes on to close the device when it does finish.
+        Each value is sent as a plain string or number: `int64` from an adapter built on arrays cannot be
+        written to the wire, and that is not a reason for a device never to connect.
         """
         if self._current is not None:
             return None
-        try:
-            from cellenv.backends import _open_from
-            from cellenv.device import info_of, spec_of
-            dev = _open_from(self.backend, dict(self.cfg.device_options))
+        answer: dict = {}
+
+        def read() -> None:
             try:
-                spec, info = spec_of(dev), info_of(dev)
-            finally:
-                dev.close()
-        except Exception:                    # reading this is a courtesy; failing it must not stop the agent
-            log.warning("could not read the device's own description at handshake", exc_info=True)
+                answer["said"] = self._device_answer()
+            except Exception:                # reading this is a courtesy; failing it must not stop the agent
+                log.warning("could not read the device's own description at handshake", exc_info=True)
+
+        worker = threading.Thread(target=read, name="cellenv-describe-device", daemon=True)
+        worker.start()
+        worker.join(timeout_s)
+        if worker.is_alive():
+            log.warning("the device did not describe itself within %ss; connecting without it", timeout_s)
             return None
-        return {"layout": info.get("layout"), "firmware": info.get("firmware"),
-                "adapter_version": info.get("adapter_version") or info.get("version"),
-                "model": spec.model or info.get("model"), "channel_count": int(spec.channel_count or 0) or None}
+        return answer.get("said")
 
     def hello(self) -> dict:
         p = self.cfg.device_policy

@@ -49,6 +49,15 @@ def make_agent(tmp_path, **policy) -> tuple[Agent, FakeWS]:
     return a, ws
 
 
+class On:
+    """A backend that opens one device class, as the agent expects a backend to look."""
+    def __init__(self, device_class, name="sim"):
+        self.device_class, self.name = device_class, name
+
+    def open(self, **options):
+        return self.device_class(**options)
+
+
 def assign(**over) -> dict:
     msg = {"type": "assign", "run_id": "run-1", "job_id": "job-1", "template": "stim_response",
            "version": "1", "params": {"channels": [1], "trials": 2, "iti_s": 0.2, "amplitude_ua": 1.5},
@@ -222,6 +231,46 @@ def test_hello_leaves_the_device_out_while_a_run_is_on(tmp_path):
     a._current = {"run_id": "run-1"}
 
     assert a.hello()["device"] is None
+
+
+def test_a_device_whose_answers_are_numpy_numbers_still_connects(tmp_path):
+    """`json.dumps` refuses an int64 outright, so a device whose firmware was one never connected at all:
+    the handshake failed and the gateway left it as never connected."""
+    import numpy as np
+
+    from cellenv.backends.sim import SimDevice
+
+    class Arrayish(SimDevice):
+        def info(self):
+            return {**super().info(), "firmware": np.int64(2), "layout": np.str_("hex-61"),
+                    "adapter_version": np.float64(0.3)}
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(Arrayish)
+
+    said = a.hello()["device"]
+
+    assert said["firmware"] == 2 and said["layout"] == "hex-61" and said["adapter_version"] == 0.3
+    assert json.dumps(said), "the whole answer has to fit on the wire"
+
+
+def test_a_device_that_takes_too_long_to_describe_itself_does_not_hold_the_handshake(tmp_path):
+    """An adapter that never finishes opening would otherwise leave the device offline for as long as it
+    hangs, which is worse than connecting without knowing what it is."""
+    from cellenv.backends.sim import SimDevice
+
+    class Slow(SimDevice):
+        def info(self):
+            time.sleep(5)
+            return super().info()
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(Slow)
+
+    t0 = time.perf_counter()
+    said = a.describe_device(timeout_s=0.2)
+
+    assert said is None and time.perf_counter() - t0 < 2
 
 
 def test_a_device_that_will_not_open_at_handshake_still_connects(tmp_path):
