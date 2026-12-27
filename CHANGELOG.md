@@ -59,6 +59,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   it as a refusal told an operator to go and check device limits over a run they had stopped themselves.
   The audit log says the run was given back rather than that a device check refused it, and the console no
   longer promises a record of a run that never started.
+  What the lab declared is the lab's: a server fills item 1's declaration in from what was registered for
+  that device (`PUT /api/v1/devices/{id}/declaration`) and refuses a submission that carries one of its
+  own, because a researcher who writes the spec their own check is graded on has checked nothing. A
+  declaration names the array, the channel count and the calls at the least, and nothing outside a device
+  spec. Item 3 asks for each pulse on a channel the policy allows and expects the refusal to name the limit
+  it asked about, so a lab that had blocked the channel the check was given no longer passes it on three
+  refusals that were all about the channel. A check that failed is the newest thing anybody measured on a
+  device, so an older pass is not read past it. Item 5 reports an interval wholly below zero as the
+  response it is -- a culture that fired less under the pulse -- rather than as no response seen.
   A closed loop is compared once more against the measured round trip: a run that decides every `window_ms`
   is refused when 99% of the turns measured on that device took longer than one turn has. The validation
   runs the same in a process of its own, which is how an agent runs templates by default: the policy in

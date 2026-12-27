@@ -761,10 +761,11 @@ def _hardware(client, name="rig-1"):
     return lab.inventory.device(dev["id"])
 
 
-def _passing_validation(client, device_id: str, round_trip_p99: float | None = None, **over) -> str:
+def _passing_validation(client, device_id: str, round_trip_p99: float | None = None, tag: str = "",
+                        **over) -> str:
     """A finished validation run on that device, as the template leaves one."""
     lab = client.app.state.lab
-    jid = f"job_val_{device_id[-6:]}"
+    jid = f"job_val_{device_id[-6:]}{tag}"
     record = {"spec": "cellenv-validation/1", "verdict": "pass",
               "device": {"backend": "rig", "layout": "mea-60", "adapter_version": "1.0.0", "firmware": None,
                          **over},
@@ -788,6 +789,65 @@ def _passing_validation(client, device_id: str, round_trip_p99: float | None = N
                            "created_at": time.time(), "assigned_at": None, "acked_at": None,
                            "started_at": None, "ended_at": time.time(), "updated_at": time.time()})
     return jid
+
+
+def test_a_validation_that_failed_is_not_read_past_to_an_older_pass(client):
+    """A check that failed is the newest thing anybody measured on the device. Reading past it to an older
+    pass is how a device that has just failed its limits keeps running."""
+    dev = _hardware(client, "rig-fail")
+    lab = client.app.state.lab
+    passed = _passing_validation(client, dev["id"])
+    lab.db.update("jobs", "id", passed, ended_at=time.time() - 600)
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"]))["job_id"] == passed
+
+    newer = _passing_validation(client, dev["id"], tag="_b")
+    record = lab.db.one("SELECT summary FROM jobs WHERE id=?", (newer,))["summary"]
+    record["verdict"] = "fail"
+    for i in record["items"]:
+        if i["id"] == "limits":
+            i["verdict"] = "fail"
+    lab.db.update("jobs", "id", newer, summary=record, ended_at=time.time())
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is None
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "VALIDATION_REQUIRED"
+
+
+def test_a_record_that_measured_nothing_does_not_hide_an_older_pass(client):
+    """`incomplete` is a check that concluded nothing -- a lab that declared no spec, say -- and a run must
+    not be refused over one when a pass taken on the same device still stands."""
+    dev = _hardware(client, "rig-thin")
+    lab = client.app.state.lab
+    passed = _passing_validation(client, dev["id"])
+    lab.db.update("jobs", "id", passed, ended_at=time.time() - 600)
+    nothing = _passing_validation(client, dev["id"], tag="_b")
+    record = lab.db.one("SELECT summary FROM jobs WHERE id=?", (nothing,))["summary"]
+    record["verdict"] = "incomplete"
+    lab.db.update("jobs", "id", nothing, summary=record, ended_at=time.time())
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"]))["job_id"] == passed
+
+
+def test_a_validation_is_measured_against_the_spec_the_lab_declared(client):
+    """A researcher who writes the spec their own check is graded on has checked nothing."""
+    dev = _hardware(client, "rig-declared")
+    r = submit(client, {"template": "validation", "device": dev["id"],
+                        "params": {"declared": {"channel_count": 1, "layout": "mea-60", "calls": []}}})
+    assert r.status_code == 400 and "the spec the lab declared" in r.json()["detail"]["message"]
+
+    url = f"/api/v1/devices/{dev['id']}/declaration"
+    bad = client.put(url, json={"declared": {"note": "x"}})
+    assert bad.status_code == 400 and "not part of a device spec" in bad.json()["detail"]["message"]
+    thin = client.put(url, json={"declared": {"channel_count": 60}})
+    assert thin.status_code == 400 and "has to name" in thin.json()["detail"]["message"]
+
+    declared = {"layout": "mea-60", "channel_count": 60, "calls": ["stim", "observe"]}
+    ok = client.put(url, json={"declared": declared})
+    assert ok.status_code == 200 and ok.json()["declared"] == declared
+
+    queued = submit(client, {"template": "validation", "device": dev["id"]})
+    assert queued.status_code == 202, queued.text
+    assert client.app.state.lab.jobs.get(queued.json()["id"])["params"]["declared"] == declared
 
 
 def test_a_real_device_with_no_validation_is_refused(client):

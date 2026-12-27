@@ -37,7 +37,7 @@
 | 기기가 전극 배치·지원 호출·왕복/회복 시간을 말하고, 선언한 내용과 대조 (`cellenv backend check`) | `cellenv.calibration`, `DeviceSpec` | `test_calibration.py` (전극 어긋남·없는 채널·미구현 호출·선언보다 느린 회복을 각각 잡고, 측정이 안 된 값을 어댑터 주장으로 대신하지 않음. 탐침 자극도 전부 가드를 거치며, 거절된 자극은 기기에 닿지 않음) | ✅ |
 | 시뮬레이터가 격자 말고 다른 전극 배치도 쓰고, 배치가 자극을 듣는 전극을 정함 | `cellenv.layout`, sim 백엔드 | `test_layout.py` (육각 6개·직선 2개·격자 8개 이웃, 간격 단위 반경, 실험실 기기 스펙 파일에서 읽기) | ✅ |
 | 기록을 기기처럼 되돌려, 같은 분석을 같은 기록 위에서 다시 실행 | `cellenv.backends.replay` | `test_replay.py` (같은 기록·같은 결과, 기록 밖 구간은 빈 창, 자극은 거절, 기록이 어느 기기에서 왔는지 보고) | ✅ |
-| 검증이 대기열·가드·하루 전하 예산을 지나는 실행 종류로 돌고, 측정값과 기준을 `validation.json`에 남김 | `cellenv.templates.validation`, `Jobs.validation_for` | `test_validation.py` (왕복은 자극 없이 측정, 한도 세 가지는 모두 거절되고 기기에 0건 전달, 선언과 다른 기기는 배양체를 자극하기 전에 불합격, 반응 없음은 누구의 잘못으로도 단정하지 않음), `test_api.py` (검증 기록 없는 실제 장비는 `VALIDATION_REQUIRED`, 장비가 바뀌면 기록이 더 이상 서지 않음) | ✅ |
+| 검증이 대기열·가드·하루 전하 예산을 지나는 실행 종류로 돌고, 측정값과 기준을 `validation.json`에 남김 | `cellenv.templates.validation`, `Jobs.validation_for` | `test_validation.py` (왕복은 자극 없이 측정, 한도 세 가지는 모두 거절되고 기기에 0건 전달, 선언과 다른 기기는 배양체를 자극하기 전에 불합격, 반응 없음은 누구의 잘못으로도 단정하지 않음), `test_api.py` (검증 기록 없는 실제 장비는 `VALIDATION_REQUIRED`, 장비가 바뀌면 기록이 더 이상 서지 않음, 불합격 기록보다 오래된 합격은 읽지 않음, 선언은 연구실이 서버에 등록한 것만 쓰임) | ✅ |
 | 결과 폴더 `cellenv-result/1` (manifest, 파일별 sha256) | `LocalRunner` | `test_job_runs_to_completion_with_results_and_audit_trail` | ✅ |
 | 결과를 RO-Crate로 내보내고, 매니페스트와 다르면 거절 (`cellenv export`) | `cellenv.crate` | `test_crate.py`, `make crate-check` (공식 검증 도구) | ✅ |
 | 같은 템플릿이 벤더 어댑터에서도 실행 | 어댑터 패키지 (저장소 밖) | 어댑터 저장소에서 검증 | ⏸ 어댑터를 분리하면서 이 저장소의 추적 대상에서 뺐다 |

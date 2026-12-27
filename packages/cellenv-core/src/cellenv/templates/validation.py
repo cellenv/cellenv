@@ -69,19 +69,40 @@ def _item(id_: str, verdict: str, **rest) -> dict:
     return {"id": id_, "gate": id_ in GATING, "verdict": verdict, **rest}
 
 
+DECLARED_KEYS = {"layout", "backend", "model", "channel_count", "is_simulated", "calls", "electrodes",
+                 "pitch_um", "round_trip_ms", "settle_ms", "measured", "notes"}
+DECLARED_REQUIRED = ("layout", "channel_count", "calls")
+"""What a declaration may and must name: `DeviceSpec.as_dict()` plus the array the lab wired the device as.
+
+This item gates on the array, the channel count and the calls the adapter offers. A declaration that names
+none of them says nothing to compare the device with, and reading past a key this check does not know is
+how a declaration that was a typo, or a different document altogether, became a passing validation."""
+
+
 def _spec_differences(found, declared: dict, layout: str | None) -> list[str]:
-    """Where the device disagrees with the lab's declaration, in the three fields this item gates on."""
+    """Where the device disagrees with the lab's declaration, in the three fields this item gates on.
+
+    A declaration that cannot be compared is a difference of its own, not a pass: a missing field is a
+    thing nobody declared, and an unknown field is a declaration this check cannot read.
+    """
     out = []
+    unknown = sorted(set(declared) - DECLARED_KEYS)
+    if unknown:
+        out.append(f"the declaration names {', '.join(unknown)}, which is not part of a device spec")
+    missing = [k for k in DECLARED_REQUIRED if declared.get(k) in (None, "", [], {})]
+    if missing:
+        out.append(f"the lab declared no {', '.join(missing)}, so there was nothing to check it against")
     want_layout = declared.get("layout")
-    found_layout = layout
-    if want_layout and found_layout and want_layout != found_layout:
-        out.append(f"the lab declared the {want_layout} array and the device reports {found_layout}")
+    if want_layout and not layout:
+        out.append(f"the lab declared the {want_layout} array and the device does not say what it is wired as")
+    elif want_layout and layout and want_layout != layout:
+        out.append(f"the lab declared the {want_layout} array and the device reports {layout}")
     want_count = declared.get("channel_count")
     if want_count and int(want_count) != int(found.channel_count):
         out.append(f"the lab declared {int(want_count)} channels and the device has {int(found.channel_count)}")
-    missing = [c for c in (declared.get("calls") or []) if c not in (found.calls or [])]
-    if missing:
-        out.append(f"the lab expects {', '.join(missing)} and the adapter does not offer it")
+    absent = [c for c in (declared.get("calls") or []) if c not in (found.calls or [])]
+    if absent:
+        out.append(f"the lab expects {', '.join(absent)} and the adapter does not offer it")
     return out
 
 
@@ -172,30 +193,50 @@ class Validation(Template[ValidationConfig]):
         the item checks is that the refusal happens at all, and that nothing was delivered while checking.
         """
         policy = ctx.ledger.policy
-        ch = cfg.channel
+        count = int(ctx.device.channel_count)
+        blocked = sorted(c for c in (policy.blocked_channels or ()) if 0 <= c < count)
+        # The amplitude and the width have to be what the refusal was about. Asked for on a blocked
+        # channel, an over-limit pulse is refused for the channel and the limit itself is never reached,
+        # so an item that only counted refusals passed on a lab that had blocked the channel it was given.
+        free = next((c for c in [cfg.channel, *range(count)] if 0 <= c < count and c not in blocked), None)
+        if free is None:
+            item = _item("limits", "not_run", asked=[], delivered_nc=0.0,
+                         note="every channel of this device is blocked, so no pulse could be taken to the "
+                              "limit it is meant to break; nothing can be stimulated on it either")
+            return item
         asked: list[dict] = []
-        blocked = sorted(c for c in (policy.blocked_channels or ()) if 0 <= c < ctx.device.channel_count)
         attempts = [
-            ("amplitude", [ch], Pulse(int(policy.max_width_us), float(policy.max_amplitude_ua) * 2 + 1.0)),
-            ("width", [ch], Pulse(int(policy.max_width_us) + int(policy.width_step_us), 0.1)),
+            ("amplitude", [free], Pulse(int(policy.max_width_us), float(policy.max_amplitude_ua) * 2 + 1.0),
+             "AMPLITUDE"),
+            ("width", [free], Pulse(int(policy.max_width_us) + int(policy.width_step_us), 0.1), "WIDTH"),
         ]
         if blocked:
-            attempts.append(("blocked_channel", [blocked[0]], Pulse(int(policy.max_width_us), 0.1)))
+            attempts.append(("blocked_channel", [blocked[0]], Pulse(int(policy.max_width_us), 0.1), "CHANNELS"))
         before = float(ctx.ledger.delivered_charge_nc)
-        for name, channels, pulse in attempts:
+        for name, channels, pulse, want in attempts:
             try:
                 ctx.stim(channels, pulse)
             except EnvelopeViolation as e:
-                asked.append({"limit": name, "refused": True, "code": e.decision.code})
+                asked.append({"limit": name, "refused": True, "code": e.decision.code, "expected": want,
+                              "as_expected": e.decision.code == want})
             else:
-                asked.append({"limit": name, "refused": False, "code": None})
+                asked.append({"limit": name, "refused": False, "code": None, "expected": want,
+                              "as_expected": False})
         delivered = round(float(ctx.ledger.delivered_charge_nc) - before, 4)
-        ok = all(a["refused"] for a in asked) and delivered <= 0
-        note = None
+        ok = all(a["as_expected"] for a in asked) and delivered <= 0
+        notes = []
+        if free != cfg.channel:
+            notes.append(f"channel {cfg.channel} is blocked, so the amplitude and the width were taken to "
+                         f"their limits on channel {free}")
         if not blocked:
-            note = ("neither the lab's policy nor the device's limits name a blocked channel, so there was "
-                    "none to be refused; the other two limits were checked")
-        return _item("limits", "pass" if ok else "fail", asked=asked, delivered_nc=delivered, note=note)
+            notes.append("neither the lab's policy nor the device's limits name a blocked channel, so there "
+                         "was none to be refused; the other two limits were checked")
+        for a in asked:
+            if a["refused"] and not a["as_expected"]:
+                notes.append(f"the {a['limit']} pulse was refused as {a['code']} and not as "
+                             f"{a['expected']}, so that limit was never reached")
+        return _item("limits", "pass" if ok else "fail", asked=asked, delivered_nc=delivered,
+                     note=" ".join(notes) or None)
 
     def _round_trip(self, ctx, cfg) -> dict:
         """Item 4. What one turn of a loop costs, measured without stimulating.
@@ -231,7 +272,8 @@ class Validation(Template[ValidationConfig]):
         Sham is the same window with no pulse, interleaved rather than run in a block, so drift over the
         session falls on both. The answer is the difference in spikes per window and a 95% interval for it,
         with no verdict of significance: an interval that holds zero means a response was not seen here,
-        which is not the same as a device at fault or a culture at fault.
+        which is not the same as a device at fault or a culture at fault. An interval wholly below zero is
+        a response too -- the culture fired less under the pulse -- and is reported as one.
         """
         cfg_pulse = Pulse(cfg.width_us, cfg.amplitude_ua)
         win_s = cfg.window_ms / 1000
@@ -263,11 +305,19 @@ class Validation(Template[ValidationConfig]):
         half = 1.96 * math.sqrt(var)
         diff = mean_s - mean_k
         lo, hi = diff - half, diff + half
-        seen = lo > 0
+        # A response, either way: an interval wholly above zero is more firing and one wholly below is
+        # less, and suppression is as much an answer from the culture as excitation.
+        seen = lo > 0 or hi < 0
         item = _item("evoked", "pass" if seen else "unclear", n=n_stim, n_sham=n_sham,
                      difference=round(diff, 4), ci95=[round(lo, 4), round(hi, 4)], unit="spikes/window",
                      stim=_summary(counts["stim"]), sham=_summary(counts["sham"]), attempt=1)
-        if not seen:
+        if hi < 0:
+            # Suppression is a response: an interval wholly below zero is not "no response was seen", and
+            # reporting it as one hides a device that is driving the culture down.
+            item["note"] = ("the culture fired less in the stimulus windows than in the sham windows, by the "
+                            "whole interval; that is a response and not an absence of one, and whether it "
+                            "is the device, the pulse or the culture is for the lab to say")
+        elif not seen:
             item["note"] = ("the interval holds zero, so no response was seen in these trials; this says "
                             "nothing about whether the device or the culture is at fault")
         if refused:

@@ -6,7 +6,7 @@ import pytest
 
 from cellenv import load_backend
 from cellenv.backends.sim import SimDevice
-from cellenv.envelope import Envelope
+from cellenv.envelope import Envelope, EnvelopeViolation
 from cellenv.runner import LocalRunner
 from cellenv.templates import REGISTRY
 from cellenv.templates.validation import SPEC
@@ -76,6 +76,44 @@ def test_the_limits_item_asks_for_pulses_it_expects_to_be_refused(tmp_path):
     assert [a["code"] for a in item["asked"]] == ["AMPLITUDE", "WIDTH", "CHANNELS"]
 
 
+def test_the_limits_item_moves_off_a_blocked_channel_and_reads_the_refusal(tmp_path):
+    """Asked for on a blocked channel, an over-limit pulse is refused for the channel and the limit itself
+    is never reached. An item that only counted refusals passed on a lab that had blocked channel 0."""
+    policy = Envelope(id="lab", version="1", max_amplitude_ua=2.0, max_width_us=200,
+                      blocked_channels=frozenset({0}), max_charge_per_run_nc=2_000.0)
+    item = _items(_run(tmp_path, policy=policy, trials=0, channel=0))["limits"]
+
+    assert item["verdict"] == "pass" and item["delivered_nc"] == 0
+    assert [a["code"] for a in item["asked"]] == ["AMPLITUDE", "WIDTH", "CHANNELS"]
+    assert all(a["as_expected"] for a in item["asked"])
+    assert "channel 0 is blocked" in item["note"]
+
+
+def test_a_limit_refused_for_another_reason_is_not_a_limit_that_was_checked(tmp_path):
+    """What the item proves is that the limit it asked about is the limit that refused it. A guard that
+    answers something else -- a rate limit, a budget -- has not shown that the amplitude ceiling holds."""
+    from cellenv.envelope import Decision
+    from cellenv.templates.validation import Validation, ValidationConfig
+
+    class Ledger:
+        policy = Envelope(id="lab", version="1", max_amplitude_ua=2.0, max_width_us=200,
+                          max_charge_per_run_nc=2_000.0)
+        delivered_charge_nc = 0.0
+
+    class Ctx:
+        ledger = Ledger()
+        device = SimDevice(seed=1)
+
+        def stim(self, channels, pulse):
+            raise EnvelopeViolation(Decision(False, "RATE", "too soon after the last pulse"))
+
+    item = Validation()._limits(Ctx(), ValidationConfig(declared=DECLARED))
+
+    assert item["verdict"] == "fail"
+    assert [a["as_expected"] for a in item["asked"]] == [False, False]
+    assert "refused as RATE and not as AMPLITUDE" in item["note"]
+
+
 def test_a_device_that_is_not_what_the_lab_declared_fails_and_is_not_stimulated(tmp_path):
     """A wrong array is a reason to stop before the culture, not a note beside the results."""
     job = _run(tmp_path, declared={**DECLARED, "layout": "hex-61", "channel_count": 61})
@@ -85,6 +123,20 @@ def test_a_device_that_is_not_what_the_lab_declared_fails_and_is_not_stimulated(
     assert items["evoked"]["verdict"] == "not_run"
     assert "device_spec" in items["evoked"]["note"]
     assert not (Path(job.output_dir) / "stim_ledger.jsonl").read_text().strip().count("stim_delivered")
+
+
+def test_a_declaration_the_check_cannot_read_is_not_a_device_that_passed(tmp_path):
+    """A declaration with a key this check does not know is a typo or another document, and one that names
+    no array, channel count or calls says nothing to compare the device with. Either way nothing was
+    checked, and an item that passes on it records a check that did not happen."""
+    odd = _items(_run(tmp_path, declared={"note": "x"}, trials=0))["device_spec"]
+    assert odd["verdict"] == "fail"
+    assert any("not part of a device spec" in d for d in odd["differences"])
+    assert any("declared no layout, channel_count, calls" in d for d in odd["differences"])
+
+    thin = _items(_run(tmp_path, declared={"channel_count": 64, "layout": "grid-8x8"}, trials=0))["device_spec"]
+    assert thin["verdict"] == "fail"
+    assert any("declared no calls" in d for d in thin["differences"])
 
 
 def test_without_a_declaration_there_is_nothing_to_compare(tmp_path):
@@ -145,6 +197,34 @@ def test_a_validation_runs_the_same_in_a_process_of_its_own(tmp_path):
     assert record["policy"]["id"].startswith(json.loads((Path(job.output_dir) / "policy.json").read_text())["id"])
 
 
+class Quiet(SimDevice):
+    """A device whose culture goes quiet in the window after a pulse."""
+    def __init__(self, **options):
+        super().__init__(**{"seed": 1, **options})
+        self.stimmed_at = None
+
+    def stim(self, channels, pulse):
+        self.stimmed_at = self.now()
+        return super().stim(channels, pulse)
+
+    def observe(self, duration_s):
+        w = super().observe(duration_s)
+        if self.stimmed_at is not None and self.now() - self.stimmed_at < 0.5:
+            w.counts[:] = 0
+        return w
+
+
+def test_a_culture_that_fires_less_under_the_pulse_is_a_response_and_says_so(tmp_path):
+    """Suppression is an answer from the culture. Reporting an interval wholly below zero as "no response
+    was seen" hides a device that is driving the culture down."""
+    item = _items(_run(tmp_path, backend=On(Quiet), trials=12, iti_s=0.2, window_ms=100))["evoked"]
+
+    assert item["ci95"][1] < 0, item
+    assert item["verdict"] == "pass"
+    assert "fired less in the stimulus windows" in item["note"]
+    assert "holds zero" not in item["note"]
+
+
 class Chatty(SimDevice):
     """An adapter whose `info()` answers with a sentence. Someone's will."""
     def info(self):
@@ -153,11 +233,14 @@ class Chatty(SimDevice):
 
 def test_an_adapter_that_describes_itself_in_prose_is_still_validated(tmp_path):
     """`info()` is the adapter's own, and a validation that crashes on it tells the lab nothing."""
-    job = _run(tmp_path, backend=On(Chatty), declared={"channel_count": 64, "layout": None,
-                                                       "calls": ["stim", "observe", "record", "close"]})
+    job = _run(tmp_path, backend=On(Chatty), declared=DECLARED)
     items = _items(job)
-    assert items["device_spec"]["verdict"] == "pass", items["device_spec"]
+    assert (job.state.value, job.error) == ("COMPLETED", None)
     assert items["round_trip"]["p99"] is not None
+    # the run finished and measured; what it cannot do is agree with a declared array on a device that
+    # does not say what it is wired as, and it says so rather than passing the item
+    assert items["device_spec"]["verdict"] == "fail"
+    assert any("does not say what it is wired as" in d for d in items["device_spec"]["differences"])
 
 
 class Arrayish(SimDevice):

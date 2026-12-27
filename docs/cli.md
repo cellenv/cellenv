@@ -157,9 +157,9 @@ and not in significance:
 
 | # | Item | How | Refuses a submission |
 | --- | --- | --- | --- |
-| 1 | device spec | `spec()` against `declared` | yes |
+| 1 | device spec | `spec()` against the spec the lab declared | yes |
 | 2 | film placement | the distance from each hole to the electrode it was matched to | only with a film |
-| 3 | limits | one pulse over the amplitude, one over the width, one on a blocked channel | yes |
+| 3 | limits | one pulse over the amplitude, one over the width, one on a blocked channel -- each refused for the limit it was asking about | yes |
 | 4 | round trip | `round_trip_n` observations of `observe_ms`, with no pulse | only with `decide_every_ms` |
 | 5 | evoked response | `trials` stimulus and `trials` sham trials, shuffled together | never |
 | 6 | activity | the culture's rate before and after item 5 | never |
@@ -171,11 +171,33 @@ find out more about a device that is already outside its spec.
 
 Item 5 answers with the difference between the two kinds of trial and a 95% interval for it. An interval
 that holds zero means no response was seen in these trials; it does not mean the device is at fault, or the
-culture, and the record says so.
+culture, and the record says so. An interval wholly below zero is a response too -- the culture fired less
+under the pulse than without it -- and is recorded as one rather than as an absence.
+
+Item 3 asks for each pulse on a channel the policy allows and expects the refusal to name the limit it was
+asking about: an over-amplitude pulse asked for on a blocked channel is refused for the channel, and the
+amplitude ceiling is never reached. A lab that has blocked every channel of a device gets `not_run` for
+this item, because nothing can be taken to a limit there -- and nothing can be stimulated either.
+
+On a lab server the declaration is the lab's, not the submitter's. A researcher who writes the spec their
+own check is graded on has checked nothing, so the server fills `declared` in from what the lab registered
+for that device and refuses a submission that carries one of its own:
+
+```bash
+curl -X PUT $CELLENV_URL/api/v1/devices/rig-1/declaration -H "$AUTH" \
+  -d '{"declared": {"layout": "mea-60", "channel_count": 60, "calls": ["stim", "observe"]}}'
+```
+
+A declaration names the array, the channel count and the calls at the least, and nothing outside a device
+spec; a device the lab has declared nothing for leaves item 1 unmeasured, which is the truth about it.
+Running the template yourself with `cellenv run validation -p '{"declared": ...}'` is still the bench case,
+where you are the lab.
 
 A lab server refuses a run on a real device that has no validation record that still stands
 (`VALIDATION_REQUIRED`); a simulator needs none. A record stands until the device's array, adapter or
-firmware changes, or the policy it was taken under does. Nothing expires with time -- the server shows how
+firmware changes, or the policy it was taken under does. A check that failed is the newest thing anybody
+measured on that device, so an older pass is not read past it; a record that concluded nothing
+(`incomplete`) decides neither way and an older pass still stands. Nothing expires with time -- the server shows how
 old it is and leaves that call to the lab.
 
 What the device says it is comes from the device: an agent opens it at each handshake, reads its layout,

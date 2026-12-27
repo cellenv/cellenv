@@ -326,6 +326,28 @@ class Jobs:
             raise JobError(e.status, str(e), {"code": e.code} if e.code else None) from None
         return {**req, "template": plan["template"], "params": plan["params"]}, plan
 
+    def _declared_for(self, req: dict) -> dict:
+        """A validation is measured against what the lab declared, never against what a submission says.
+
+        A researcher who writes the spec their own check is graded on has checked nothing, so the server
+        puts the device's declaration in and refuses a submission that brought one of its own. A lab that
+        declared nothing leaves item 1 unmeasured, which is the truth about that device.
+        """
+        if purpose_of(req.get("template") or "") != "validation":
+            return req
+        params = dict(req.get("params") or {})
+        device = self.inv.device(req.get("device") or "sim-01") or {}
+        if params.get("declared") is not None:
+            raise JobError(400, "a validation is measured against the spec the lab declared for the device, "
+                                "not against one a submission carries; register it with PUT "
+                                f"/api/v1/devices/{device.get('name') or req.get('device')}/declaration")
+        declared = device.get("declared")
+        if declared:
+            params["declared"] = declared
+        else:
+            params.pop("declared", None)
+        return {**req, "params": params}
+
     def validation_for(self, device: dict) -> dict | None:
         """The newest validation record that still stands for this device, or None.
 
@@ -341,7 +363,7 @@ class Jobs:
         info = device.get("info") or {}
         for row in rows:
             record = row["summary"] if isinstance(row["summary"], dict) else {}
-            if record.get("spec") != VALIDATION_SPEC or record.get("verdict") != "pass":
+            if record.get("spec") != VALIDATION_SPEC:
                 continue
             if not self._same_policy(row, device):
                 continue
@@ -353,6 +375,15 @@ class Jobs:
                 if was.get(field) and now_value and not _same_answer(was[field], now_value):
                     break
             else:
+                # This record was taken against the device as it is now, so it is the one that counts. A
+                # check that failed is the newest thing anybody measured on this device: reading past it to
+                # an older pass is how a device that has just failed its limits keeps running. A record
+                # that measured nothing conclusive (`incomplete`) decides nothing either way, so the search
+                # goes on past it.
+                if record.get("verdict") == "fail":
+                    return None
+                if record.get("verdict") != "pass":
+                    continue
                 files = ((row["manifest"] if isinstance(row["manifest"], dict) else {}).get("files")) or []
                 digest = next((f.get("sha256") for f in files if f.get("name") == "validation.json"), None)
                 trip = next((i for i in (record.get("items") or []) if i.get("id") == "round_trip"), {})
@@ -436,6 +467,7 @@ class Jobs:
         if existing:
             return self.get(existing["id"])
         req, plan = self._under_study(req)
+        req = self._declared_for(req)
         v = self.validate(req)
         tpl = REGISTRY[v["template"]["id"]]
         layers = self.policies.layers(self.inv.device(v["device"]["id"]), v["project"], None)
