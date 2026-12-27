@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tomllib
@@ -88,3 +89,19 @@ def test_backend_scaffold_registers_an_agent_script(tmp_path):
     assert meta["project"]["scripts"]["cellenv-agent-my-device"] == "cellenv_protocol.cli:main"
     assert "cellenv-protocol" in " ".join(meta["project"]["dependencies"])
     assert Path(root / "tests").is_dir()
+
+
+def test_a_generated_backend_keeps_its_options_out_of_the_result(tmp_path):
+    """The manifest is shared and sent to a server, and an adapter's options carry tokens."""
+    root, _ = init("backend", "rig link", tmp_path)
+    module = "cellenv_backend_rig_link"
+    out = subprocess.run([sys.executable, "-c",
+                          f"import sys, json; sys.path.insert(0, {str(root / 'src')!r}); "
+                          f"import {module} as m; "
+                          "d = m.RigLinkBackend().open(host='rig.local', token='TEST-SECRET-123'); "
+                          "print(json.dumps(d.info()))"], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    info = json.loads(out.stdout)
+    assert "TEST-SECRET-123" not in out.stdout
+    assert info["options"] == ["host", "token"]              # which options it was given, not what they were
+    assert info["channel_count"] == 64                       # what the health score needs to know

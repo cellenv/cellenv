@@ -54,6 +54,19 @@ FIXABLE = {"AMPLITUDE": "amplitude_ua", "WIDTH": "width_us", "RATE": "iti_s", "C
            "RUN_BUDGET": "trials"}
 
 
+def _device_of(manifest: dict) -> dict:
+    """What a result package says about its device, as a dict.
+
+    A manifest is written by whatever adapter and whatever version of cellenv ran the job, including
+    adapters whose `info()` answers with a string or nothing at all. Reading it as an object that is only
+    sometimes an object is how one odd result stops a device: the error leaves the job in RUNNING, the
+    device goes unreachable, and the next job never leaves the queue. Anything that is not a dict here
+    tells us nothing, which is what an empty one means.
+    """
+    device = manifest.get("device")
+    return device if isinstance(device, dict) else {}
+
+
 class JobError(ValueError):
     def __init__(self, status: int, message: str, detail: Any = None):
         super().__init__(message)
@@ -264,6 +277,14 @@ class Jobs:
         study = self.studies.get(req["study"])
         if study is None:
             raise JobError(404, f"no such study {req['study']!r}")
+        # A preregistered arm is a number of runs on a culture, and a replay delivers nothing to one and
+        # observes nothing of it: filling an arm from a recording would count yesterday's data twice.
+        device = self.inv.device(req.get("device") or "sim-01")
+        if device is not None and (device.get("info") or {}).get("backend") == "replay":
+            why = (f"device {device['name']} replays a recording, and a study arm is runs on a culture; "
+                   "re-analyse a recording as a run of its own, outside the study")
+            self.studies.refused(study, why, "REPLAY_DEVICE")
+            raise JobError(409, why, {"code": "REPLAY_DEVICE"})
         try:
             plan = self.studies.plan(study, req.get("arm"), req)
         except StudyError as e:
@@ -626,9 +647,13 @@ class Jobs:
                 missing = unknown_key(entries[bad], keys) if keys and bad < len(entries) else None
                 state, code, error = "FAILED", "AUDIT_BROKEN", f"AUDIT_BROKEN: per-pulse audit chain breaks at seq {bad}" + (
                     f": signed with key {missing}, which is not in CELLENV_AUDIT_VERIFY_KEYS" if missing else "")
+        # A replay hands back a recording: nothing was observed of the culture now and nothing was
+        # delivered to it, so what the windows say is the recorded device's past and not this culture's
+        # present. It must not move the culture's health, its rest, or a hold on a template.
+        replayed = _device_of(manifest).get("backend") == "replay"
         # 3. the activity it left behind, before the job ends and the next one on this culture can start
         drop = None
-        if state == "COMPLETED":
+        if state == "COMPLETED" and not replayed:
             try:
                 pre, post = (self._baseline(out / f"baseline_{when}.json") for when in ("pre", "post"))
                 drop = activity_drop(pre, post)
@@ -640,6 +665,22 @@ class Jobs:
         if held:
             self.inv.hold(job["culture_id"], job["template"], job_id, pre["mean_rate_hz"], post["mean_rate_hz"])
             self._event(job_id, "hold", template=job["template"], drop=round(drop, 3))
+        # The submission check reads the device's own account of itself, which a device that has never
+        # connected has not given yet: such a device can be named in a study arm and only turn out to be a
+        # replay when its result arrives. The run keeps its data and leaves the study, rather than filling
+        # an arm with a recording of a day that is already in it.
+        if replayed and job.get("study_id"):
+            study = self.studies.get(job["study_id"])
+            why = (f"the result says this run replayed a recording ({_device_of(manifest).get('source') or 'a file'}), "
+                   "and a study arm is runs on a culture, so it was taken out of the study")
+            if study is not None:
+                self.studies.refused(study, why, "REPLAY_DEVICE")
+            # The provenance was fixed at assignment and says the study there too; a reader of the run
+            # must not find a study in it that the study no longer counts.
+            prov = {k: v for k, v in (job.get("provenance") or {}).items() if k != "study"}
+            self.db.update("jobs", "id", job_id, study_id=None, arm=None, provenance=prov)
+            self._event(job_id, "study_removed", code="REPLAY_DEVICE", why=why)
+            job = {**job, "study_id": None, "arm": None}
         charge = float(manifest.get("total_charge_nc") or 0)
         if not charge_counted and charge:
             self.store.add(job["culture_id"], time.time(), charge)   # agents keep their own ledger; mirror it here
@@ -652,17 +693,31 @@ class Jobs:
                           f"{state.lower()}, manifest saved" + (f" ({error[:120]})" if error else ""),
                           job_id=job_id, culture_id=job["culture_id"], code=code, audit_head=head,
                           charge_nc=round(charge, 3), denied_pulses=(manifest.get("safety") or {}).get("denied"))
-        self._after_run(job, state, summary, out)
+        self._after_run(job, state, summary, out, replayed=replayed)
         return True
 
     @staticmethod
     def _baseline(path: Path) -> dict | None:
         return json.loads(path.read_text()) if path.exists() else None
 
-    def _after_run(self, job: dict, state: str, summary: dict | None, out: Path) -> None:
+    def _run_channel_count(self, out: Path) -> int | None:
+        """How many channels the device had during this run, as its result package records it."""
+        try:
+            manifest = self._baseline(out / "manifest.json") or {}
+            count = int(_device_of(manifest).get("channel_count") or 0)
+        except (OSError, AttributeError, TypeError, ValueError, OverflowError, json.JSONDecodeError):
+            return None                      # somebody else's adapter wrote it; it is not ours to trust
+        return count if count > 0 else None
+
+    def _after_run(self, job: dict, state: str, summary: dict | None, out: Path,
+                   replayed: bool = False) -> None:
         cul = self.inv.culture(job["culture_id"])
         dev = self.inv.device(job["device_id"])
         if cul is None or dev is None:
+            return
+        if replayed:
+            # See the note where `replayed` is read: a recording played back is not a look at the culture,
+            # so its health, its rest and its holds are left exactly as they were.
             return
         if dev["kind"] != "sim":
             self.db.update("cultures", "id", cul["id"], rest_until=time.time() + self.s.rest_s_hardware)
@@ -676,7 +731,15 @@ class Jobs:
         if baseline is None and job["template"] == "baseline":
             baseline = summary
         responsiveness = (summary or {}).get("response_probability")
-        channel_count = ((dev.get("info") or {}).get("channel_count")) or 64
+        # The array the run was actually on, from the run's own package. What the agent reports at
+        # handshake is its safety policy's channel count, which is 64 by default and says nothing about a
+        # 32 site shank or a 256 site array: dividing by it made a shank of 32 live channels look like
+        # half a culture, and a dense array look healthy with three quarters of it silent.
+        counted = self._run_channel_count(out)
+        if counted:
+            self.inv.record_device_channels(dev["id"], counted)
+        info = dev.get("info") or {}
+        channel_count = counted or info.get("device_channel_count") or info.get("channel_count") or 64
         sample = self.inv.record_health(cul["id"], job["id"], channel_count, baseline, responsiveness)
         if sample:
             self._event(job["id"], "health", health=sample["health"])

@@ -55,6 +55,34 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - `Guard.wait_s(t_s, channels)` says how long until a channel may be stimulated again under the rate limit,
   so a caller with a choice about when to stimulate can wait out a `RATE` denial rather than take it.
 
+### Fixed
+
+- **An adapter written from `cellenv init backend` put its options in every result manifest**, values and
+  all, so a token or a password given as `-O` was written into the result package and sent on to a server.
+  The template now lists the option *names* and says why. **If you generated an adapter before this,
+  change its `info()`**: `"options": sorted(self.options)`, never `self.options`.
+- A replay run no longer touches the culture's record. Playing a recording back delivers nothing to a
+  culture and observes nothing of it, so it does not move the culture's health, its rest after a run, or a
+  hold on a template, and a study arm cannot be filled from a recording (`REPLAY_DEVICE`).
+- A result whose adapter describes itself with something other than an object no longer stops the device
+  it came from. One such manifest left the job in `RUNNING`, took the device `unreachable` and held every
+  job behind it in the queue; a run whose adapter answers `info()` with nothing, or with a line of text,
+  now finishes and still records the size of its array.
+- A run that turns out to have been a replay leaves the study it was submitted under, with
+  `REPLAY_DEVICE` in the audit, instead of filling an arm. The check at submission reads the device's own
+  account of itself, which a device that has never connected has not given yet.
+- A replay's result names the recording it came from and the digest of its bytes, not the path it was read
+  from, which carried whoever's home directory it sat in into a package made to be shared.
+- The run manifest records the device's channel count even when the adapter's own `info()` does not
+  mention it; every device has one, and a reader that needs the size of the array has nowhere else to look.
+- A culture's health is scored against the array the run was actually on, read from the run's own result
+  package, rather than against the channel count an agent reports at handshake -- which is its safety
+  policy's ceiling on stimulation, 64 by default, and says nothing about a 32 site shank or a 256 site
+  array. A shank with every site alive scored 0.71 and had its daily charge halved; a dense array scored
+  full marks with three quarters of it silent. The share of the array that is alive is also never above 1,
+  so a wrong count cannot earn a culture a bonus, and a device records what its array held once a run on it
+  finishes.
+
 ## [0.5.0] - 2026-12-27
 
 ### Upgrading from 0.4.0

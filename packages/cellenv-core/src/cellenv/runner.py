@@ -193,7 +193,7 @@ class LocalRunner:
                 except Exception as e:
                     raise _DeviceOpenError(f"DEVICE_OPEN: {type(e).__name__}: {e}") from e
                 guard = self._guard(tpl, audit, device.channel_count)
-                record.update(device=device.info(), simulated=device.is_simulated)
+                record.update(device=_device_record(device), simulated=device.is_simulated)
                 record["safety"]["policy"] = _policy_ref(guard.base_policy)
                 _write_json(out / _RUN_RECORD, record)
                 # The limits that actually applied, not only their digest. A result that records a digest and
@@ -234,7 +234,7 @@ class LocalRunner:
             # that cannot answer now keeps what it said when it opened.
             if device is not None:
                 with contextlib.suppress(Exception):
-                    record.update(device=device.info(), simulated=device.is_simulated)
+                    record.update(device=_device_record(device), simulated=device.is_simulated)
 
             # The recording file is listed with the other artifacts, so it is closed before they are counted.
             # A device that cannot be stopped or closed is in a state nobody has confirmed, so the run is not
@@ -266,6 +266,28 @@ _MANIFEST = "manifest.json"
 _RUN_RECORD = "run.json"             # in the folder while a run is unfinished, and only then
 _LOCK = "run.lock"
 _NOT_ARTIFACTS = frozenset({_MANIFEST, _MANIFEST + ".tmp", _RUN_RECORD, _RUN_RECORD + ".tmp", _LOCK})
+
+
+def _device_record(device) -> dict:
+    """A device's own account of itself, with the channel count filled in.
+
+    Every device has `channel_count`; not every `info()` mentions it, and a reader that needs the size of
+    the array -- the share of it that is alive, for one -- has nowhere else to get it.
+
+    An `info()` that answers with something other than a dict is read as having said nothing. It is a
+    thing an adapter does, and a run that measured fine should not fail over how its adapter describes
+    itself; the count below is filled in either way, so the manifest still carries the size of the array.
+    A count that is a numpy integer counts as a number, since that is what an adapter built on arrays has.
+    """
+    answer = device.info() if hasattr(device, "info") else {}
+    info = dict(answer) if isinstance(answer, dict) else {}
+    count = getattr(device, "channel_count", None)
+    if not info.get("channel_count") and not isinstance(count, (str, bytes, bool)):
+        with contextlib.suppress(TypeError, ValueError, OverflowError):
+            whole = int(count)                      # a numpy integer is a number here; a string is not
+            if whole > 0:
+                info["channel_count"] = whole
+    return info
 
 
 class _DeviceOpenError(RuntimeError):

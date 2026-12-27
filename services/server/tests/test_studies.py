@@ -394,3 +394,25 @@ def test_every_study_form_in_examples_registers_once_its_placeholders_are_filled
         s = r.json()
         assert s["control"] in [a["name"] for a in s["arms"]] and s["planned"] >= 20
         assert s["approval"]["protocol_id"] == "UOS-2026-117"
+
+
+def test_a_run_that_turns_out_to_be_a_replay_leaves_the_study(client, monkeypatch):
+    """A device that never connected cannot be checked at submission; its result still has to be."""
+    monkeypatch.setattr("cellenv.runner._device_record",
+                        lambda device: {"backend": "replay", "channel_count": 64,
+                                        "source": "recording.npz"})
+    s = register(client).json()
+    job = submit(client, {"study": s["id"], "template": "stim_response", "arm": "control"}).json()
+    end = time.time() + 60
+    while time.time() < end:
+        job = client.get(f"/api/v1/jobs/{job['id']}").json()
+        if job["state"] in ("COMPLETED", "FAILED", "REJECTED", "CANCELLED"):
+            break
+        time.sleep(0.05)
+
+    assert job["state"] == "COMPLETED", job.get("error")      # the data is kept
+    assert "study" not in job["provenance"]                   # and it is not an arm of the study
+    arms = {a["name"]: a for a in client.get(f"/api/v1/studies/{s['id']}").json()["arms"]}
+    assert arms["control"]["completed"] == 0
+    denied = client.get("/api/v1/audit", params={"decision": "deny"}).json()["items"]
+    assert any(e["code"] == "REPLAY_DEVICE" for e in denied)
