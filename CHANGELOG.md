@@ -110,10 +110,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   sharing: `cellenv crate` answered 500. The package is readable from whatever manifest the adapter left.
 - An adapter whose `info()` answers with a numpy array -- a firmware reported as `array([1, 2])` -- no
   longer fails the run it finished. An array of more than one number cannot be asked for its `item()`, and
-  every road those numbers travel now carries them as the list they already are: the result package, the
-  check that a summary can be written at all, the run's own events and stimulus ledger, and both directions
-  of the pipe to a template running in its own process -- so a template of your own may answer with an
-  array, and `ctx.emit` may carry one, isolated or not.
+  every road those numbers travel now carries them as the list they already are. A template of your own may
+  answer with an array and `ctx.emit` may carry one, isolated or not, on a lab server as much as on a
+  runner: the run turns what it measured into plain data once, as it leaves, rather than at each place it
+  is written -- the result package, the run's own events, a caller watching live, the message an agent
+  sends its server and the row that server keeps.
 - An `info()` that answers with something other than a dict, or raises, is read as having said nothing
   everywhere it is read (`cellenv.device.info_of`), so a validation on such an adapter measures the device
   instead of failing on how it describes itself.

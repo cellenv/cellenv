@@ -14,7 +14,7 @@ from pathlib import Path
 from cellenv_envelope.audit import GENESIS as _GENESIS
 
 from . import provenance
-from .device import Backend, Device, SpikeWindow, info_of, merge_windows
+from .device import Backend, Device, SpikeWindow, _plain_data, info_of, merge_windows
 from .device import _plain_value as _plain
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .isolation import Limits, TemplateError, run_isolated, target_of
@@ -183,7 +183,11 @@ class LocalRunner:
 
         with open(out / "events.jsonl", "x", encoding="utf-8") as events:
             def keep(event: dict) -> None:
-                events.write(json.dumps(event, default=_plain) + "\n")
+                # Once, here: what a template measured leaves by more roads than this file -- a caller
+                # watching live, an agent's message to its server, that server's own row -- and each of
+                # them converting for itself is how one of them gets missed.
+                event = _plain_data(event)
+                events.write(json.dumps(event) + "\n")
                 events.flush()
                 if on_event is not None:
                     on_event(event)
@@ -214,8 +218,9 @@ class LocalRunner:
                     result = run_isolated(tpl, cfg.model_dump(mode="json"), ctx, self.isolation_limits)
                 else:
                     result = tpl().run(ctx)
-                json.dumps(result, default=_plain)  # a summary that cannot be written fails here, not at the end
-                summary = result
+                # A summary that cannot be written fails here, not at the end, and what everything
+                # downstream is handed is plain data and not whatever the template measured in.
+                summary = _plain_data(result)
                 post = firing_stats(self._baseline_after(device, cfg.baseline_s, should_stop)) if cfg.baseline_s else None
                 job.state = JobState.COMPLETED
             except Cancelled as c:

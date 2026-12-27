@@ -1,6 +1,7 @@
 """Backend interface. Hardware vendors plug in by implementing Backend and Device."""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
@@ -123,6 +124,18 @@ def _plain_value(value):
     if callable(listed):
         return listed()
     raise TypeError(f"a result package cannot hold {type(value).__name__}")
+
+
+def _plain_data(data):
+    """A summary or an event with every number in it as JSON can hold it, once, at the edge of the run.
+
+    A template may measure in arrays, and what it measured leaves the run by more roads than the result
+    package: the events a caller is handed live, the message an agent sends its server, the row that server
+    keeps. Converting at each of them is how one of them gets missed, so the runner converts once and
+    everything downstream is handed plain data. A value nothing can hold still raises here, where the run
+    can say so, rather than wherever it was finally written.
+    """
+    return json.loads(json.dumps(data, default=_plain_value))
 
 
 def info_of(device: Device) -> dict:

@@ -408,13 +408,19 @@ def test_a_lab_template_may_measure_in_arrays(tmp_path, isolate):
         ctx.emit("measured", counts=np.array([1, 2, 3]), mean=np.float64(2.0))
         return {"counts": np.array([1, 2, 3]), "mean": np.float64(2.0)}
         """)
+    live: list[dict] = []
     r = LocalRunner(On(Recorder()), str(tmp_path / "runs"), isolate=isolate)
     job = r.submit(t, baseline_s=0)
-    r.run_one(job)
+    r.run_one(job, on_event=live.append)
 
     assert job.state is JobState.COMPLETED, job.error
     out = Path(job.output_dir)
     assert json.loads((out / "cellenv_result.json").read_text())["summary"] == {"counts": [1, 2, 3], "mean": 2.0}
+    assert job.summary == {"counts": [1, 2, 3], "mean": 2.0}
     said = [json.loads(line) for line in (out / "events.jsonl").read_text().splitlines()]
     [measured] = [e for e in said if e["kind"] == "measured"]
     assert measured["counts"] == [1, 2, 3] and measured["mean"] == 2.0
+    # an agent sends these on to its server, and that server keeps them: what it is handed has to be
+    # something JSON can hold, not whatever the template measured in
+    [live_measured] = [e for e in live if e["kind"] == "measured"]
+    assert json.dumps(live_measured) and json.dumps(job.summary)
