@@ -845,10 +845,18 @@
        "name",
        "**kwargs"
       ]
+     },
+     "open_device": {
+      "kind": "function",
+      "params": [
+       "name",
+       "options?"
+      ]
      }
     },
     "names": [
-     "load_backend"
+     "load_backend",
+     "open_device"
     ]
    },
    "cellenv.client": {

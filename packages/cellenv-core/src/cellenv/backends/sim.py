@@ -141,6 +141,7 @@ class SimDevice:
 
 class SimBackend:
     name = "sim"
+    device_class = SimDevice      # the options it takes, for a message about one it does not
 
     def __init__(self, **defaults):
         self.defaults = defaults

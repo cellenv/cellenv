@@ -589,3 +589,22 @@ def test_a_check_of_a_device_that_lists_stim_still_asks_for_a_confirmation(monke
 
     assert cli.main(["backend", "check", "listed", "--channel", "3", "--yes", "--no-settle"]) == 0
     assert made["device"].stimmed > 0               # named, confirmed, and then measured
+
+
+def test_a_bug_inside_a_check_is_not_dressed_up_as_the_operator_s_typo(monkeypatch):
+    """Only opening the device reads a TypeError as bad input; past that it is ours or the adapter's."""
+    class _Broken(SimDevice):
+        def spec(self):
+            raise TypeError("spec() missing 1 required positional argument: 'units'")
+
+    class _Backend:
+        name = "broken"
+
+        def open(self, **options):
+            return _Broken(**options)
+
+    monkeypatch.setattr("cellenv.backends.load_backend", lambda name: _Backend())
+    with pytest.raises(TypeError, match="required positional argument"):
+        calibration.check("broken", with_settle=False)
+    with pytest.raises(TypeError):          # and the CLI does not turn it into "bad option" either
+        cli.main(["backend", "check", "broken", "--no-settle"])

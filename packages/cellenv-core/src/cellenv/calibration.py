@@ -348,9 +348,9 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
     chain a run would write. The report carries that chain, so what a check delivered is as answerable as
     what a run delivered.
     """
-    from .backends import load_backend
+    from .backends import open_device
     audit = audit if audit is not None else AuditLog()
-    device = load_backend(backend).open(**(options or {}))
+    device = open_device(backend, options)
     try:
         found = spec_of(device)
         count = found.channel_count or device.channel_count

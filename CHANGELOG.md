@@ -25,7 +25,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   recording is real data that simply cannot be stimulated. `cellenv backend check` does not stimulate a
   device that does not list `stim` among its calls at all, so an adapter that left it out is never probed on
   a guess; the check ends at 2 with that as the reason. A replay opened with `-O allow_short=true` is
-  recorded as such in the manifest, which now keeps the device's own account of the run as it finished.
+  recorded as such in the manifest, which now keeps the device's own account of the run as it finished. An
+  option an adapter cannot take names the ones it can (`device_class` on the backend), and only opening the
+  device reads a `TypeError` as bad input -- past that it is a bug and says so.
 
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`

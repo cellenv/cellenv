@@ -160,7 +160,7 @@ def test_a_dense_array_still_stimulates_only_what_the_envelope_allows(tmp_path, 
 
 @pytest.mark.parametrize(("option", "message"), [
     (["-O", "layout=99"], "a layout is named or a path"),
-    (["-O", "foo=1"], "cannot open sim"),
+    (["-O", "foo=1"], "it takes seed, realtime"),
 ])
 def test_an_option_the_adapter_cannot_take_is_a_line_and_not_a_traceback(capsys, option, message):
     assert cli.main(["backend", "spec", "sim", *option]) == 2

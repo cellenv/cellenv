@@ -141,7 +141,7 @@ def test_a_truncated_recording_is_a_message_and_not_a_traceback(tmp_path, capsys
     with pytest.raises(NotARecording, match="could not be read as a recording"):
         ReplayDevice(path)
     assert cli.main(["backend", "spec", "replay", "-O", f"path={path}"]) == 2
-    assert "cannot open replay" in capsys.readouterr().err
+    assert "could not be read as a recording" in capsys.readouterr().err
 
 
 def test_a_replay_refuses_to_stimulate_and_says_what_it_has_instead(tmp_path):

@@ -250,6 +250,7 @@ def _check(path: Path, data: dict) -> None:
 
 class ReplayBackend:
     name = "replay"
+    device_class = ReplayDevice
 
     def __init__(self, **defaults):
         self.defaults = defaults

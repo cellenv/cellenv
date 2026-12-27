@@ -90,6 +90,9 @@ whether the data was simulated. Write `recorded_span` as `[from, to]` on the dev
 replay has to take the last spike as the end, which cuts off recorded silence, and a run asked for longer than
 the recording covers fails rather than answering with silence that was never recorded.
 
+Set `device_class` on the backend to the device class it opens, and an option nobody's adapter takes comes
+back naming the ones yours does instead of as a `TypeError`.
+
 ## Device limits
 
 Add the hardware's own hard limits as a device policy (see `cellenv_protocol/limits.py`) or ship a policy file
