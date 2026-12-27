@@ -165,3 +165,20 @@ def test_a_dense_array_still_stimulates_only_what_the_envelope_allows(tmp_path, 
 def test_an_option_the_adapter_cannot_take_is_a_line_and_not_a_traceback(capsys, option, message):
     assert cli.main(["backend", "spec", "sim", *option]) == 2
     assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("option", "message"), [
+    (["-O", "seed=abc"], "could not be opened with seed='abc'"),
+    (["-O", "spread=abc"], "could not be opened with spread='abc'"),
+])
+def test_an_option_whose_value_is_wrong_is_also_a_line(capsys, option, message):
+    """The name was right and the value was not, which the operator can only see if we say which value."""
+    assert cli.main(["backend", "spec", "sim", *option]) == 2
+    err = capsys.readouterr().err
+    assert message in err and "it takes seed" in err
+
+
+def test_a_run_names_the_options_the_adapter_takes_too(tmp_path, capsys):
+    assert cli.main(["run", "baseline", "--backend", "sim", "-O", "foo=1",
+                     "--out", str(tmp_path / "runs")]) != 0
+    assert "it takes seed, realtime" in capsys.readouterr().out

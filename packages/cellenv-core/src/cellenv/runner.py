@@ -189,7 +189,7 @@ class LocalRunner:
 
             try:
                 try:
-                    device = self.backend.open(**self.device_options)
+                    device = _open_from(self.backend, self.device_options)
                 except Exception as e:
                     raise _DeviceOpenError(f"DEVICE_OPEN: {type(e).__name__}: {e}") from e
                 guard = self._guard(tpl, audit, device.channel_count)
@@ -270,6 +270,12 @@ _NOT_ARTIFACTS = frozenset({_MANIFEST, _MANIFEST + ".tmp", _RUN_RECORD, _RUN_REC
 
 class _DeviceOpenError(RuntimeError):
     pass
+
+
+def _open_from(backend, options: dict):
+    """`backends.open_device` for the backend the runner already holds, so a run names the options too."""
+    from .backends import _open_from as opener
+    return opener(backend, options)
 
 
 class _RunLock:

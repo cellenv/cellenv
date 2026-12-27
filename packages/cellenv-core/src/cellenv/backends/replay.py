@@ -48,6 +48,19 @@ class ReplayDevice:
     """
     def __init__(self, path: str | Path, *, channel_count: int | None = None, start_s: float | None = None,
                  allow_short: bool = False):
+        # The options are read before anything else, so `-O start_s=abc` is answered here and not by a
+        # window half way through a run.
+        if start_s is not None:
+            try:
+                start_s = float(start_s)
+            except (TypeError, ValueError):
+                raise NotARecording(f"start_s is a time in seconds, and {start_s!r} is not one") from None
+        if channel_count is not None:
+            try:
+                channel_count = int(channel_count)
+            except (TypeError, ValueError):
+                raise NotARecording(f"channel_count is a whole number of channels, and {channel_count!r} is "
+                                    "not one") from None
         self.path, data = _load(Path(path))
         self.spike_t: np.ndarray = data["spike_t"]
         self.spike_ch: np.ndarray = data["spike_ch"]

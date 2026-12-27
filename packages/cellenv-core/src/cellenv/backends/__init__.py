@@ -21,19 +21,36 @@ def load_backend(name: str, **kwargs) -> Backend:
 
 
 def open_device(name: str, options: dict | None = None):
-    """Open an adapter, with an option it cannot take answered as the typo it is.
+    """Open an adapter, with an option it cannot take, or cannot take that value, answered as a mistake.
 
-    Only the opening is wrapped. A TypeError from further in -- a bug in an adapter, or in us -- has to stay
-    a TypeError, because an operator who is told it was their input will look for it in the wrong place.
+    Only the opening is wrapped, and only the ways an option can be wrong. A bug further in -- a method of
+    the adapter's that is called later, or of ours -- stays what it is, because an operator told it was
+    their input will look for it in the wrong place.
     """
-    backend = load_backend(name)
+    return _open_from(load_backend(name), options, name=name)
+
+
+def _open_from(backend, options: dict | None = None, *, name: str | None = None):
+    """The same, for a backend already in hand (the runner holds one). Internal: one public door is enough."""
+    name = name or getattr(backend, "name", type(backend).__name__)
     try:
         return backend.open(**(options or {}))
     except TypeError as e:
-        if "argument" not in str(e):
-            raise
-        raise ValueError(f"the {name} adapter cannot be opened that way: {e}{_takes(backend)}") from None
+        if "unexpected keyword argument" in str(e) or "positional argument" in str(e):
+            raise ValueError(f"the {name} adapter cannot be opened that way: {e}{_takes(backend)}") from None
+        raise ValueError(_opened_with(name, options, e, backend)) from None
+    except (ValueError, LookupError, OSError):
+        raise                               # already said in the adapter's own words
+    except Exception as e:
+        # A value an option cannot hold: numpy and friends raise classes of their own for it, and the
+        # operator who wrote `-O seed=abc` is owed the options rather than the library's internals.
+        raise ValueError(_opened_with(name, options, e, backend)) from None
 
+
+def _opened_with(name: str, options: dict | None, e: Exception, backend) -> str:
+    """What was asked for and what it did. The class is kept: this is also how a bug in open() shows."""
+    asked = ", ".join(f"{k}={v!r}" for k, v in (options or {}).items()) or "no options"
+    return f"the {name} adapter could not be opened with {asked}: {type(e).__name__}: {e}{_takes(backend)}"
 
 
 def _takes(backend) -> str:

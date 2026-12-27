@@ -301,3 +301,13 @@ def test_an_older_recording_without_a_span_says_how_to_read_its_last_moment(tmp_
     with pytest.raises(RecordingExhausted, match="allow_short=true"):
         rep.observe(2.0)
     assert "its end is its last spike" in str(rep.spec().notes)
+
+
+@pytest.mark.parametrize(("option", "message"), [
+    ({"start_s": "abc"}, "a time in seconds"),
+    ({"channel_count": "x"}, "a whole number of channels"),
+])
+def test_an_option_of_the_wrong_kind_is_answered_when_the_recording_is_opened(tmp_path, option, message):
+    path, _, _ = _recording(tmp_path)
+    with pytest.raises(NotARecording, match=message):
+        ReplayDevice(path, **option)
