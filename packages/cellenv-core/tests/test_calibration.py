@@ -10,6 +10,7 @@ from cellenv import calibration, cli
 from cellenv.backends.sim import SimDevice
 from cellenv.device import DeviceSpec, Electrode, grid_electrodes, spec_of
 from cellenv.envelope import Envelope, Pulse, verify_chain
+from cellenv.layout import Layout
 
 
 def test_a_grid_is_numbered_row_by_row_and_knows_its_pitch():
@@ -305,10 +306,7 @@ def test_a_lab_policy_can_only_narrow_what_a_check_may_deliver():
 
 
 def test_a_device_with_fewer_channels_than_the_policy_narrows_it_rather_than_denying_everything():
-    class Small(SimDevice):
-        channel_count = 4
-
-    probe = calibration.probe_for(Small())
+    probe = calibration.probe_for(SimDevice(layout=Layout("tiny", tuple(grid_electrodes(2, 2, 200.0)))))
     assert probe.guard.policy.channel_count == 4
 
 
@@ -522,3 +520,91 @@ def test_a_settling_window_that_is_not_a_length_of_time_is_said_to_be_one(bad):
 def test_a_check_that_measured_everything_it_tried_says_so():
     assert calibration.check("sim", repeats=2, with_settle=False)["measured_everything_tried"] is True
     assert cli.main(["backend", "check", "sim", "--repeats", "2", "--no-settle"]) == 0
+
+
+class _Unlisted(SimDevice):
+    """A device that says it is hardware and does not list stim among its calls -- an adapter's mistake."""
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.calls: list | None = ["observe", "record", "close"]
+        self.is_simulated = False
+        self.stimmed = 0
+
+    def stim(self, channels, pulse):
+        self.stimmed += 1
+        return super().stim(channels, pulse)
+
+    def spec(self) -> DeviceSpec:
+        s = super().spec()
+        s.is_simulated, s.calls = False, self.calls
+        return s
+
+
+@pytest.mark.parametrize("calls", [["observe", "record", "close"], [], None, ["Stim", "observe"]])
+def test_a_check_never_stimulates_a_device_that_does_not_list_stim(monkeypatch, capsys, calls):
+    """An adapter that forgot to list its calls must not be probed on the strength of our guess.
+
+    The confirmation is waived for a device that cannot deliver, so the pulses have to be waived with it:
+    waiving one without the other would mean a real rig gets probed without a yes behind it.
+    """
+    made = {}
+
+    class _Backend:
+        name = "unlisted"
+
+        def open(self, **options):
+            made["device"] = _Unlisted(**options)
+            made["device"].calls = calls
+            return made["device"]
+
+    monkeypatch.setattr("cellenv.backends.load_backend", lambda name: _Backend())
+    code = cli.main(["backend", "check", "unlisted"])
+    out = capsys.readouterr().out
+    assert made["device"].stimmed == 0              # nothing was delivered, and nothing was confirmed either
+    assert code == 2                                # so neither timing could be measured
+    assert "does not list stim" in out
+    assert "round trip not measured" in out
+
+
+def test_a_check_of_a_device_that_lists_stim_still_asks_for_a_confirmation(monkeypatch, capsys):
+    """The other half of it: a hardware device that can stimulate waits for --channel and --yes."""
+    made = {}
+
+    class _Backend:
+        name = "listed"
+
+        def open(self, **options):
+            made["device"] = _Unlisted(**options)
+            made["device"].calls = ["observe", "stim", "record", "close"]
+            return made["device"]
+
+    monkeypatch.setattr("cellenv.backends.load_backend", lambda name: _Backend())
+    assert cli.main(["backend", "check", "listed"]) == 2
+    assert "name the channel to probe" in capsys.readouterr().err
+    assert made["device"].stimmed == 0
+
+    assert cli.main(["backend", "check", "listed", "--channel", "3"]) == 2
+    assert "confirm the probe with --yes" in capsys.readouterr().err
+    assert made["device"].stimmed == 0
+
+    assert cli.main(["backend", "check", "listed", "--channel", "3", "--yes", "--no-settle"]) == 0
+    assert made["device"].stimmed > 0               # named, confirmed, and then measured
+
+
+def test_a_bug_inside_a_check_is_not_dressed_up_as_the_operator_s_typo(monkeypatch):
+    """Only opening the device reads a TypeError as bad input; past that it is ours or the adapter's."""
+    class _Broken(SimDevice):
+        def spec(self):
+            raise TypeError("spec() missing 1 required positional argument: 'units'")
+
+    class _Backend:
+        name = "broken"
+
+        def open(self, **options):
+            return _Broken(**options)
+
+    monkeypatch.setattr("cellenv.backends.load_backend", lambda name: _Backend())
+    with pytest.raises(TypeError, match="required positional argument"):
+        calibration.check("broken", with_settle=False)
+    with pytest.raises(TypeError):          # and the CLI does not turn it into "bad option" either
+        cli.main(["backend", "check", "broken", "--no-settle"])

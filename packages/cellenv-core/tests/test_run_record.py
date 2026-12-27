@@ -124,7 +124,8 @@ def test_the_delivery_time_the_device_reports_is_recorded(tmp_path):
 
 def test_a_channel_the_open_device_does_not_have_is_denied(tmp_path):
     class Small(SimDevice):
-        channel_count = 32
+        def __init__(self, **kw):
+            super().__init__(**{**kw, "layout": "probe-32"})      # a 32-site shank, so channel 60 is not there
 
         def stim(self, channels, pulse):
             raise AssertionError("the pulse reached the device")

@@ -845,10 +845,18 @@
        "name",
        "**kwargs"
       ]
+     },
+     "open_device": {
+      "kind": "function",
+      "params": [
+       "name",
+       "options?"
+      ]
      }
     },
     "names": [
-     "load_backend"
+     "load_backend",
+     "open_device"
     ]
    },
    "cellenv.client": {
@@ -1179,6 +1187,76 @@
      "grid_electrodes",
      "merge_windows",
      "spec_of"
+    ]
+   },
+   "cellenv.layout": {
+    "members": {
+     "Layout": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "description",
+         "electrodes",
+         "name"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "name",
+         "electrodes",
+         "description?"
+        ]
+       },
+       "as_dict": {
+        "kind": "method",
+        "params": []
+       },
+       "channel_count": {
+        "kind": "property",
+        "params": []
+       },
+       "coupling": {
+        "kind": "method",
+        "params": [
+         "spread",
+         "reach?"
+        ]
+       },
+       "description": {
+        "kind": "attribute"
+       },
+       "pitch_um": {
+        "kind": "property",
+        "params": []
+       },
+       "positions": {
+        "kind": "property",
+        "params": []
+       }
+      }
+     },
+     "from_file": {
+      "kind": "function",
+      "params": [
+       "path"
+      ]
+     },
+     "get": {
+      "kind": "function",
+      "params": [
+       "name"
+      ]
+     }
+    },
+    "names": [
+     "DEFAULT",
+     "LAYOUTS",
+     "Layout",
+     "from_file",
+     "get"
     ]
    },
    "cellenv.provenance": {

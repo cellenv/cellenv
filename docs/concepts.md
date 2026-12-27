@@ -33,6 +33,23 @@ A `Backend` opens a `Device` with seven calls: `now`, `stim`, `observe`, `start_
 `cellenv`; every other name comes from an adapter package you install, none of which lives in this
 repository ([writing-backends.md](writing-backends.md)).
 
+### The array it is wearing, and recordings as devices
+
+Where a device's sites sit is geometry, and geometry is what an analysis quietly assumes: a template written
+against a square grid, where every site has eight touching neighbours, behaves differently on a linear shank
+with two. `cellenv.layout` holds the shapes in common use -- a grid, a grid without its corners, a dense
+grid, a hexagonal array, a shank -- and the simulator wears any of them, or the geometry of a lab's own rig
+read from a device spec, with `-O layout=...`. A site's neighbours are then a fact about the array rather
+than about the code, and a template can meet the shape it will run on before it runs on one.
+
+The `replay` backend goes further and hands back a recording as a device. `observe()` returns the spikes the
+recording holds, on the recording's own clock, so an analysis can be run again over the same spikes -- the
+same template, the same result package, with nothing delivered to anything. `stim()` raises rather than
+pretending: the pulses in a recording already went out when it was made. Asked for more than the recording
+covers, a replay fails the run instead of handing back quiet windows that an analysis cannot tell from real
+ones, and `simulated` in the result package stays the recorded device's own answer, because a replay of a real
+rig's recording is real data that cannot be stimulated ([cli.md](cli.md)).
+
 ### What a device says about itself
 
 An adapter may also answer `spec()` with a `DeviceSpec`: where its electrodes sit, in micrometres from the

@@ -67,6 +67,11 @@ number that came from a datasheet and not from the device is worse than no numbe
 compares the lab's belief with the vendor's brochure. An adapter without `spec()` keeps working, and the
 check says the layout is unknown rather than inventing one.
 
+`cellenv.layout` has the array shapes in common use, and a `Layout` carries its sites and their coupling, so
+an adapter whose device is one of those shapes can answer `electrodes=list(layout.get("mea-60").electrodes)`
+instead of writing the map out. A layout's channels are numbered 0 upwards, as a `Device`'s channels are; if
+the vendor's own numbering skips, map it in the adapter and say so in `notes`.
+
 ## Register it
 
 ```toml
@@ -76,6 +81,20 @@ myvendor = "cellenv_backend_myvendor:MyVendorBackend"
 
 Then `cellenv run stim_response --backend myvendor ...` works locally, and `cellenv-agent --backend myvendor`
 connects the device to a lab server.
+
+An adapter that records what it sees gets a second use for free: `cellenv run --backend replay -O path=...`
+reads a recording back as a device, so an analysis over that session can be run again without the rig. What
+a recording needs for that is spike times and channels under the names `spike_t` and `spike_ch` in an `.npz`,
+and, if it has one, the device spec as JSON under `device_spec`, which is what tells the replay the array and
+whether the data was simulated. Write `recorded_span` as `[from, to]` on the device's clock too: without it a
+replay has to take the last spike as the end, which cuts off recorded silence, and a run asked for longer than
+the recording covers fails rather than answering with silence that was never recorded.
+
+Set `device_class` on the backend to the device class it opens, and an option nobody's adapter takes comes
+back naming the ones yours does instead of as a `TypeError`. Cellenv never puts an option's value in a
+message, because a failed open is printed, written into the result package and sent on to a server with the
+run's error -- so keep tokens, passwords and keys out of the messages your own adapter raises, and name the
+option instead.
 
 ## Device limits
 

@@ -6,6 +6,34 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Devices
 
+- **The simulator wears other arrays.** `cellenv.layout` holds the shapes in common use -- `grid-8x8` (the
+  default, unchanged), `mea-60`, `hd-16x16`, `hex-61`, `probe-32` -- and `-O layout=<name>`, on `cellenv run`
+  and `cellenv backend`, opens the simulator on any of them, or on the geometry of a lab's own rig read from
+  a device spec file. A pulse is felt by the sites the array puts next to it: eight on a square grid, six on
+  a hexagonal array, two on a shank. `cellenv run` now takes `-O KEY=VALUE` for adapter options at all.
+- **A recording can be replayed as a device.** `cellenv run --backend replay -O path=spikes.npz` hands the
+  recorded spikes back through `observe()`, on the recording's own clock, so the same analysis over the same
+  recording gives the same answer -- a result someone who was not there can check, and a changed analysis can
+  be run over yesterday's data. `stim()` raises rather than pretending: the pulses in a recording went out
+  when it was made. A recording made by `start_recording` now carries the device spec, so a replay knows the
+  array it came from.
+- The simulator's `observe()` reports one event per spike, not one per millisecond bin that had any, so
+  `counts` and `events` agree and a recording holds every spike of the run it came from.
+- A recording now stores the stretch of time it covers, not only its spikes, and a replay asked for more than
+  that fails with the recorded length and the length asked for rather than answering with silence that was
+  never recorded. A replay reports the recorded device's own `simulated`, because a replay of a real
+  recording is real data that simply cannot be stimulated. `cellenv backend check` does not stimulate a
+  device that does not list `stim` among its calls at all, so an adapter that left it out is never probed on
+  a guess; the check ends at 2 with that as the reason. A replay opened with `-O allow_short=true` is
+  recorded as such in the manifest, which now keeps the device's own account of the run as it finished. An
+  option an adapter cannot take names the ones it can (`device_class` on the backend), and only opening the
+  device reads a `TypeError` as bad input -- past that it is a bug and says so. An option whose value the
+  adapter cannot hold (`-O seed=abc`) names the option and what went wrong, on `cellenv run` as well, and a
+  replay reads its own options before it opens the recording. The message names the options and never their
+  values, because an adapter's options carry tokens and a failed open is printed, written into the result
+  package and sent on with the run's error. The simulator checks its numbers when it opens, so a value that
+  is not one names the option it came from.
+
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`
   prints that and `--save` writes it out; `cellenv backend check <name> --declared device.json` opens the

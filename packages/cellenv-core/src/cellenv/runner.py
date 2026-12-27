@@ -1,6 +1,7 @@
 """Local run queue and the Cellenv result package format (manifest + summary + ledger + events)."""
 from __future__ import annotations
 
+import contextlib
 import enum
 import hashlib
 import json
@@ -188,7 +189,7 @@ class LocalRunner:
 
             try:
                 try:
-                    device = self.backend.open(**self.device_options)
+                    device = _open_from(self.backend, self.device_options)
                 except Exception as e:
                     raise _DeviceOpenError(f"DEVICE_OPEN: {type(e).__name__}: {e}") from e
                 guard = self._guard(tpl, audit, device.channel_count)
@@ -228,6 +229,13 @@ class LocalRunner:
                 job.state, job.error = JobState.CANCELLED, f"CANCELLED: interrupted ({type(e).__name__})"
                 interrupt = e
 
+            # What the device says about the run is truer at the end than at the start: a replay that read
+            # past its recording, or a count that moved, belongs in the manifest as it finished. An adapter
+            # that cannot answer now keeps what it said when it opened.
+            if device is not None:
+                with contextlib.suppress(Exception):
+                    record.update(device=device.info(), simulated=device.is_simulated)
+
             # The recording file is listed with the other artifacts, so it is closed before they are counted.
             # A device that cannot be stopped or closed is in a state nobody has confirmed, so the run is not
             # COMPLETED, whatever it measured; its summary is kept.
@@ -262,6 +270,12 @@ _NOT_ARTIFACTS = frozenset({_MANIFEST, _MANIFEST + ".tmp", _RUN_RECORD, _RUN_REC
 
 class _DeviceOpenError(RuntimeError):
     pass
+
+
+def _open_from(backend, options: dict):
+    """`backends.open_device` for the backend the runner already holds, so a run names the options too."""
+    from .backends import _open_from as opener
+    return opener(backend, options)
 
 
 class _RunLock:
