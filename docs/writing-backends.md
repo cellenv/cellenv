@@ -91,7 +91,10 @@ replay has to take the last spike as the end, which cuts off recorded silence, a
 the recording covers fails rather than answering with silence that was never recorded.
 
 Set `device_class` on the backend to the device class it opens, and an option nobody's adapter takes comes
-back naming the ones yours does instead of as a `TypeError`.
+back naming the ones yours does instead of as a `TypeError`. Cellenv never puts an option's value in a
+message, because a failed open is printed, written into the result package and sent on to a server with the
+run's error -- so keep tokens, passwords and keys out of the messages your own adapter raises, and name the
+option instead.
 
 ## Device limits
 
