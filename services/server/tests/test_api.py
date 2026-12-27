@@ -709,3 +709,24 @@ def test_health_counts_the_array_the_run_was_on(client, tmp_path, channel_count,
     assert sample["active_ratio"] == pytest.approx(ratio, abs=0.001)
     # and the device now says what its array held, which its handshake could not
     assert lab.inventory.device(device["id"])["info"]["device_channel_count"] == channel_count
+
+
+def test_a_replay_run_does_not_touch_the_culture_s_record(client, tmp_path):
+    """A recording played back is the recorded device's past, not a look at this culture now."""
+    ids = _two_cultures(client)
+    lab = client.app.state.lab
+    device = lab.inventory.devices()[0]
+    lab.db.update("cultures", "id", ids["C-A"], health=0.9, rest_until=0)
+    out = _finished_run(tmp_path, channel_count=32, active_channels=4)
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["device"]["backend"] = "replay"
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    job = {"id": "job_replay", "culture_id": ids["C-A"], "device_id": device["id"], "template": "baseline"}
+
+    lab.jobs._after_run(job, "COMPLETED", {"active_channels": 4, "mean_rate_hz": 0.2}, out, replayed=True)
+
+    culture = lab.inventory.culture(ids["C-A"])
+    assert culture["health"] == 0.9                       # a quiet recording is not a culture going quiet
+    assert culture["rest_until"] == 0
+    assert lab.inventory.health_history(ids["C-A"]) == []
+    assert "device_channel_count" not in (lab.inventory.device(device["id"])["info"] or {})

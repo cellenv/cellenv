@@ -110,9 +110,13 @@ class Inventory:
         return self.device(d["id"])
 
     def hello(self, device_id: str, msg: dict) -> None:
+        # What a finished run recorded about the array outlives a reconnection: an agent's handshake does
+        # not carry it, and dropping it would send the health score back to its 64 channel guess.
+        known = (self.device(device_id) or {}).get("info") or {}
+        kept = {k: known[k] for k in ("device_channel_count",) if known.get(k)}
         self.db.update("devices", "id", device_id, last_seen=time.time(), agent_version=msg["agent_version"],
                        limits=msg["limits"], templates=msg["templates"],
-                       info={"backend": msg["backend"], "device_kind": msg["device_kind"],
+                       info={**kept, "backend": msg["backend"], "device_kind": msg["device_kind"],
                              "channel_count": msg["channel_count"], "protocol": msg["protocol"],
                              # An agent from before this existed sends nothing here, and still connects.
                              "environment": msg.get("environment")})

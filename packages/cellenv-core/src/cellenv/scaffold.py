@@ -205,8 +205,12 @@ class {cls}Device:
         return None
 
     def info(self) -> dict:
-        """Model, firmware and serial. This goes into every result manifest."""
-        return {{"backend": "{entry_id}", "options": self.options}}
+        """Model, firmware and serial. This goes into every result manifest.
+
+        Never put an option's value in here. The manifest is written into the result package, shared, and
+        sent on to a server, and options carry tokens, passwords and host names. Name what you must."""
+        return {{"backend": "{entry_id}", "channel_count": self.channel_count,
+                "options": sorted(self.options)}}
 
     def close(self) -> None:
         """Always leave the device safe: stimulation off, session released."""

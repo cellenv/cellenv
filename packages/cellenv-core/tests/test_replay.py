@@ -1,6 +1,7 @@
 """The replay adapter: a recording handed back as a device."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -339,3 +340,13 @@ def test_a_device_option_that_is_a_secret_is_not_printed_or_written_down(tmp_pat
     for f in (tmp_path / "runs").rglob("*"):
         if f.is_file():
             assert secret not in f.read_text(errors="replace"), f
+
+
+def test_a_result_says_which_recording_it_came_from_and_not_where_it_sat(tmp_path):
+    """A result package is made to be shared, and a path carries whoever's home directory it was in."""
+    path, _, _ = _recording(tmp_path)
+    rep = ReplayDevice(path)
+    info = rep.info()
+    assert info["source"] == "spikes.npz" and str(tmp_path) not in json.dumps(info)
+    assert info["source_sha256"] == hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    assert str(tmp_path) not in json.dumps(rep.spec().as_dict())   # nor in the notes

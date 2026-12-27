@@ -264,6 +264,14 @@ class Jobs:
         study = self.studies.get(req["study"])
         if study is None:
             raise JobError(404, f"no such study {req['study']!r}")
+        # A preregistered arm is a number of runs on a culture, and a replay delivers nothing to one and
+        # observes nothing of it: filling an arm from a recording would count yesterday's data twice.
+        device = self.inv.device(req.get("device") or "sim-01")
+        if device is not None and (device.get("info") or {}).get("backend") == "replay":
+            why = (f"device {device['name']} replays a recording, and a study arm is runs on a culture; "
+                   "re-analyse a recording as a run of its own, outside the study")
+            self.studies.refused(study, why, "REPLAY_DEVICE")
+            raise JobError(409, why, {"code": "REPLAY_DEVICE"})
         try:
             plan = self.studies.plan(study, req.get("arm"), req)
         except StudyError as e:
@@ -626,9 +634,13 @@ class Jobs:
                 missing = unknown_key(entries[bad], keys) if keys and bad < len(entries) else None
                 state, code, error = "FAILED", "AUDIT_BROKEN", f"AUDIT_BROKEN: per-pulse audit chain breaks at seq {bad}" + (
                     f": signed with key {missing}, which is not in CELLENV_AUDIT_VERIFY_KEYS" if missing else "")
+        # A replay hands back a recording: nothing was observed of the culture now and nothing was
+        # delivered to it, so what the windows say is the recorded device's past and not this culture's
+        # present. It must not move the culture's health, its rest, or a hold on a template.
+        replayed = (manifest.get("device") or {}).get("backend") == "replay"
         # 3. the activity it left behind, before the job ends and the next one on this culture can start
         drop = None
-        if state == "COMPLETED":
+        if state == "COMPLETED" and not replayed:
             try:
                 pre, post = (self._baseline(out / f"baseline_{when}.json") for when in ("pre", "post"))
                 drop = activity_drop(pre, post)
@@ -652,7 +664,7 @@ class Jobs:
                           f"{state.lower()}, manifest saved" + (f" ({error[:120]})" if error else ""),
                           job_id=job_id, culture_id=job["culture_id"], code=code, audit_head=head,
                           charge_nc=round(charge, 3), denied_pulses=(manifest.get("safety") or {}).get("denied"))
-        self._after_run(job, state, summary, out)
+        self._after_run(job, state, summary, out, replayed=replayed)
         return True
 
     @staticmethod
@@ -664,14 +676,19 @@ class Jobs:
         try:
             manifest = self._baseline(out / "manifest.json") or {}
             count = int((manifest.get("device") or {}).get("channel_count") or 0)
-        except (OSError, TypeError, ValueError, json.JSONDecodeError):
-            return None
+        except (OSError, AttributeError, TypeError, ValueError, OverflowError, json.JSONDecodeError):
+            return None                      # somebody else's adapter wrote it; it is not ours to trust
         return count if count > 0 else None
 
-    def _after_run(self, job: dict, state: str, summary: dict | None, out: Path) -> None:
+    def _after_run(self, job: dict, state: str, summary: dict | None, out: Path,
+                   replayed: bool = False) -> None:
         cul = self.inv.culture(job["culture_id"])
         dev = self.inv.device(job["device_id"])
         if cul is None or dev is None:
+            return
+        if replayed:
+            # See the note where `replayed` is read: a recording played back is not a look at the culture,
+            # so its health, its rest and its holds are left exactly as they were.
             return
         if dev["kind"] != "sim":
             self.db.update("cultures", "id", cul["id"], rest_until=time.time() + self.s.rest_s_hardware)

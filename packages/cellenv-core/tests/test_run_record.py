@@ -242,3 +242,19 @@ def test_cli_refuses_health_given_as_a_percentage(tmp_path, capsys):
     assert main(["run", "baseline", "--health", "50", "--out", str(tmp_path)]) == 2
     assert "between 0 and 1" in capsys.readouterr().err
     assert os.listdir(tmp_path) == []
+
+
+def test_the_manifest_says_how_many_channels_the_device_had(tmp_path):
+    """Not every adapter's info() mentions it, and the share of an array that is alive needs it."""
+    class Quiet(SimDevice):
+        def __init__(self, **kw):
+            super().__init__(**{**kw, "layout": "probe-32"})
+
+        def info(self) -> dict:
+            return {"backend": "quiet"}          # an adapter that says nothing about its array
+
+    r = LocalRunner(On(Quiet), str(tmp_path))
+    job = r.submit(REGISTRY["baseline"], duration_s=0.2, baseline_s=0)
+    r.run_one(job)
+    manifest = json.loads((Path(job.output_dir) / "manifest.json").read_text())
+    assert manifest["device"] == {"backend": "quiet", "channel_count": 32}

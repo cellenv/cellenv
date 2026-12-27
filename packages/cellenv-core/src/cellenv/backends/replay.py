@@ -13,6 +13,7 @@ with the reason, which is the honest answer.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import zipfile
 from pathlib import Path
@@ -69,6 +70,7 @@ class ReplayDevice:
                 raise NotARecording(f"channel_count is a whole number of channels, and {channel_count!r} is "
                                     "not one") from None
         self.path, data = _load(Path(path))
+        self.digest = _digest(self.path)
         self.spike_t: np.ndarray = data["spike_t"]
         self.spike_ch: np.ndarray = data["spike_ch"]
         self.stim_t: np.ndarray = data["stim_t"]
@@ -169,7 +171,11 @@ class ReplayDevice:
         return out
 
     def info(self) -> dict:
-        return {"backend": "replay", "model": self.model, "source": str(self.path),
+        # The file's name and the digest of its bytes, not where it sat: a result package is made to be
+        # shared, and a path carries whoever's home directory it was read from. The digest is what another
+        # lab can check a recording against anyway.
+        return {"backend": "replay", "model": self.model, "source": self.path.name,
+                "source_sha256": self.digest,
                 "channel_count": self.channel_count, "simulated": self.is_simulated,
                 "recorded_s": round(self.end_s - self.start_s, 6),
                 "recorded_span_known": self.spans_recorded, "allow_short": self.allow_short,
@@ -211,6 +217,15 @@ class ReplayDevice:
 
     def close(self) -> None:
         pass
+
+
+def _digest(path: Path) -> str:
+    """sha256 of the recording, so a result says which recording it came from without saying where."""
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def _load(path: Path) -> tuple[Path, dict]:
