@@ -242,15 +242,16 @@ def test_a_device_whose_answers_are_numpy_numbers_still_connects(tmp_path):
 
     class Arrayish(SimDevice):
         def info(self):
-            return {**super().info(), "firmware": np.int64(2), "layout": np.str_("hex-61"),
-                    "adapter_version": np.float64(0.3)}
+            return {**super().info(), "layout": np.str_("hex-61"),
+                    "adapter_version": np.float64(0.3), "firmware": (np.int64(1), 2)}
 
     a, _ = make_agent(tmp_path)
     a.backend = On(Arrayish)
 
     said = a.hello()["device"]
 
-    assert said["firmware"] == 2 and said["layout"] == "hex-61" and said["adapter_version"] == 0.3
+    assert said["layout"] == "hex-61" and said["adapter_version"] == 0.3
+    assert said["firmware"] == [1, 2], "a sequence keeps its parts, so the gateway can compare them"
     assert json.dumps(said), "the whole answer has to fit on the wire"
 
 
@@ -271,6 +272,35 @@ def test_a_device_that_takes_too_long_to_describe_itself_does_not_hold_the_hands
     said = a.describe_device(timeout_s=0.2)
 
     assert said is None and time.perf_counter() - t0 < 2
+
+
+def test_a_run_waits_for_the_handshake_to_let_go_of_the_device(tmp_path):
+    """The read keeps the device open after the agent has stopped waiting for it, so a run assigned in that
+    window opened the same device a second time: an adapter that allows one session refused it outright."""
+    from cellenv.backends.sim import SimDevice
+
+    opened, closed = [], []
+
+    class OneAtATime(SimDevice):
+        def __init__(self, **options):
+            if opened and len(opened) != len(closed):
+                raise RuntimeError("device is already open")
+            opened.append(1)
+            super().__init__(**options)
+            time.sleep(0.4)
+
+        def close(self):
+            closed.append(1)
+            super().close()
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(OneAtATime)
+
+    assert a.describe_device(timeout_s=0.05) is None, "the agent connects without waiting it out"
+    a.await_device()                                  # what a run does before it opens the device
+
+    assert len(opened) == len(closed) == 1, "the read has let go by the time a run opens the device"
+    OneAtATime()                                      # so the next open does not raise
 
 
 def test_a_device_that_will_not_open_at_handshake_still_connects(tmp_path):

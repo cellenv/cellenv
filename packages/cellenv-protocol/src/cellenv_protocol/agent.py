@@ -60,6 +60,8 @@ def _wire(value):
         return int(value)
     if isinstance(value, Real):
         return float(value)
+    if isinstance(value, (list, tuple)):
+        return [_wire(v) for v in value]    # a firmware given as (1, 2) has to reach the gateway as [1, 2]
     return str(value)
 
 
@@ -122,6 +124,7 @@ class Agent:
         self._stop = threading.Event()
         self._current: dict | None = None        # {"run_id", "cancel": Event, "lease_until"}
         self.device_id: str | None = None
+        self._describing: threading.Thread | None = None   # a handshake's read of the device, while it runs
         self.heartbeat_s = 5.0
 
     # ---------- connection ----------
@@ -177,12 +180,28 @@ class Agent:
                 log.warning("could not read the device's own description at handshake", exc_info=True)
 
         worker = threading.Thread(target=read, name="cellenv-describe-device", daemon=True)
+        self._describing = worker
         worker.start()
         worker.join(timeout_s)
         if worker.is_alive():
             log.warning("the device did not describe itself within %ss; connecting without it", timeout_s)
             return None
         return answer.get("said")
+
+    def await_device(self) -> None:
+        """Wait for a handshake's read of the device to let go of it.
+
+        The read opens the device, and the agent stops waiting for it after `DESCRIBE_TIMEOUT_S` so that a
+        slow adapter does not keep the device offline. The read goes on, though, and it still holds the
+        device: a run assigned in that window would open the same device a second time, which an adapter
+        that allows one session at a time refuses outright, and one that allows two would have the read
+        close the device under the run. So a run waits here for the read to finish first.
+        """
+        worker = self._describing
+        if worker is not None and worker.is_alive():
+            log.info("waiting for the device to finish describing itself before this run opens it")
+            worker.join()
+        self._describing = None
 
     def hello(self) -> dict:
         p = self.cfg.device_policy
@@ -335,6 +354,7 @@ class Agent:
             self.send(make("reject", run_id=run_id, code="TEMPLATE_MISMATCH",
                            reason=f"agent has {a['template']}@{have}, asked for @{a['version']}"))
             return None
+        self.await_device()
         try:
             policy = self.cfg.device_policy.intersect(Policy.from_dict(a["policy"]))
             runner = LocalRunner(self.backend, out_root=str(self.runs_dir), device_options=self.cfg.device_options,

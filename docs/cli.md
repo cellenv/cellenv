@@ -182,7 +182,10 @@ What the device says it is comes from the device: an agent opens it at each hand
 firmware, model and adapter version, and sends them with its `hello` (never while a run is on; an adapter
 that will not open, or that takes more than ten seconds, leaves the last answer in place and the device
 connects anyway). An array rewired while the agent stays connected is therefore seen at its next handshake,
-not the moment it is rewired. The adapter's version is the adapter's own and
+not the moment it is rewired, and a run assigned while that read is still going waits for it to let go of
+the device rather than opening it twice. A closed loop refused for a round trip longer than its own
+decision interval answers `LOOP_TOO_SLOW`, not `VALIDATION_REQUIRED`: that device has a validation, and
+taking it again will not make it faster. The adapter's version is the adapter's own and
 is not compared with the agent's. The policy side of the comparison is the device and lab layers the
 validation ran under; the template's own envelope belongs to the run being submitted, not to the device.
 A closed loop is compared once more, against the measured round trip: a run that decides every `window_ms`

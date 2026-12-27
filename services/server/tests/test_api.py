@@ -872,6 +872,20 @@ def test_a_validation_stops_standing_when_the_lab_lowers_a_limit(client):
     assert (r.json().get("detail") or {}).get("code") == "VALIDATION_REQUIRED"
 
 
+def test_a_firmware_the_adapter_spells_differently_is_still_the_same_firmware(client):
+    """The record holds what the adapter returned and the handshake what the wire could carry, so a
+    firmware of (1, 2) reached the two sides as a list and as its own text. Comparing them as written
+    refused every run on a device that had just passed."""
+    dev = _hardware(client, "rig-7")
+    _passing_validation(client, dev["id"], firmware=[1, 2])
+    lab = client.app.state.lab
+    lab.db.update("devices", "id", dev["id"],
+                  info={**(dev["info"] or {}), "firmware": "(1, 2)", "layout": "mea-60"})
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is not None
+    assert submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]}).status_code == 202
+
+
 def test_a_validation_is_not_a_run_under_a_study(client):
     """A check on the device is not preregistered and does not count towards an arm."""
     dev = _hardware(client, "rig-2")
@@ -895,6 +909,9 @@ def test_a_closed_loop_needs_a_round_trip_that_keeps_up_with_it(client):
     _passing_validation(client, dev["id"], round_trip_p99=250.0)   # slower than the window
     r = submit(client, loop)
     assert r.status_code == 409 and "would run late" in r.json()["detail"]["message"]
+    # Its own code: this device has a validation and it passed, and validating it again will not make it
+    # faster, so an operator is told to lengthen the window instead.
+    assert r.json()["detail"]["code"] == "LOOP_TOO_SLOW"
 
     lab.db.execute("DELETE FROM jobs")
     _passing_validation(client, dev["id"], round_trip_p99=12.0)

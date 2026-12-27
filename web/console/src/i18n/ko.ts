@@ -36,6 +36,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   REAL_ACCESS: { text: '아직 실제 장비를 사용할 수 없습니다.', fix: '시뮬레이터로 먼저 실행하거나 접근 신청 상태를 확인하세요.' },
   QUOTA_EXCEEDED: { text: '이번 달 사용 한도에 도달했습니다.', fix: '조직 관리자에게 한도 조정을 요청하세요.', wide: true },
   VALIDATION_REQUIRED: { text: '이 장비에는 지금 쓸 수 있는 검증 기록이 없습니다.', fix: '작업대에서 장비 검증 템플릿을 한 번 돌린 뒤 다시 제출하세요.', wide: true },
+  LOOP_TOO_SLOW: { text: '이 장비의 왕복 시간이 이 실행의 판단 간격보다 깁니다.', fix: '관찰 시간을 늘리거나 더 빠른 장비에서 돌리세요. 다시 검증해도 빨라지지는 않습니다.', wide: true },
   REPLAY_DEVICE: { text: '기록을 되돌리는 장비는 연구의 군에 넣을 수 없습니다.', fix: '재생은 독립 실행으로 돌리고, 군은 실제 장비나 시뮬레이터로 채우세요.' },
   BUSY: { text: '장비가 다른 실행을 하고 있어 대기열로 돌아갔습니다.', fix: '기다리면 차례가 됩니다. 급하면 다른 장비를 고르세요.' },
   NOT_FOUND: { text: '요청한 것을 찾을 수 없습니다.', fix: '목록에서 다시 고르세요. 사이에 지워졌을 수 있습니다.', wide: true },
@@ -66,7 +67,7 @@ export const ITEM: Record<string, string> = {
 }
 export const TEMPLATE_TITLE: Record<string, string> = {
   baseline: '자발 활동 기록', stim_response: '자극-반응', reservoir_features: '리저버 특징 추출',
-  activity_clamp: '활동 유지 (폐루프)',
+  activity_clamp: '활동 유지 (폐루프)', validation: '장비 검증',
 }
 
 export const PARAM: Record<string, string> = {
@@ -74,6 +75,8 @@ export const PARAM: Record<string, string> = {
   window_ms: '반응 관찰 시간', record: '원본 기록 저장', baseline_s: '전후 자발 활동 기록', duration_s: '기록 시간', inputs: '입력 벡터', input_channels: '입력 채널',
   encoding: '입력 변환 방식', threshold: '임계값', max_pulses: '최대 펄스 수', stim_window_ms: '자극 시간', bins: '시간 구간 수', rest_ms: '입력 사이 휴식',
   sense_channels: '감지 채널', target_spikes: '목표 스파이크 수',
+  channel: '검증에 쓸 채널', declared: '선언한 장비 사양', round_trip_n: '왕복 측정 횟수', observe_ms: '한 번 관찰하는 시간',
+  decide_every_ms: '판단 간격', position_um: '필름 구멍 허용 거리', confirmed_by: '확인한 사람', seed: '난수 씨앗',
 }
 
 /** The server describes templates and parameters in English; these replace that text. */
@@ -82,6 +85,7 @@ export const TEMPLATE_ABOUT: Record<string, string> = {
   stim_response: '같은 채널을 반복해서 자극하고, 펄스마다 일정 시간 안에 나온 스파이크를 셉니다.',
   reservoir_features: '입력 벡터를 자극 패턴으로 바꾸어 주고, 입력마다 채널 × 시간 구간의 특징 행렬을 기록합니다.',
   activity_clamp: '감지 채널의 활동이 목표보다 낮아질 때마다 자극해 활동을 일정하게 유지합니다.',
+  validation: '장비가 선언한 사양대로인지, 한도를 넘는 펄스를 거절하는지, 한 번의 왕복에 얼마나 걸리는지를 재고 기록으로 남깁니다. 실제 장비는 이 기록이 있어야 실험을 돌릴 수 있습니다.',
 }
 export const PARAM_ABOUT: Record<string, string> = {
   record: '스파이크와 자극을 파일로 저장', baseline_s: '실행 앞뒤로 기록하는 시간', sense_channels: '스파이크를 셀 채널',

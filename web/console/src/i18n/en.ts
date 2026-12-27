@@ -36,6 +36,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   REAL_ACCESS: { text: 'Real devices are not available to you yet.', fix: 'Run on the simulator first, or check your access request.' },
   QUOTA_EXCEEDED: { text: 'The monthly quota has been reached.', fix: 'Ask your organization admin to raise it.', wide: true },
   VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands.', fix: 'Run the device validation template once from the Workbench, then submit again.', wide: true },
+  LOOP_TOO_SLOW: { text: 'This device answers more slowly than this run decides.', fix: 'Lengthen the window, or run it on a faster device. Validating it again will not make it faster.', wide: true },
   REPLAY_DEVICE: { text: 'A device that replays a recording cannot fill a study arm.', fix: 'Run the replay on its own, and fill the arm from a real device or the simulator.' },
   BUSY: { text: 'The device is busy with another run, so this one went back to the queue.', fix: 'Wait for its turn, or pick another device.' },
   NOT_FOUND: { text: 'What you asked for is not there.', fix: 'Pick it from the list again; it may have been deleted meanwhile.', wide: true },
@@ -66,7 +67,7 @@ export const ITEM: Record<string, string> = {
 }
 export const TEMPLATE_TITLE: Record<string, string> = {
   baseline: 'Spontaneous activity', stim_response: 'Stimulus response', reservoir_features: 'Reservoir features',
-  activity_clamp: 'Activity clamp (closed loop)',
+  activity_clamp: 'Activity clamp (closed loop)', validation: 'Device validation',
 }
 
 export const PARAM: Record<string, string> = {
@@ -74,6 +75,9 @@ export const PARAM: Record<string, string> = {
   window_ms: 'Response window', record: 'Save raw recording', baseline_s: 'Baseline before and after', duration_s: 'Recording time', inputs: 'Input vectors', input_channels: 'Input channels',
   encoding: 'Encoding', threshold: 'Threshold', max_pulses: 'Max pulses', stim_window_ms: 'Stimulation window', bins: 'Time bins', rest_ms: 'Rest',
   sense_channels: 'Sense channels', target_spikes: 'Target spikes per window',
+  channel: 'Channel to check on', declared: 'Declared device spec', round_trip_n: 'Round-trip repeats',
+  observe_ms: 'One observation', decide_every_ms: 'Decision interval', position_um: 'Hole-to-electrode limit',
+  confirmed_by: 'Confirmed by', seed: 'Random seed',
 }
 
 /** Empty here: the server's own descriptions are already in English. */

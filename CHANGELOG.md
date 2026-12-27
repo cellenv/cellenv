@@ -47,7 +47,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   and adapter version at each handshake and sends them with its `hello`, so an array rewired between two
   sessions is seen before the next run rather than after it; it is never read while a run is on, an adapter
   that will not open or that takes more than ten seconds leaves the last answer in place, and a value a
-  numpy array hands over is sent as the plain number or text it is. A closed loop is compared once more against
+  numpy array hands over is sent as the plain number or text it is. A run assigned while that read is
+  still going waits for it to let go of the device instead of opening the same device twice, and the two
+  sides of the comparison are read the same way, so a firmware the adapter spells `(1, 2)` and the record
+  holds as `[1, 2]` is still the same firmware. A closed loop refused for a round trip longer than its own
+  decision interval now answers `LOOP_TOO_SLOW` rather than `VALIDATION_REQUIRED`: that device has a
+  validation, and taking it again will not make it faster. A closed loop is compared once more against
   the measured round trip: a run that decides every `window_ms` is refused when 99% of the turns measured
   on that device took longer than one turn has. The validation runs the same in a process of its own, which
   is how an agent runs templates by default: the policy in force, the charge the guard has let through and

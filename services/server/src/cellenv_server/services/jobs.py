@@ -54,6 +54,25 @@ FIXABLE = {"AMPLITUDE": "amplitude_ua", "WIDTH": "width_us", "RATE": "iti_s", "C
            "RUN_BUDGET": "trials"}
 
 
+def _same_answer(was, now) -> bool:
+    """Whether a device is still answering what it answered when it was validated.
+
+    The two sides come by different roads: the record holds what the adapter returned, and the handshake
+    holds what the agent could put on the wire. A firmware of 2 and one of "2", or (1, 2) and [1, 2] and
+    "(1, 2)", are the same device saying the same thing, and a record that stops standing over the road it
+    travelled is a device nobody can run on. Anything past that -- a different array, a new firmware -- is
+    a real difference and the record stops standing, which is the point of comparing at all.
+    """
+    def flat(value) -> str:
+        if isinstance(value, (list, tuple)):
+            return ",".join(flat(v) for v in value)
+        if isinstance(value, float):
+            return f"{value:g}"
+        return ",".join(part.strip(" '\"") for part in str(value).strip("()[] ").split(","))
+
+    return flat(was) == flat(now)
+
+
 def _device_of(manifest: dict) -> dict:
     """What a result package says about its device, as a dict.
 
@@ -331,7 +350,7 @@ class Jobs:
                                      ("adapter_version", info.get("adapter_version")),
                                      ("firmware", info.get("firmware")),
                                      ("model", info.get("model"))):
-                if was.get(field) and now_value and was[field] != now_value:
+                if was.get(field) and now_value and not _same_answer(was[field], now_value):
                     break
             else:
                 files = ((row["manifest"] if isinstance(row["manifest"], dict) else {}).get("files")) or []
@@ -391,10 +410,12 @@ class Jobs:
                                     f"{device['name']} did not measure the round trip; validate it again",
                                {"code": "VALIDATION_REQUIRED"})
             if float(p99) > float(wanted):
+                # A code of its own: the device has a validation and it passed. What it does not have is a
+                # round trip short enough for this loop, and validating it again does not make it faster.
                 raise JobError(409, f"this run decides every {wanted:g} ms and 99% of the turns measured on "
                                     f"{device['name']} took up to {float(p99):g} ms, so the loop would run "
-                                    "late; validate it again or lengthen the window",
-                               {"code": "VALIDATION_REQUIRED"})
+                                    "late; lengthen the window or run it on a faster device",
+                               {"code": "LOOP_TOO_SLOW"})
         return record
 
     @staticmethod
