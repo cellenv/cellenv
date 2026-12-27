@@ -34,6 +34,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   package and sent on with the run's error. The simulator checks its numbers when it opens, so a value that
   is not one names the option it came from.
 
+- **A device is checked by a run, not only at the bench.** The `validation` template measures the device
+  against the spec the lab declared, asks the guard for three pulses that break its limits, times five
+  hundred turns of a loop without stimulating, and compares stimulus trials with sham trials on the same
+  channel -- through the same queue, the same guard, the same daily charge budget and the same audit chain
+  as any other run. The result package carries `validation.json`: every item with its repeats, median and
+  quartiles, and no p-values, because a check answers in measurements and not in significance. If the
+  device or its limits fail, the culture is not stimulated at all. A lab server now refuses a run on a real
+  device that has no validation record that still stands (`VALIDATION_REQUIRED`, off with
+  `CELLENV_REQUIRE_VALIDATION=false`); a simulator needs none, and a record stands until the array, the
+  adapter, the firmware or the policy changes.
+
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`
   prints that and `--save` writes it out; `cellenv backend check <name> --declared device.json` opens the

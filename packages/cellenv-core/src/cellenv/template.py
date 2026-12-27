@@ -7,7 +7,7 @@ from typing import ClassVar, Generic, TypeVar
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
-from .device import Device, SpikeWindow, merge_windows
+from .device import Device, DeviceSpec, SpikeWindow, merge_windows, spec_of
 from .envelope import Envelope, Guard, Pulse
 
 
@@ -64,6 +64,13 @@ class GuardedDevice:
 
     def info(self) -> dict:
         return self._device.info()
+
+    def spec(self) -> DeviceSpec:
+        """The device's own spec, read from the device and not from this wrapper.
+
+        Without this, `spec_of` would fall back to listing the calls this wrapper happens to define, which
+        says what a template can reach and not what the adapter implements."""
+        return spec_of(self._device)
 
     def close(self) -> None:
         raise RuntimeError("the runner closes the device when the run ends; a template must not")

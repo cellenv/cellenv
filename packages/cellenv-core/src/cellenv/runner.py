@@ -265,6 +265,9 @@ class LocalRunner:
 _MANIFEST = "manifest.json"
 _RUN_RECORD = "run.json"             # in the folder while a run is unfinished, and only then
 _LOCK = "run.lock"
+_VALIDATION_SPEC = "cellenv-validation/1"
+"""The summary shape that is also written as `validation.json`. Kept as a string rather than imported from
+the template, so a package whose validation template was replaced still reads and writes the same file."""
 _NOT_ARTIFACTS = frozenset({_MANIFEST, _MANIFEST + ".tmp", _RUN_RECORD, _RUN_RECORD + ".tmp", _LOCK})
 
 
@@ -347,6 +350,10 @@ def _write_package(out: Path, record: dict, state: JobState, error: str | None, 
                    summary: dict | None, pre: dict | None, post: dict | None, ended_at: float) -> dict:
     """The rest of the package around an audit log that is already in the folder, manifest last."""
     _write_json(out / "cellenv_result.json", {"state": state.value, "error": error, "summary": summary})
+    # A validation's summary is its record, and it is written out as a file of its own: a later run's
+    # manifest points at it by job id and digest, which only works if it is one file with one hash.
+    if isinstance(summary, dict) and summary.get("spec") == _VALIDATION_SPEC:
+        _write_json(out / "validation.json", summary)
     _write_json(out / "baseline_pre.json", pre)
     _write_json(out / "baseline_post.json", post)
     stims = {e["seq"]: e for e in entries if e["kind"] == "stim"}

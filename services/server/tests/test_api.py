@@ -52,7 +52,7 @@ def test_probes_me_and_catalog(client):
     me = client.get("/api/v1/me").json()
     assert me["role"] == "admin" and "submit" in me["can"]
     cat = {t["id"]: t for t in client.get("/api/v1/templates").json()}
-    assert set(cat) == {"baseline", "stim_response", "reservoir_features", "activity_clamp"}
+    assert set(cat) == {"baseline", "stim_response", "reservoir_features", "activity_clamp", "validation"}
     assert cat["stim_response"]["title"] and "params" in cat["stim_response"]
     devs = client.get("/api/v1/devices").json()
     assert devs[0]["name"] == "sim-01" and devs[0]["status"] == "online"
@@ -746,3 +746,75 @@ def test_a_replay_run_does_not_touch_the_culture_s_record(client, tmp_path):
     assert culture["rest_until"] == 0
     assert lab.inventory.health_history(ids["C-A"]) == []
     assert "device_channel_count" not in (lab.inventory.device(device["id"])["info"] or {})
+
+
+def _hardware(client, name="rig-1"):
+    """A registered hardware device with a culture on it, as a lab would have before its first run."""
+    r = client.post("/api/v1/devices", json={"name": name, "kind": "mea"})
+    assert r.status_code == 201, r.text
+    body = r.json()
+    dev = body.get("device", body)
+    lab = client.app.state.lab
+    lab.inventory.add_culture(f"{name}-A", dev["id"], None, None, None)
+    lab.db.update("devices", "id", dev["id"], agent_version="1.0.0",
+                  info={"backend": "rig", "device_kind": "mea", "channel_count": 64, "layout": "mea-60"})
+    return lab.inventory.device(dev["id"])
+
+
+def _passing_validation(client, device_id: str, **over) -> str:
+    """A finished validation run on that device, as the template leaves one."""
+    lab = client.app.state.lab
+    jid = f"job_val_{device_id[-6:]}"
+    record = {"spec": "cellenv-validation/1", "verdict": "pass",
+              "device": {"backend": "rig", "layout": "mea-60", "adapter_version": "1.0.0", "firmware": None,
+                         **over},
+              "items": [{"id": i, "gate": True, "verdict": "pass"} for i in
+                        ("device_spec", "limits", "round_trip")]}
+    cul = lab.inventory.cultures(device_id)[0]
+    lab.db.insert("jobs", {"id": jid, "template": "validation", "template_version": "1.0.0", "params": {},
+                           "device_id": device_id, "culture_id": cul["id"], "project": None,
+                           "state": "COMPLETED", "code": None, "error": None, "policy": None,
+                           "created_by": "usr_test", "idempotency_key": jid, "simulated": 0,
+                           "estimate_s": None, "charge_nc": 0, "progress": None, "cancel_requested": 0,
+                           "lease_until": None, "output_dir": None, "summary": record, "manifest": None,
+                           "created_at": time.time(), "assigned_at": None, "acked_at": None,
+                           "started_at": None, "ended_at": time.time(), "updated_at": time.time()})
+    return jid
+
+
+def test_a_real_device_with_no_validation_is_refused(client):
+    dev = _hardware(client)
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert r.status_code == 409
+    assert (r.json().get("detail") or {}).get("code") == "VALIDATION_REQUIRED"
+    # the check itself is the one thing that may run on an unchecked device
+    assert submit(client, {"template": "validation", "params": {"round_trip_n": 5, "trials": 0},
+                           "device": dev["id"]}).status_code == 202
+
+
+def test_a_passing_validation_lets_a_run_through_and_is_named_in_its_provenance(client):
+    dev = _hardware(client)
+    jid = _passing_validation(client, dev["id"])
+
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+
+    assert r.status_code == 202, r.text
+    lab = client.app.state.lab
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"]))["job_id"] == jid
+
+
+def test_a_validation_stops_standing_when_the_device_changes(client):
+    dev = _hardware(client)
+    _passing_validation(client, dev["id"], layout="hex-61")      # measured on another array
+
+    lab = client.app.state.lab
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is None
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert (r.json().get("detail") or {}).get("code") == "VALIDATION_REQUIRED"
+
+
+def test_a_validation_is_not_a_run_under_a_study(client):
+    """A check on the device is not preregistered and does not count towards an arm."""
+    dev = _hardware(client, "rig-2")
+    r = submit(client, {"template": "validation", "study": "study_whatever", "device": dev["id"]})
+    assert r.status_code == 400 and "not a run under a study" in r.json()["detail"]["message"]

@@ -1469,6 +1469,10 @@
          "duration_s"
         ]
        },
+       "spec": {
+        "kind": "method",
+        "params": []
+       },
        "start_recording": {
         "kind": "method",
         "params": [

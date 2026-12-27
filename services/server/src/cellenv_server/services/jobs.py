@@ -67,6 +67,18 @@ def _device_of(manifest: dict) -> dict:
     return device if isinstance(device, dict) else {}
 
 
+VALIDATION_SPEC = "cellenv-validation/1"
+"""The shape of a validation record, as the template writes it into `validation.json`."""
+VALIDATION_TEMPLATE = "validation"
+"""The template whose record says a device is inside its spec. A run of it is a check, not an experiment:
+it is never part of a study and never counts towards an arm."""
+
+
+def purpose_of(template: str) -> str:
+    """What a job is for. Derived from the template, so no record can disagree with what actually ran."""
+    return "validation" if template == VALIDATION_TEMPLATE else "run"
+
+
 class JobError(ValueError):
     def __init__(self, status: int, message: str, detail: Any = None):
         super().__init__(message)
@@ -274,6 +286,9 @@ class Jobs:
             if req.get("arm"):
                 raise JobError(400, "arm is only for a run under a study")
             return req, None
+        if purpose_of(req.get("template") or "") == "validation":
+            raise JobError(400, "a validation is a check on the device, not a run under a study; submit it "
+                                "on its own and the runs of the study will point at its record")
         study = self.studies.get(req["study"])
         if study is None:
             raise JobError(404, f"no such study {req['study']!r}")
@@ -292,6 +307,56 @@ class Jobs:
             raise JobError(e.status, str(e), {"code": e.code} if e.code else None) from None
         return {**req, "template": plan["template"], "params": plan["params"]}, plan
 
+    def validation_for(self, device: dict) -> dict | None:
+        """The newest validation record that still stands for this device, or None.
+
+        A record stands while the device answers with the same spec it was taken against and the policy it
+        was taken under is the one in force: an adapter or a firmware that changed, an array that changed,
+        or a different policy are all reasons the measurements no longer describe the device in front of
+        us. Nothing expires with time -- how old it is is shown instead, which is the lab's call to make.
+        """
+        rows = self.db.all(
+            "SELECT id, summary, ended_at, policy, manifest FROM jobs WHERE device_id=? AND template=?"
+            " AND state=? ORDER BY ended_at DESC LIMIT 20",
+            (device["id"], VALIDATION_TEMPLATE, "COMPLETED"))
+        info = device.get("info") or {}
+        for row in rows:
+            record = row["summary"] if isinstance(row["summary"], dict) else {}
+            if record.get("spec") != VALIDATION_SPEC or record.get("verdict") != "pass":
+                continue
+            was = record.get("device") or {}
+            for field, now_value in (("layout", info.get("layout")),
+                                     ("adapter_version", device.get("agent_version")),
+                                     ("firmware", info.get("firmware"))):
+                if was.get(field) and now_value and was[field] != now_value:
+                    break
+            else:
+                files = ((row["manifest"] if isinstance(row["manifest"], dict) else {}).get("files")) or []
+                digest = next((f.get("sha256") for f in files if f.get("name") == "validation.json"), None)
+                return {"job_id": row["id"], "verdict": "pass", "measured_at": row["ended_at"],
+                        "digest": digest,
+                        "items": [i["id"] for i in (record.get("items") or []) if i.get("gate")]}
+        return None
+
+    def _needs_validation(self, req: dict, device: dict) -> dict | None:
+        """A real device may only be run on once it has a validation record that stands.
+
+        A simulator needs none: there is no wiring to be wrong about. A validation run is the check
+        itself, so it is not held behind one, and neither is a replay, which delivers nothing and observes
+        nothing of a culture.
+        """
+        if device.get("kind") == "sim" or purpose_of(req.get("template") or "") == "validation":
+            return None
+        if (device.get("info") or {}).get("backend") == "replay":
+            return None
+        if not self.s.require_validation:
+            return None
+        record = self.validation_for(device)
+        if record is None:
+            raise JobError(409, f"device {device['name']} has no validation that still stands; run the "
+                                "validation template on it first", {"code": "VALIDATION_REQUIRED"})
+        return record
+
     def submit(self, user: dict, req: dict, idempotency_key: str) -> dict:
         if not can(user, "submit"):
             raise JobError(403, "your role cannot submit experiments")
@@ -305,6 +370,10 @@ class Jobs:
         site = layers[0].policy
         for l in layers[1:]:
             site = site.intersect(l.policy)
+        # Refuses here, before the job exists: a run on a device nobody has checked is not queued and
+        # then rejected, it is never accepted. Which record it ran under is read again at assignment.
+        self._needs_validation({**req, "template": v["template"]["id"]},
+                               self.inv.device(v["device"]["id"]) or {})
         now = time.time()
         jid = new_id("job")
         allowed = v["allowed"]
@@ -503,6 +572,7 @@ class Jobs:
         """What research analysis needs on every run, fixed at assignment."""
         plated = cul.get("plated_at")
         info = dev.get("info") or {}
+        validation = None if dev.get("kind") == "sim" else self.validation_for(dev)
         return {
             "culture": {"id": cul["id"], "label": cul["label"], "health": cul["health"],
                         "div_days": round((now - plated) / 86400, 2) if plated else None,
@@ -513,6 +583,10 @@ class Jobs:
                        "backend": info.get("backend"), "agent_version": dev.get("agent_version")},
             "template": {"id": job["template"], "version": job["template_version"]},
             "policy_digest": (job.get("policy") or {}).get("digest"),
+            "purpose": purpose_of(job["template"]),
+            # Which check says this device was inside its spec, read as the run is assigned: a reader of
+            # the run can go to that job and see the measurements for themselves.
+            **({"validation": validation} if validation else {}),
             **({"study": {"id": job["study_id"], "arm": job["arm"],
                           "digest": (self.studies.get(job["study_id"]) or {}).get("digest")}}
                if job.get("study_id") else {}),
