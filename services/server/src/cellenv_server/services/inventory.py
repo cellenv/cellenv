@@ -114,6 +114,15 @@ class Inventory:
         # not carry it, and dropping it would send the health score back to its 64 channel guess.
         known = (self.device(device_id) or {}).get("info") or {}
         kept = {k: known[k] for k in ("device_channel_count",) if known.get(k)}
+        # What the device says it is, as the agent read it from the device at handshake. A validation record
+        # stands only against the same array, firmware and adapter, so this is what a submission compares it
+        # with. An agent that could not read it, or one from before it was sent, leaves the last answer in
+        # place: what nobody has read is not a change.
+        said = msg.get("device") or {}
+        for field in ("layout", "firmware", "adapter_version", "model"):
+            value = said.get(field) if said.get(field) else known.get(field)
+            if value:
+                kept[field] = value
         self.db.update("devices", "id", device_id, last_seen=time.time(), agent_version=msg["agent_version"],
                        limits=msg["limits"], templates=msg["templates"],
                        info={**kept, "backend": msg["backend"], "device_kind": msg["device_kind"],

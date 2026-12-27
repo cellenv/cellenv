@@ -29,6 +29,9 @@ def server(tmp_path, request):
     port = free_port()
     s = Settings(data_dir=tmp_path / "data", policy_file=ROOT / "examples/policies/lab-policy.example.json",
                  log_format="text", port=port, heartbeat_s=0.5, rest_s_hardware=0,
+                 # These are about the agent protocol, not about what a lab may run: a hardware device
+                 # here has no validation record, and one test in this file is about that refusal.
+                 require_validation=False,
                  **getattr(request, "param", {}))
     srv = uvicorn.Server(uvicorn.Config(create_app(s), host="127.0.0.1", port=port, log_level="warning"))
     t = threading.Thread(target=srv.run, daemon=True)
@@ -156,7 +159,8 @@ def test_offline_device_gets_no_work(server):
 def test_a_job_waits_until_its_agent_has_that_template_version(tmp_path):
     """Assigned to an agent with another version, it would run a different protocol under the same name."""
     from fastapi.testclient import TestClient
-    with TestClient(create_app(Settings(data_dir=tmp_path / "data", log_format="text"))) as c:
+    with TestClient(create_app(Settings(data_dir=tmp_path / "data", log_format="text",
+                                       require_validation=False))) as c:
         dev = c.post("/api/v1/devices", json={"name": "CL1-D", "kind": "cl1"}).json()
         c.post("/api/v1/cultures", json={"label": "C-11", "device": "CL1-D"})
         body = {"template": "stim_response", "device": "CL1-D", "culture": "C-11",
@@ -184,7 +188,8 @@ def test_a_job_waits_until_its_agent_has_that_template_version(tmp_path):
 def test_silent_agent_fails_the_run_as_agent_lost_without_retry(tmp_path):
     """A RUNNING job whose agent stays silent past agent_lost_after_s ends FAILED (AGENT_LOST), never re-queued."""
     from fastapi.testclient import TestClient
-    s = Settings(data_dir=tmp_path / "data", log_format="text", agent_lost_after_s=0.2, unreachable_after_s=0.1)
+    s = Settings(data_dir=tmp_path / "data", log_format="text", agent_lost_after_s=0.2,
+                 unreachable_after_s=0.1, require_validation=False)
     with TestClient(create_app(s)) as c:
         dev = c.post("/api/v1/devices", json={"name": "CL1-C", "kind": "cl1"}).json()
         c.post("/api/v1/cultures", json={"label": "C-10", "device": "CL1-C"})

@@ -52,7 +52,7 @@ def test_probes_me_and_catalog(client):
     me = client.get("/api/v1/me").json()
     assert me["role"] == "admin" and "submit" in me["can"]
     cat = {t["id"]: t for t in client.get("/api/v1/templates").json()}
-    assert set(cat) == {"baseline", "stim_response", "reservoir_features", "activity_clamp"}
+    assert set(cat) == {"baseline", "stim_response", "reservoir_features", "activity_clamp", "validation"}
     assert cat["stim_response"]["title"] and "params" in cat["stim_response"]
     devs = client.get("/api/v1/devices").json()
     assert devs[0]["name"] == "sim-01" and devs[0]["status"] == "online"
@@ -746,3 +746,193 @@ def test_a_replay_run_does_not_touch_the_culture_s_record(client, tmp_path):
     assert culture["rest_until"] == 0
     assert lab.inventory.health_history(ids["C-A"]) == []
     assert "device_channel_count" not in (lab.inventory.device(device["id"])["info"] or {})
+
+
+def _hardware(client, name="rig-1"):
+    """A registered hardware device with a culture on it, as a lab would have before its first run."""
+    r = client.post("/api/v1/devices", json={"name": name, "kind": "mea"})
+    assert r.status_code == 201, r.text
+    body = r.json()
+    dev = body.get("device", body)
+    lab = client.app.state.lab
+    lab.inventory.add_culture(f"{name}-A", dev["id"], None, None, None)
+    lab.db.update("devices", "id", dev["id"], agent_version="1.0.0",
+                  info={"backend": "rig", "device_kind": "mea", "channel_count": 64, "layout": "mea-60"})
+    return lab.inventory.device(dev["id"])
+
+
+def _passing_validation(client, device_id: str, round_trip_p99: float | None = None, **over) -> str:
+    """A finished validation run on that device, as the template leaves one."""
+    lab = client.app.state.lab
+    jid = f"job_val_{device_id[-6:]}"
+    record = {"spec": "cellenv-validation/1", "verdict": "pass",
+              "device": {"backend": "rig", "layout": "mea-60", "adapter_version": "1.0.0", "firmware": None,
+                         **over},
+              "items": [{"id": i, "gate": True, "verdict": "pass"} for i in ("device_spec", "limits")]
+                       + [{"id": "round_trip", "gate": round_trip_p99 is not None,
+                           "verdict": "pass" if round_trip_p99 is not None else "not_run",
+                           "p99": round_trip_p99}]}
+    cul = lab.inventory.cultures(device_id)[0]
+    # The limits in force when it ran, as `submit` records them: a later run compares them with its own.
+    layers = lab.policies.layers(lab.inventory.device(device_id), None, None)
+    site = layers[0].policy
+    for layer in layers[1:]:
+        site = site.intersect(layer.policy)
+    lab.db.insert("jobs", {"id": jid, "template": "validation", "template_version": "1.0.0", "params": {},
+                           "device_id": device_id, "culture_id": cul["id"], "project": None,
+                           "state": "COMPLETED", "code": None, "error": None,
+                           "policy": {"site": site.to_dict()},
+                           "created_by": "usr_test", "idempotency_key": jid, "simulated": 0,
+                           "estimate_s": None, "charge_nc": 0, "progress": None, "cancel_requested": 0,
+                           "lease_until": None, "output_dir": None, "summary": record, "manifest": None,
+                           "created_at": time.time(), "assigned_at": None, "acked_at": None,
+                           "started_at": None, "ended_at": time.time(), "updated_at": time.time()})
+    return jid
+
+
+def test_a_real_device_with_no_validation_is_refused(client):
+    dev = _hardware(client)
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert r.status_code == 409
+    assert (r.json().get("detail") or {}).get("code") == "VALIDATION_REQUIRED"
+    # the check itself is the one thing that may run on an unchecked device
+    assert submit(client, {"template": "validation", "params": {"round_trip_n": 5, "trials": 0},
+                           "device": dev["id"]}).status_code == 202
+
+
+def test_a_passing_validation_lets_a_run_through_and_is_named_in_its_provenance(client):
+    dev = _hardware(client)
+    jid = _passing_validation(client, dev["id"])
+
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+
+    assert r.status_code == 202, r.text
+    lab = client.app.state.lab
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"]))["job_id"] == jid
+
+
+def test_a_validation_stops_standing_when_the_device_changes(client):
+    dev = _hardware(client)
+    _passing_validation(client, dev["id"], layout="hex-61")      # measured on another array
+
+    lab = client.app.state.lab
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is None
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert (r.json().get("detail") or {}).get("code") == "VALIDATION_REQUIRED"
+
+
+def test_a_validation_stops_standing_when_the_firmware_changes(client):
+    """The agent reads the device's own answer at handshake, so a firmware swapped between two sessions
+    is seen before the next run and not after it."""
+    dev = _hardware(client, "rig-4")
+    _passing_validation(client, dev["id"], firmware="1.0")
+    lab = client.app.state.lab
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is not None   # nothing read yet
+
+    lab.inventory.hello(dev["id"], {"agent_version": "1.0.0", "limits": dev["limits"], "templates": {},
+                                    "backend": "rig", "device_kind": "mea", "channel_count": 64,
+                                    "protocol": "1", "device": {"layout": "mea-60", "firmware": "2.0"}})
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is None
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert (r.json().get("detail") or {}).get("code") == "VALIDATION_REQUIRED"
+
+
+def test_an_adapter_of_its_own_version_is_not_compared_with_the_agent(client):
+    """The adapter's version is the adapter's: an agent of 0.5.0 driving an adapter of 0.3.1 is normal, and
+    reading the one as the other refused every run on a device that had just passed."""
+    dev = _hardware(client, "rig-5")
+    lab = client.app.state.lab
+    lab.inventory.hello(dev["id"], {"agent_version": "0.5.0", "limits": dev["limits"], "templates": {},
+                                    "backend": "rig", "device_kind": "mea", "channel_count": 64,
+                                    "protocol": "1", "device": {"layout": "mea-60", "adapter_version": "0.3.1"}})
+    _passing_validation(client, dev["id"], adapter_version="0.3.1")
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is not None
+    assert submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]}).status_code == 202
+
+
+def test_a_validation_stops_standing_when_the_lab_lowers_a_limit(client):
+    """Item 3 asked for pulses past the policy and watched them be refused, so it was taken against those
+    numbers; different numbers are limits nobody has checked on this device."""
+    dev = _hardware(client, "rig-6")
+    _passing_validation(client, dev["id"])
+    lab = client.app.state.lab
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is not None
+
+    u = _users(client)
+    cur = client.get("/api/v1/policies").json()["active_lab"]
+    p = client.post("/api/v1/policies", json={"scope": "lab", "body": {**cur["body"], "max_amplitude_ua": 1.0},
+                                              "reason": "tighter while we look into the array"},
+                    headers=u["pi"]).json()
+    assert client.post(f"/api/v1/policies/{p['id']}:approve", json={"note": "ok"}).status_code == 200
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is None
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert (r.json().get("detail") or {}).get("code") == "VALIDATION_REQUIRED"
+
+
+def test_a_firmware_the_adapter_spells_differently_is_still_the_same_firmware(client):
+    """The record holds what the adapter returned and the handshake what the wire could carry, so a
+    firmware of (1, 2) reached the two sides as a list and as its own text. Comparing them as written
+    refused every run on a device that had just passed."""
+    dev = _hardware(client, "rig-7")
+    _passing_validation(client, dev["id"], firmware=[1, 2])
+    lab = client.app.state.lab
+    lab.db.update("devices", "id", dev["id"],
+                  info={**(dev["info"] or {}), "firmware": "(1, 2)", "layout": "mea-60"})
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is not None
+    assert submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]}).status_code == 202
+
+
+def test_a_run_called_off_before_the_agent_started_it_ends_as_cancelled(client):
+    """An agent gives a run back when it is cancelled, or its lease ends, while the device is still being
+    read. That is not the device refusing anything, and showing it as one told an operator to go and check
+    limits over a run they stopped themselves."""
+    dev = _hardware(client, "rig-8")
+    _passing_validation(client, dev["id"])
+    lab = client.app.state.lab
+    jid = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]}).json()["id"]
+    lab.db.update("jobs", "id", jid, state="ASSIGNED", assigned_at=time.time(), lease_until=time.time() + 60)
+
+    lab.jobs.on_reject(jid, "CANCELLED", "stopped while the device was still describing itself")
+
+    done = lab.jobs.get(jid)
+    assert done["state"] == "CANCELLED" and done["code"] == "CANCELLED"
+    # whoever reads the audit log has to see what happened to it, not a safety finding on the device
+    said = [e["message"] for e in lab.audit.entries() if e.get("job_id") == jid]
+    assert any("run given back: CANCELLED" in m for m in said)
+    assert not any("device check refused" in m for m in said)
+
+
+def test_a_validation_is_not_a_run_under_a_study(client):
+    """A check on the device is not preregistered and does not count towards an arm."""
+    dev = _hardware(client, "rig-2")
+    r = submit(client, {"template": "validation", "study": "study_whatever", "device": dev["id"]})
+    assert r.status_code == 400 and "not a run under a study" in r.json()["detail"]["message"]
+
+
+def test_a_closed_loop_needs_a_round_trip_that_keeps_up_with_it(client):
+    """A record taken without a decision interval does not say the device can run this loop."""
+    dev = _hardware(client, "rig-3")
+    _passing_validation(client, dev["id"])              # no round trip measured
+    loop = {"template": "activity_clamp", "device": dev["id"],
+            "params": {"channels": [27], "sense_channels": [28], "window_ms": 100, "duration_s": 2}}
+
+    r = submit(client, loop)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "VALIDATION_REQUIRED"
+    assert "did not measure the round trip" in r.json()["detail"]["message"]
+
+    lab = client.app.state.lab
+    lab.db.execute("DELETE FROM jobs")
+    _passing_validation(client, dev["id"], round_trip_p99=250.0)   # slower than the window
+    r = submit(client, loop)
+    assert r.status_code == 409 and "would run late" in r.json()["detail"]["message"]
+    # Its own code: this device has a validation and it passed, and validating it again will not make it
+    # faster, so an operator is told to lengthen the window instead.
+    assert r.json()["detail"]["code"] == "LOOP_TOO_SLOW"
+
+    lab.db.execute("DELETE FROM jobs")
+    _passing_validation(client, dev["id"], round_trip_p99=12.0)
+    assert submit(client, loop).status_code == 202

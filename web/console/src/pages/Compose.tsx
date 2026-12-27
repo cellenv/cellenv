@@ -13,7 +13,7 @@ import { ParamForm } from '../components/experiment/ParamForm'
 import { SafetyPanel } from '../components/safety/SafetyPanel'
 import { useMe } from '../app/Layout'
 import { useText } from '../app/text'
-import { LOCALE, TEMPLATE_ABOUT, TEMPLATE_TITLE, t } from '../i18n'
+import { LOCALE, TEMPLATE_ABOUT, TEMPLATE_TITLE, t, problem } from '../i18n'
 
 function defaults(t: TemplateInfo): Record<string, unknown> {
   const out: Record<string, unknown> = {}
@@ -91,7 +91,7 @@ export function Compose() {
         setV(r); setVerr(null)
         const at = pulse({ ...defaults(tpl), ...req.params })
         if (r.estimate && at) setSeen({ v: r, at })
-      }, (e: ApiError) => { setV(null); setVerr(e.message) }).finally(() => setBusy(false))
+      }, (e: ApiError) => { setV(null); setVerr(problem(e)) }).finally(() => setBusy(false))
     }, 300)
     return () => clearTimeout(t)
   }, [req, tpl])
@@ -121,7 +121,7 @@ export function Compose() {
       const body = target === device ? req : { ...req, device: target, culture: undefined }
       const job = await api.submit(body)
       nav(`/jobs/${job.id}`)
-    } catch (e) { setVerr((e as Error).message) } finally { setSubmitting(false) }
+    } catch (e) { setVerr(problem(e)) } finally { setSubmitting(false) }
   }
   const canSubmit = !!v?.allowed && !busy && !submitting && (me?.can.includes('submit') ?? true)
 

@@ -205,6 +205,12 @@
     "messages": null,
     "properties": {},
     "required": []
+   },
+   "templates/validation.schema.json": {
+    "additionalProperties": true,
+    "messages": null,
+    "properties": {},
+    "required": []
    }
   },
   "python": {
@@ -741,6 +747,12 @@
      "Template": {
       "kind": "class",
       "members": {
+       "decides_every_ms": {
+        "kind": "method",
+        "params": [
+         "config"
+        ]
+       },
        "envelope": {
         "kind": "attribute"
        },
@@ -1164,6 +1176,12 @@
        "skip?"
       ]
      },
+     "info_of": {
+      "kind": "function",
+      "params": [
+       "device"
+      ]
+     },
      "merge_windows": {
       "kind": "function",
       "params": [
@@ -1185,6 +1203,7 @@
      "Electrode",
      "SpikeWindow",
      "grid_electrodes",
+     "info_of",
      "merge_windows",
      "spec_of"
     ]
@@ -1469,6 +1488,10 @@
          "duration_s"
         ]
        },
+       "spec": {
+        "kind": "method",
+        "params": []
+       },
        "start_recording": {
         "kind": "method",
         "params": [
@@ -1535,6 +1558,12 @@
      "Template": {
       "kind": "class",
       "members": {
+       "decides_every_ms": {
+        "kind": "method",
+        "params": [
+         "config"
+        ]
+       },
        "envelope": {
         "kind": "attribute"
        },

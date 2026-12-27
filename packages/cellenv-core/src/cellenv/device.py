@@ -1,6 +1,7 @@
 """Backend interface. Hardware vendors plug in by implementing Backend and Device."""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
@@ -103,11 +104,61 @@ def grid_electrodes(rows: int, cols: int, pitch_um: float, *, origin: tuple[floa
     return out
 
 
+def _plain_value(value):
+    """A number, or an array of them, as JSON can hold it.
+
+    A numpy integer or float is a number everywhere except in `json`, and a result package that cannot be
+    written is a run that measured fine and then failed. An array of them -- a firmware an adapter reports
+    as `array([1, 2])`, say -- becomes the list it already is. Anything else still raises, because a
+    package has to say what it holds and not whatever `str()` makes of it.
+    """
+    item = getattr(value, "item", None)
+    if callable(item):
+        try:
+            plain = item()
+        except ValueError:                  # an array of more than one: it is a list, not a number
+            plain = None
+        if isinstance(plain, (int, float, str, bool)) or (plain is None and not hasattr(value, "tolist")):
+            return plain
+    listed = getattr(value, "tolist", None)
+    if callable(listed):
+        return listed()
+    raise TypeError(f"a result package cannot hold {type(value).__name__}")
+
+
+def _plain_data(data):
+    """A summary or an event with every number in it as JSON can hold it, once, at the edge of the run.
+
+    A template may measure in arrays, and what it measured leaves the run by more roads than the result
+    package: the events a caller is handed live, the message an agent sends its server, the row that server
+    keeps. Converting at each of them is how one of them gets missed, so the runner converts once and
+    everything downstream is handed plain data. A value nothing can hold still raises here, where the run
+    can say so, rather than wherever it was finally written.
+    """
+    return json.loads(json.dumps(data, default=_plain_value))
+
+
+def info_of(device: Device) -> dict:
+    """What a device says about itself, as a dict.
+
+    An adapter is someone else's code: `info()` may be missing, may raise, or may answer with something that
+    is not a dict at all. None of that is a reason to stop a run that measured fine, so anything unusable
+    here reads as an empty answer, which is what it is.
+    """
+    if not hasattr(device, "info"):
+        return {}
+    try:
+        answer = device.info()
+    except Exception:                      # an adapter that cannot describe itself can still stimulate
+        return {}
+    return dict(answer) if isinstance(answer, dict) else {}
+
+
 def spec_of(device: Device) -> DeviceSpec:
     """A device's own spec, or what can be made of `info()` for an adapter written before specs existed."""
     if hasattr(device, "spec"):
         return device.spec()
-    info = device.info() if hasattr(device, "info") else {}
+    info = info_of(device)
     calls = [c for c in CALLS if callable(getattr(device, c, None))]
     if callable(getattr(device, "start_recording", None)) and "record" not in calls:
         calls.append("record")

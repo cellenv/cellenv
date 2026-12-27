@@ -23,7 +23,9 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from numbers import Integral, Real
 from pathlib import Path
 
 from websockets.exceptions import ConnectionClosed
@@ -41,6 +43,49 @@ from .limits import default_limits
 from .messages import PROTOCOL, SIGNED, ProtocolError, decode, encode, gateway_key_id, make, verify_message
 
 log = logging.getLogger("cellenv.agent")
+
+# How long the device has to describe itself at handshake before the agent connects without it.
+DESCRIBE_TIMEOUT_S = 10.0
+
+
+class _DeviceRead:
+    """One read of the device at handshake, in a thread, so a reconnection can wait on it instead of
+    starting a second one."""
+
+    def __init__(self, agent: Agent):
+        self._agent = agent
+        self.answer: dict | None = None
+        self.thread = threading.Thread(target=self._read, name="cellenv-describe-device", daemon=True)
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def _read(self) -> None:
+        try:
+            self.answer = self._agent._device_answer()
+        except Exception:                    # reading this is a courtesy; failing it must not stop the agent
+            log.warning("could not read the device's own description at handshake", exc_info=True)
+
+
+def _wire(value):
+    """One value of a device's own description, as the wire can carry it.
+
+    An adapter built on arrays answers with `int64` and `str_`; `json.dumps` refuses the first outright, so
+    a device whose firmware was a numpy integer never connected at all. Numbers come through as numbers,
+    anything else as the text it prints as, and nothing as nothing.
+    """
+    if value is None or isinstance(value, (str, bool)):
+        return value
+    if isinstance(value, Integral):
+        return int(value)
+    if isinstance(value, Real):
+        return float(value)
+    if isinstance(value, (list, tuple)):
+        return [_wire(v) for v in value]    # a firmware given as (1, 2) has to reach the gateway as [1, 2]
+    listed = getattr(value, "tolist", None)
+    if callable(listed):                    # and one given as array([1, 2]) the same way
+        return _wire(listed())
+    return str(value)
 
 
 @dataclass
@@ -102,6 +147,7 @@ class Agent:
         self._stop = threading.Event()
         self._current: dict | None = None        # {"run_id", "cancel": Event, "lease_until"}
         self.device_id: str | None = None
+        self._describing: _DeviceRead | None = None        # a handshake's read of the device, while it runs
         self.heartbeat_s = 5.0
 
     # ---------- connection ----------
@@ -116,9 +162,78 @@ class Agent:
         except (ConnectionClosed, OSError):
             return False
 
+    def _device_answer(self) -> dict:
+        """Open the device, read what it says about itself, and close it again."""
+        from cellenv.backends import _open_from
+        from cellenv.device import info_of, spec_of
+        dev = _open_from(self.backend, dict(self.cfg.device_options))
+        try:
+            spec, info = spec_of(dev), info_of(dev)
+        finally:
+            dev.close()
+        return {"layout": _wire(info.get("layout")), "firmware": _wire(info.get("firmware")),
+                "adapter_version": _wire(info.get("adapter_version") or info.get("version")),
+                "model": _wire(spec.model or info.get("model")),
+                "channel_count": int(spec.channel_count or 0) or None}
+
+    def describe_device(self, timeout_s: float = DESCRIBE_TIMEOUT_S) -> dict | None:
+        """What the device says it is, read from the device itself at handshake.
+
+        A validation record stands only while the device answers with the spec it was taken against, so the
+        gateway has to hear the array, the firmware and the adapter's version each time an agent connects:
+        an array rewired between two sessions is exactly the case the record is there to catch. The device is
+        opened for this and closed again, and never while a run is on. An adapter that will not open, or
+        says nothing, leaves this out rather than keeping the device offline: what is not known is not
+        reported as a change.
+
+        The read is given `timeout_s` and then given up on, in a thread of its own, because an adapter that
+        takes a minute to open -- or never finishes -- would otherwise hold the handshake for that long and
+        leave the device offline the whole time. A reconnection while a read is still going waits on that
+        read instead of starting another: two reads would open the same device twice, which is the thing
+        `await_device` exists to prevent. Each value is sent as a plain string or number: `int64` from an
+        adapter built on arrays cannot be written to the wire, and that is not a reason for a device never
+        to connect.
+        """
+        if self._current is not None:
+            return None
+        read = self._describing
+        if read is None or not read.thread.is_alive():
+            read = _DeviceRead(self)                     # the last one finished, so read the device again
+            self._describing = read
+            read.start()
+        read.thread.join(timeout_s)
+        if read.thread.is_alive():
+            log.warning("the device did not describe itself within %ss; connecting without it", timeout_s)
+            return None
+        return read.answer
+
+    def await_device(self, should_stop: Callable[[], object] | None = None, poll_s: float = 0.2) -> bool:
+        """Wait for a handshake's read of the device to let go of it. False if it was given up on.
+
+        The read opens the device, and the agent stops waiting for it after `DESCRIBE_TIMEOUT_S` so that a
+        slow adapter does not keep the device offline. The read goes on, though, and it still holds the
+        device: a run assigned in that window would open the same device a second time, which an adapter
+        that allows one session at a time refuses outright, and one that allows two would have the read
+        close the device under the run. So a run waits here for the read to finish first.
+
+        The wait is not unconditional. `should_stop` is asked every `poll_s`, so a cancel or a lease that
+        ends while an adapter is still opening is answered then and not whenever the adapter gets round to
+        it -- and a read that never finishes cannot make the device unusable until the agent is restarted.
+        """
+        read = self._describing
+        if read is None or not read.thread.is_alive():
+            return True
+        log.info("waiting for the device to finish describing itself before this run opens it")
+        while read.thread.is_alive():
+            if should_stop is not None and should_stop():
+                return False
+            read.thread.join(poll_s)
+        return True
+
     def hello(self) -> dict:
         p = self.cfg.device_policy
         return make("hello", protocol=PROTOCOL, agent_version=__version__, backend=self.cfg.backend,
+                    device=self.describe_device(),
                     device_kind=self.cfg.device_kind, channel_count=p.channel_count, limits=p.to_dict(),
                     templates={t.id: t.version for t in REGISTRY.values()},
                     environment=provenance.environment(full=False),
@@ -235,6 +350,13 @@ class Agent:
         elif t == "error":
             log.error("gateway: %s", msg["message"])
 
+    def _cancelled(self, a: dict) -> bool:
+        """Whether this assignment has been called off, or its lease has run out, before it started."""
+        cur = self._current
+        if cur is not None and cur["run_id"] == a["run_id"] and cur["cancel"].is_set():
+            return True
+        return time.time() > float(a["lease_until"])
+
     def _has_result(self, run_id: str) -> bool:
         return (self.outbox / f"{run_id}.json").exists()
 
@@ -265,6 +387,14 @@ class Agent:
             have = tpl.version if tpl else None
             self.send(make("reject", run_id=run_id, code="TEMPLATE_MISMATCH",
                            reason=f"agent has {a['template']}@{have}, asked for @{a['version']}"))
+            return None
+        # A cancel or a lease that ends while the device is still being read is answered here, not after the
+        # adapter finally opens: the run never started, so it is simply given back.
+        if not self.await_device(lambda: self._cancelled(a)):
+            expired = time.time() > float(a["lease_until"])
+            self.send(make("reject", run_id=run_id, code="LEASE_EXPIRED" if expired else "CANCELLED",
+                           reason=("the lease ended while the device was still describing itself" if expired
+                                   else "stopped while the device was still describing itself")))
             return None
         try:
             policy = self.cfg.device_policy.intersect(Policy.from_dict(a["policy"]))

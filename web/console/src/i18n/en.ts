@@ -5,8 +5,8 @@ export const CHECK_LABEL: Record<string, string> = {
   REAL_ACCESS: 'Real device access', QUOTA_EXCEEDED: 'Monthly quota',
 }
 
-export const REASON: Record<string, { text: string; fix: string }> = {
-  SPEC_INVALID: { text: 'Some values do not match the template.', fix: 'Fix the values listed in the workbench\'s safety panel.' },
+export const REASON: Record<string, { text: string; fix: string; wide?: boolean }> = {
+  SPEC_INVALID: { text: 'Some values do not match the template.', fix: 'Fix the values listed in the workbench\'s safety panel.', wide: true },
   SAFETY_ENVELOPE: { text: 'A value exceeds a safety policy limit.', fix: 'Bring it within the limits in the workbench safety panel.' },
   CHANNELS: { text: 'A blocked channel is included, or too many channels are used at once.', fix: 'Remove the blocked channels or use fewer.' },
   AMPLITUDE: { text: 'The amplitude exceeds the limit.', fix: 'Lower the amplitude to the limit.' },
@@ -30,11 +30,24 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   INTERRUPTED: { text: 'The server restarted during the run.', fix: 'Check the culture, then submit again.' },
   AUDIT_BROKEN: { text: 'The pulse audit log of the result could not be verified.', fix: 'Do not use the result; tell an operator.' },
   RESULT_CORRUPT: { text: 'The result files are damaged.', fix: 'Tell an operator.' },
-  CANCELLED: { text: 'Stopped on request. Records up to that point are kept.', fix: '' },
+  CANCELLED: { text: 'Stopped on request. Whatever it measured before then is kept.', fix: '' },
   TEMPLATE_CHANGED: { text: 'The template version on the server changed after submission.', fix: 'Submit again with the same settings.' },
   INTERNAL: { text: 'Internal server error.', fix: 'Check the logs.' },
   REAL_ACCESS: { text: 'Real devices are not available to you yet.', fix: 'Run on the simulator first, or check your access request.' },
-  QUOTA_EXCEEDED: { text: 'The monthly quota has been reached.', fix: 'Ask your organization admin to raise it.' },
+  QUOTA_EXCEEDED: { text: 'The monthly quota has been reached.', fix: 'Ask your organization admin to raise it.', wide: true },
+  VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands.', fix: 'Run the device validation template once from the Workbench, then submit again.', wide: true },
+  LOOP_TOO_SLOW: { text: 'This device answers more slowly than this run decides.', fix: 'Lengthen the window, or run it on a faster device. Validating it again will not make it faster.', wide: true },
+  REPLAY_DEVICE: { text: 'A device that replays a recording cannot fill a study arm.', fix: 'Run the replay on its own, and fill the arm from a real device or the simulator.' },
+  BUSY: { text: 'The device is busy with another run, so this one went back to the queue.', fix: 'Wait for its turn, or pick another device.' },
+  NOT_FOUND: { text: 'What you asked for is not there.', fix: 'Pick it from the list again; it may have been deleted meanwhile.', wide: true },
+  CONFLICT: { text: 'That cannot be done in the current state.', fix: 'Reload to see the current state, then try again.', wide: true },
+  BAD_REQUEST: { text: 'Something in the request is missing or wrong.', fix: 'Check the values and submit again.', wide: true },
+  FORBIDDEN: { text: 'Your role cannot do this.', fix: 'Ask an operator for access.', wide: true },
+  UNAUTHENTICATED: { text: 'You need to sign in.', fix: 'Sign in again.', wide: true },
+  RATE_LIMITED: { text: 'Too many requests.', fix: 'Try again shortly.', wide: true },
+  TOO_LARGE: { text: 'The file or request is too large.', fix: 'Send it in smaller pieces.', wide: true },
+  UNAVAILABLE: { text: 'The server cannot take requests right now.', fix: 'Try again shortly; tell an operator if it keeps happening.', wide: true },
+  ERROR: { text: 'The request did not go through.', fix: 'Try again, and tell an operator if it keeps happening.', wide: true },
 }
 
 export const STATE: Record<string, string> = {
@@ -54,7 +67,7 @@ export const ITEM: Record<string, string> = {
 }
 export const TEMPLATE_TITLE: Record<string, string> = {
   baseline: 'Spontaneous activity', stim_response: 'Stimulus response', reservoir_features: 'Reservoir features',
-  activity_clamp: 'Activity clamp (closed loop)',
+  activity_clamp: 'Activity clamp (closed loop)', validation: 'Device validation',
 }
 
 export const PARAM: Record<string, string> = {
@@ -62,6 +75,9 @@ export const PARAM: Record<string, string> = {
   window_ms: 'Response window', record: 'Save raw recording', baseline_s: 'Baseline before and after', duration_s: 'Recording time', inputs: 'Input vectors', input_channels: 'Input channels',
   encoding: 'Encoding', threshold: 'Threshold', max_pulses: 'Max pulses', stim_window_ms: 'Stimulation window', bins: 'Time bins', rest_ms: 'Rest',
   sense_channels: 'Sense channels', target_spikes: 'Target spikes per window',
+  channel: 'Channel to check on', declared: 'Declared device spec', round_trip_n: 'Round-trip repeats',
+  observe_ms: 'One observation', decide_every_ms: 'Decision interval', position_um: 'Hole-to-electrode limit',
+  confirmed_by: 'Confirmed by', seed: 'Random seed',
 }
 
 /** Empty here: the server's own descriptions are already in English. */

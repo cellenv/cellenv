@@ -54,6 +54,25 @@ FIXABLE = {"AMPLITUDE": "amplitude_ua", "WIDTH": "width_us", "RATE": "iti_s", "C
            "RUN_BUDGET": "trials"}
 
 
+def _same_answer(was, now) -> bool:
+    """Whether a device is still answering what it answered when it was validated.
+
+    The two sides come by different roads: the record holds what the adapter returned, and the handshake
+    holds what the agent could put on the wire. A firmware of 2 and one of "2", or (1, 2) and [1, 2] and
+    "(1, 2)", are the same device saying the same thing, and a record that stops standing over the road it
+    travelled is a device nobody can run on. Anything past that -- a different array, a new firmware -- is
+    a real difference and the record stops standing, which is the point of comparing at all.
+    """
+    def flat(value) -> str:
+        if isinstance(value, (list, tuple)):
+            return ",".join(flat(v) for v in value)
+        if isinstance(value, float):
+            return f"{value:g}"
+        return ",".join(part.strip(" '\"") for part in str(value).strip("()[] ").split(","))
+
+    return flat(was) == flat(now)
+
+
 def _device_of(manifest: dict) -> dict:
     """What a result package says about its device, as a dict.
 
@@ -65,6 +84,18 @@ def _device_of(manifest: dict) -> dict:
     """
     device = manifest.get("device")
     return device if isinstance(device, dict) else {}
+
+
+VALIDATION_SPEC = "cellenv-validation/1"
+"""The shape of a validation record, as the template writes it into `validation.json`."""
+VALIDATION_TEMPLATE = "validation"
+"""The template whose record says a device is inside its spec. A run of it is a check, not an experiment:
+it is never part of a study and never counts towards an arm."""
+
+
+def purpose_of(template: str) -> str:
+    """What a job is for. Derived from the template, so no record can disagree with what actually ran."""
+    return "validation" if template == VALIDATION_TEMPLATE else "run"
 
 
 class JobError(ValueError):
@@ -274,6 +305,9 @@ class Jobs:
             if req.get("arm"):
                 raise JobError(400, "arm is only for a run under a study")
             return req, None
+        if purpose_of(req.get("template") or "") == "validation":
+            raise JobError(400, "a validation is a check on the device, not a run under a study; submit it "
+                                "on its own and the runs of the study will point at its record")
         study = self.studies.get(req["study"])
         if study is None:
             raise JobError(404, f"no such study {req['study']!r}")
@@ -292,6 +326,109 @@ class Jobs:
             raise JobError(e.status, str(e), {"code": e.code} if e.code else None) from None
         return {**req, "template": plan["template"], "params": plan["params"]}, plan
 
+    def validation_for(self, device: dict) -> dict | None:
+        """The newest validation record that still stands for this device, or None.
+
+        A record stands while the device answers with the same spec it was taken against and the policy it
+        was taken under is the one in force: an adapter or a firmware that changed, an array that changed,
+        or a different policy are all reasons the measurements no longer describe the device in front of
+        us. Nothing expires with time -- how old it is is shown instead, which is the lab's call to make.
+        """
+        rows = self.db.all(
+            "SELECT id, summary, ended_at, policy, manifest, project FROM jobs WHERE device_id=? AND template=?"
+            " AND state=? ORDER BY ended_at DESC LIMIT 20",
+            (device["id"], VALIDATION_TEMPLATE, "COMPLETED"))
+        info = device.get("info") or {}
+        for row in rows:
+            record = row["summary"] if isinstance(row["summary"], dict) else {}
+            if record.get("spec") != VALIDATION_SPEC or record.get("verdict") != "pass":
+                continue
+            if not self._same_policy(row, device):
+                continue
+            was = record.get("device") or {}
+            for field, now_value in (("layout", info.get("layout")),
+                                     ("adapter_version", info.get("adapter_version")),
+                                     ("firmware", info.get("firmware")),
+                                     ("model", info.get("model"))):
+                if was.get(field) and now_value and not _same_answer(was[field], now_value):
+                    break
+            else:
+                files = ((row["manifest"] if isinstance(row["manifest"], dict) else {}).get("files")) or []
+                digest = next((f.get("sha256") for f in files if f.get("name") == "validation.json"), None)
+                trip = next((i for i in (record.get("items") or []) if i.get("id") == "round_trip"), {})
+                return {"job_id": row["id"], "verdict": "pass", "measured_at": row["ended_at"],
+                        "digest": digest, "round_trip_p99_ms": trip.get("p99"),
+                        "items": [i["id"] for i in (record.get("items") or []) if i.get("gate")]}
+        return None
+
+    def _same_policy(self, row: dict, device: dict) -> bool:
+        """Whether the limits the validation was taken under are still the limits in force.
+
+        Item 3 of a validation asks for pulses past the policy and expects each to be refused, so what it
+        proves is tied to the numbers in force when it ran. A lab that lowers an amplitude ceiling, or a
+        device whose own defaults changed, has limits nobody has checked against this device, which is what
+        a validation is for. The template envelope is left out of the comparison: it belongs to the run
+        being submitted, not to the device.
+        """
+        was = (row["policy"] if isinstance(row["policy"], dict) else {}).get("site")
+        if not was:
+            return True                      # a record from before this was written says nothing either way
+        try:
+            layers = self.policies.layers(device, row.get("project"), None)
+            now = layers[0].policy
+            for layer in layers[1:]:
+                now = now.intersect(layer.policy)
+            return Policy.from_dict(was).digest == now.digest
+        except Exception:
+            return True                      # a policy that cannot be read is not a reason to refuse a run
+
+    def _needs_validation(self, req: dict, device: dict) -> dict | None:
+        """A real device may only be run on once it has a validation record that stands.
+
+        A simulator needs none: there is no wiring to be wrong about. A validation run is the check
+        itself, so it is not held behind one, and neither is a replay, which delivers nothing and observes
+        nothing of a culture.
+        """
+        if device.get("kind") == "sim" or purpose_of(req.get("template") or "") == "validation":
+            return None
+        if (device.get("info") or {}).get("backend") == "replay":
+            return None
+        if not self.s.require_validation:
+            return None
+        record = self.validation_for(device)
+        if record is None:
+            raise JobError(409, f"device {device['name']} has no validation that still stands; run the "
+                                "validation template on it first", {"code": "VALIDATION_REQUIRED"})
+        # A closed loop stimulates on what it just observed, so a record taken without a decision interval,
+        # or against a slower one, does not say this device can keep up with this run. The comparison is
+        # made against the measurement and not against the verdict the check gave itself.
+        wanted = self._decision_interval_ms(req)
+        if wanted is not None:
+            p99 = record.get("round_trip_p99_ms")
+            if p99 is None:
+                raise JobError(409, f"this run decides every {wanted:g} ms and the validation of "
+                                    f"{device['name']} did not measure the round trip; validate it again",
+                               {"code": "VALIDATION_REQUIRED"})
+            if float(p99) > float(wanted):
+                # A code of its own: the device has a validation and it passed. What it does not have is a
+                # round trip short enough for this loop, and validating it again does not make it faster.
+                raise JobError(409, f"this run decides every {wanted:g} ms and 99% of the turns measured on "
+                                    f"{device['name']} took up to {float(p99):g} ms, so the loop would run "
+                                    "late; lengthen the window or run it on a faster device",
+                               {"code": "LOOP_TOO_SLOW"})
+        return record
+
+    @staticmethod
+    def _decision_interval_ms(req: dict) -> float | None:
+        """How long one turn of this run's loop has, as the template reads its own parameters."""
+        tpl = REGISTRY.get(req.get("template") or "")
+        if tpl is None:
+            return None
+        try:
+            return tpl.decides_every_ms(tpl.Config(**(req.get("params") or {})))
+        except Exception:
+            return None                      # a config that does not validate is rejected on its own terms
+
     def submit(self, user: dict, req: dict, idempotency_key: str) -> dict:
         if not can(user, "submit"):
             raise JobError(403, "your role cannot submit experiments")
@@ -305,6 +442,10 @@ class Jobs:
         site = layers[0].policy
         for l in layers[1:]:
             site = site.intersect(l.policy)
+        # Refuses here, before the job exists: a run on a device nobody has checked is not queued and
+        # then rejected, it is never accepted. Which record it ran under is read again at assignment.
+        self._needs_validation({**req, "template": v["template"]["id"]},
+                               self.inv.device(v["device"]["id"]) or {})
         now = time.time()
         jid = new_id("job")
         allowed = v["allowed"]
@@ -503,6 +644,7 @@ class Jobs:
         """What research analysis needs on every run, fixed at assignment."""
         plated = cul.get("plated_at")
         info = dev.get("info") or {}
+        validation = None if dev.get("kind") == "sim" else self.validation_for(dev)
         return {
             "culture": {"id": cul["id"], "label": cul["label"], "health": cul["health"],
                         "div_days": round((now - plated) / 86400, 2) if plated else None,
@@ -513,6 +655,10 @@ class Jobs:
                        "backend": info.get("backend"), "agent_version": dev.get("agent_version")},
             "template": {"id": job["template"], "version": job["template_version"]},
             "policy_digest": (job.get("policy") or {}).get("digest"),
+            "purpose": purpose_of(job["template"]),
+            # Which check says this device was inside its spec, read as the run is assigned: a reader of
+            # the run can go to that job and see the measurements for themselves.
+            **({"validation": validation} if validation else {}),
             **({"study": {"id": job["study_id"], "arm": job["arm"],
                           "digest": (self.studies.get(job["study_id"]) or {}).get("digest")}}
                if job.get("study_id") else {}),
@@ -584,11 +730,19 @@ class Jobs:
         job = self.get(job_id)
         if job is None or job["state"] not in ACTIVE:
             return
-        self.audit.append("admit", "deny", f"device check refused: {code}: {reason}"[:300], job_id=job_id,
+        # A run the agent gave back before it started it was not refused on what the device is: the audit line
+        # says what happened to it, because "device check refused" reads as a safety finding to whoever audits.
+        said = ("run given back: " if code in ("CANCELLED", "LEASE_EXPIRED") else "device check refused: ")
+        self.audit.append("admit", "deny", f"{said}{code}: {reason}"[:300], job_id=job_id,
                           culture_id=job["culture_id"], code=code)
-        state = "QUEUED" if code == "BUSY" else "REJECTED"
-        if state == "QUEUED":
+        if code == "BUSY":
             self.db.update("jobs", "id", job_id, state="QUEUED", assigned_at=None, lease_until=None)
+            return
+        # A run called off, or one whose lease ended, before the agent started it is not a refusal: nobody
+        # found anything wrong with it. It ends as what happened to it, so an operator is not told to check
+        # the device's limits over a run they stopped themselves.
+        if code in ("CANCELLED", "LEASE_EXPIRED"):
+            self._finish(job_id, "CANCELLED", code, f"{code}: {reason}")
             return
         # Design doc: the device side refused it -> HW_REJECTED; the agent's own code stays in the message.
         # A signature the agent could not check is not a safety refusal but a key that does not match, and that is

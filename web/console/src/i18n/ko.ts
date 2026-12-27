@@ -5,8 +5,8 @@ export const CHECK_LABEL: Record<string, string> = {
   REAL_ACCESS: '실제 장비 접근', QUOTA_EXCEEDED: '월 사용 한도',
 }
 
-export const REASON: Record<string, { text: string; fix: string }> = {
-  SPEC_INVALID: { text: '템플릿에 맞지 않는 입력값이 있습니다.', fix: '작업대의 안전 패널에 표시된 값을 고치세요.' },
+export const REASON: Record<string, { text: string; fix: string; wide?: boolean }> = {
+  SPEC_INVALID: { text: '템플릿에 맞지 않는 입력값이 있습니다.', fix: '작업대의 안전 패널에 표시된 값을 고치세요.', wide: true },
   SAFETY_ENVELOPE: { text: '안전 정책 한도를 넘는 값이 있습니다.', fix: '작업대의 안전 패널에서 값을 한도 안으로 맞추세요.' },
   CHANNELS: { text: '금지된 채널이 들어 있거나 한 번에 쓰는 채널이 너무 많습니다.', fix: '금지 채널을 빼거나 채널 수를 줄이세요.' },
   AMPLITUDE: { text: '진폭이 한도를 넘습니다.', fix: '진폭을 한도까지 낮추세요.' },
@@ -30,11 +30,24 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   INTERRUPTED: { text: '실행 도중 서버가 다시 시작되어 중단되었습니다.', fix: '배양체 상태를 확인한 뒤 다시 제출하세요.' },
   AUDIT_BROKEN: { text: '펄스 감사 기록이 온전한지 확인하지 못했습니다.', fix: '이 결과를 사용하지 말고 운영자에게 알리세요.' },
   RESULT_CORRUPT: { text: '결과 파일이 손상되었습니다.', fix: '운영자에게 알리세요.' },
-  CANCELLED: { text: '요청에 따라 중단했습니다. 그때까지의 기록은 남아 있습니다.', fix: '' },
+  CANCELLED: { text: '요청에 따라 중단했습니다. 측정한 데까지의 기록은 그대로 남습니다.', fix: '' },
   TEMPLATE_CHANGED: { text: '제출한 뒤 서버의 템플릿 버전이 바뀌었습니다.', fix: '같은 설정으로 다시 제출하세요.' },
   INTERNAL: { text: '서버 내부 오류가 발생했습니다.', fix: '서버 로그를 확인하세요.' },
   REAL_ACCESS: { text: '아직 실제 장비를 사용할 수 없습니다.', fix: '시뮬레이터로 먼저 실행하거나 접근 신청 상태를 확인하세요.' },
-  QUOTA_EXCEEDED: { text: '이번 달 사용 한도에 도달했습니다.', fix: '조직 관리자에게 한도 조정을 요청하세요.' },
+  QUOTA_EXCEEDED: { text: '이번 달 사용 한도에 도달했습니다.', fix: '조직 관리자에게 한도 조정을 요청하세요.', wide: true },
+  VALIDATION_REQUIRED: { text: '이 장비에는 지금 쓸 수 있는 검증 기록이 없습니다.', fix: '작업대에서 장비 검증 템플릿을 한 번 돌린 뒤 다시 제출하세요.', wide: true },
+  LOOP_TOO_SLOW: { text: '이 장비의 왕복 시간이 이 실행의 판단 간격보다 깁니다.', fix: '관찰 시간을 늘리거나 더 빠른 장비에서 돌리세요. 다시 검증해도 빨라지지는 않습니다.', wide: true },
+  REPLAY_DEVICE: { text: '기록을 되돌리는 장비는 연구의 군에 넣을 수 없습니다.', fix: '재생은 독립 실행으로 돌리고, 군은 실제 장비나 시뮬레이터로 채우세요.' },
+  BUSY: { text: '장비가 다른 실행을 하고 있어 대기열로 돌아갔습니다.', fix: '기다리면 차례가 됩니다. 급하면 다른 장비를 고르세요.' },
+  NOT_FOUND: { text: '요청한 것을 찾을 수 없습니다.', fix: '목록에서 다시 고르세요. 사이에 지워졌을 수 있습니다.', wide: true },
+  CONFLICT: { text: '지금 상태에서는 할 수 없는 요청입니다.', fix: '화면을 새로 불러와 지금 상태를 확인한 뒤 다시 하세요.', wide: true },
+  BAD_REQUEST: { text: '요청에 빠지거나 잘못된 값이 있습니다.', fix: '값을 확인하고 다시 제출하세요.', wide: true },
+  FORBIDDEN: { text: '이 작업을 할 권한이 없습니다.', fix: '운영자에게 권한을 요청하세요.', wide: true },
+  UNAUTHENTICATED: { text: '로그인이 필요합니다.', fix: '다시 로그인하세요.', wide: true },
+  RATE_LIMITED: { text: '요청이 너무 잦습니다.', fix: '잠시 뒤에 다시 하세요.', wide: true },
+  TOO_LARGE: { text: '보낸 파일이나 요청이 너무 큽니다.', fix: '더 작게 나눠 보내세요.', wide: true },
+  UNAVAILABLE: { text: '서버가 지금 요청을 받을 수 없습니다.', fix: '잠시 뒤에 다시 하세요. 계속되면 운영자에게 알리세요.', wide: true },
+  ERROR: { text: '요청을 처리하지 못했습니다.', fix: '다시 해 보고, 계속되면 운영자에게 알리세요.', wide: true },
 }
 
 export const STATE: Record<string, string> = {
@@ -54,7 +67,7 @@ export const ITEM: Record<string, string> = {
 }
 export const TEMPLATE_TITLE: Record<string, string> = {
   baseline: '자발 활동 기록', stim_response: '자극-반응', reservoir_features: '리저버 특징 추출',
-  activity_clamp: '활동 유지 (폐루프)',
+  activity_clamp: '활동 유지 (폐루프)', validation: '장비 검증',
 }
 
 export const PARAM: Record<string, string> = {
@@ -62,6 +75,8 @@ export const PARAM: Record<string, string> = {
   window_ms: '반응 관찰 시간', record: '원본 기록 저장', baseline_s: '전후 자발 활동 기록', duration_s: '기록 시간', inputs: '입력 벡터', input_channels: '입력 채널',
   encoding: '입력 변환 방식', threshold: '임계값', max_pulses: '최대 펄스 수', stim_window_ms: '자극 시간', bins: '시간 구간 수', rest_ms: '입력 사이 휴식',
   sense_channels: '감지 채널', target_spikes: '목표 스파이크 수',
+  channel: '검증에 쓸 채널', declared: '선언한 장비 사양', round_trip_n: '왕복 측정 횟수', observe_ms: '한 번 관찰하는 시간',
+  decide_every_ms: '판단 간격', position_um: '필름 구멍 허용 거리', confirmed_by: '확인한 사람', seed: '난수 씨앗',
 }
 
 /** The server describes templates and parameters in English; these replace that text. */
@@ -70,8 +85,13 @@ export const TEMPLATE_ABOUT: Record<string, string> = {
   stim_response: '같은 채널을 반복해서 자극하고, 펄스마다 일정 시간 안에 나온 스파이크를 셉니다.',
   reservoir_features: '입력 벡터를 자극 패턴으로 바꾸어 주고, 입력마다 채널 × 시간 구간의 특징 행렬을 기록합니다.',
   activity_clamp: '감지 채널의 활동이 목표보다 낮아질 때마다 자극해 활동을 일정하게 유지합니다.',
+  validation: '장비가 선언한 사양대로인지, 한도를 넘는 펄스를 거절하는지, 한 번의 왕복에 얼마나 걸리는지를 재고 기록으로 남깁니다. 실제 장비는 이 기록이 있어야 실험을 돌릴 수 있습니다.',
 }
 export const PARAM_ABOUT: Record<string, string> = {
+  declared: '이 장비는 이러이러해야 한다고 연구실이 적어 둔 사양 (cellenv backend spec으로 만든 파일)',
+  channel: '한도 확인과 자극-가짜 자극 비교에 쓸 채널 하나', round_trip_n: '한 번의 관찰이 돌아오는 데 걸리는 시간을 재는 횟수',
+  decide_every_ms: '폐루프 한 바퀴에 허용되는 시간. 적으면 왕복 시간을 이 값과 견주어 판정합니다',
+  position_um: '필름 구멍과 전극 사이에 허용되는 거리', confirmed_by: '검증을 지켜본 사람의 이름',
   record: '스파이크와 자극을 파일로 저장', baseline_s: '실행 앞뒤로 기록하는 시간', sense_channels: '스파이크를 셀 채널',
   target_spikes: '관찰 시간마다 유지할 스파이크 수', max_pulses: '실행 한 번에 줄 수 있는 펄스 수',
 }

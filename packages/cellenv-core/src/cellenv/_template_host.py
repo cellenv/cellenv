@@ -15,7 +15,7 @@ from numbers import Integral
 
 import numpy as np
 
-from .device import SpikeWindow
+from .device import DeviceSpec, SpikeWindow, _plain_value
 from .envelope import Decision, EnvelopeViolation
 
 
@@ -79,7 +79,7 @@ class Pipe:
         self.raised: Exception | None = None        # the last refusal or device error passed on to the template
 
     def send(self, msg: dict) -> None:
-        self._out.write(json.dumps(msg, separators=(",", ":")).encode() + b"\n")
+        self._out.write(json.dumps(msg, separators=(",", ":"), default=_plain_value).encode() + b"\n")
         self._out.flush()
 
     def receive(self) -> dict:
@@ -130,16 +130,38 @@ class HostedDevice:
     def info(self) -> dict:
         return self._pipe.call("info")
 
+    def spec(self) -> DeviceSpec:
+        """The adapter's own spec, read on the other side. A template that checks the device it is on needs
+        this as much in its own process as in the runner's."""
+        return DeviceSpec.from_dict(self._pipe.call("spec"))
+
     def close(self) -> None:
         raise RuntimeError("the runner closes the device when the run ends; a template must not")
+
+
+class HostedLedger:
+    """`ctx.ledger` in an isolated run: the policy in force, and what the guard has let through so far.
+
+    The policy is a copy of the guard's own, sent once: it does not change while a run is on. The charge is
+    asked for each time, because the guard on the other side is the only one counting."""
+
+    def __init__(self, pipe: Pipe, policy: dict):
+        from cellenv_envelope.policy import Policy
+        self._pipe = pipe
+        self.policy = Policy.from_dict(dict(policy))
+
+    @property
+    def delivered_charge_nc(self) -> float:
+        return float(self._pipe.call("charge"))
 
 
 class HostedContext:
     """What `RunContext` offers a template, over the pipe."""
 
-    def __init__(self, pipe: Pipe, config, device: dict):
+    def __init__(self, pipe: Pipe, config, device: dict, policy: dict | None = None):
         self._pipe, self.config = pipe, config
         self.device = HostedDevice(pipe, self, **device)
+        self.ledger = HostedLedger(pipe, policy or {})
 
     def stim(self, channels, pulse) -> float:
         return self._pipe.call("stim", channels=[_plain(c) for c in channels],
@@ -203,7 +225,7 @@ def main() -> None:
             return
         if [tpl.id, tpl.version] != task["expect"]:
             raise RuntimeError(f"expected template {'@'.join(task['expect'])}, found {tpl.id}@{tpl.version}")
-        ctx = HostedContext(pipe, tpl.Config(**task["params"]), task["device"])
+        ctx = HostedContext(pipe, tpl.Config(**task["params"]), task["device"], task.get("policy"))
         pipe.send({"op": "done", "result": tpl().run(ctx)})
     except Exception as e:
         pipe.send({"op": "error", "error": f"{type(e).__name__}: {e}", "passed_on": e is pipe.raised})

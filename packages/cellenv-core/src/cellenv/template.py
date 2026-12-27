@@ -7,7 +7,7 @@ from typing import ClassVar, Generic, TypeVar
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
-from .device import Device, SpikeWindow, merge_windows
+from .device import Device, DeviceSpec, SpikeWindow, merge_windows, spec_of
 from .envelope import Envelope, Guard, Pulse
 
 
@@ -64,6 +64,13 @@ class GuardedDevice:
 
     def info(self) -> dict:
         return self._device.info()
+
+    def spec(self) -> DeviceSpec:
+        """The device's own spec, read from the device and not from this wrapper.
+
+        Without this, `spec_of` would fall back to listing the calls this wrapper happens to define, which
+        says what a template can reach and not what the adapter implements."""
+        return spec_of(self._device)
 
     def close(self) -> None:
         raise RuntimeError("the runner closes the device when the run ends; a template must not")
@@ -138,6 +145,16 @@ class Template(Generic[C]):
     Config: ClassVar[type[TemplateConfig]]
     envelope: ClassVar[Envelope] = Envelope()
     stimulates: ClassVar[bool] = True   # False for recording-only templates
+
+    @classmethod
+    def decides_every_ms(cls, config: TemplateConfig) -> float | None:
+        """How long one turn of this template's loop has, or None for a template that does not close one.
+
+        A closed loop is the only thing that cares how fast a device answers: it stimulates on what it just
+        observed, so a device slower than this interval is running a different experiment from the one that
+        was written. A lab server reads this to decide which validation records are good enough for a run.
+        """
+        return None
 
     def plan(self, config: TemplateConfig) -> list | None:
         """Optional: the stimulation schedule [(t_s, channels, Pulse), ...] this config will deliver,

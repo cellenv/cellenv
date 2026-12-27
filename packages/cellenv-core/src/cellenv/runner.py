@@ -14,7 +14,8 @@ from pathlib import Path
 from cellenv_envelope.audit import GENESIS as _GENESIS
 
 from . import provenance
-from .device import Backend, Device, SpikeWindow, merge_windows
+from .device import Backend, Device, SpikeWindow, _plain_data, info_of, merge_windows
+from .device import _plain_value as _plain
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .isolation import Limits, TemplateError, run_isolated, target_of
 from .template import _NOTHING_LEFT, MAX_STOP_S, Cancelled, RunContext, Template, firing_stats
@@ -182,6 +183,10 @@ class LocalRunner:
 
         with open(out / "events.jsonl", "x", encoding="utf-8") as events:
             def keep(event: dict) -> None:
+                # Once, here: what a template measured leaves by more roads than this file -- a caller
+                # watching live, an agent's message to its server, that server's own row -- and each of
+                # them converting for itself is how one of them gets missed.
+                event = _plain_data(event)
                 events.write(json.dumps(event) + "\n")
                 events.flush()
                 if on_event is not None:
@@ -192,7 +197,9 @@ class LocalRunner:
                     device = _open_from(self.backend, self.device_options)
                 except Exception as e:
                     raise _DeviceOpenError(f"DEVICE_OPEN: {type(e).__name__}: {e}") from e
-                guard = self._guard(tpl, audit, device.channel_count)
+                # int(), because an adapter built on arrays has a numpy integer here and a policy built
+                # from one cannot be written out: its digest is taken from JSON.
+                guard = self._guard(tpl, audit, int(device.channel_count))
                 record.update(device=_device_record(device), simulated=device.is_simulated)
                 record["safety"]["policy"] = _policy_ref(guard.base_policy)
                 _write_json(out / _RUN_RECORD, record)
@@ -211,8 +218,9 @@ class LocalRunner:
                     result = run_isolated(tpl, cfg.model_dump(mode="json"), ctx, self.isolation_limits)
                 else:
                     result = tpl().run(ctx)
-                json.dumps(result)                  # a summary that cannot be written fails here, not at the end
-                summary = result
+                # A summary that cannot be written fails here, not at the end, and what everything
+                # downstream is handed is plain data and not whatever the template measured in.
+                summary = _plain_data(result)
                 post = firing_stats(self._baseline_after(device, cfg.baseline_s, should_stop)) if cfg.baseline_s else None
                 job.state = JobState.COMPLETED
             except Cancelled as c:
@@ -265,6 +273,9 @@ class LocalRunner:
 _MANIFEST = "manifest.json"
 _RUN_RECORD = "run.json"             # in the folder while a run is unfinished, and only then
 _LOCK = "run.lock"
+_VALIDATION_SPEC = "cellenv-validation/1"
+"""The summary shape that is also written as `validation.json`. Kept as a string rather than imported from
+the template, so a package whose validation template was replaced still reads and writes the same file."""
 _NOT_ARTIFACTS = frozenset({_MANIFEST, _MANIFEST + ".tmp", _RUN_RECORD, _RUN_RECORD + ".tmp", _LOCK})
 
 
@@ -279,9 +290,11 @@ def _device_record(device) -> dict:
     itself; the count below is filled in either way, so the manifest still carries the size of the array.
     A count that is a numpy integer counts as a number, since that is what an adapter built on arrays has.
     """
-    answer = device.info() if hasattr(device, "info") else {}
-    info = dict(answer) if isinstance(answer, dict) else {}
+    info = info_of(device)
     count = getattr(device, "channel_count", None)
+    with contextlib.suppress(TypeError, ValueError, OverflowError):
+        if not isinstance(info.get("channel_count"), (str, bytes, bool, type(None))):
+            info["channel_count"] = int(info["channel_count"])      # a numpy integer, as JSON can hold it
     if not info.get("channel_count") and not isinstance(count, (str, bytes, bool)):
         with contextlib.suppress(TypeError, ValueError, OverflowError):
             whole = int(count)                      # a numpy integer is a number here; a string is not
@@ -339,7 +352,7 @@ def _policy_ref(policy: Envelope) -> dict:
 def _write_json(path: Path, data) -> None:
     """Whole or not at all: a reader never finds half a file, even if the process dies here."""
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=1))
+    tmp.write_text(json.dumps(data, indent=1, default=_plain))
     os.replace(tmp, path)
 
 
@@ -347,10 +360,16 @@ def _write_package(out: Path, record: dict, state: JobState, error: str | None, 
                    summary: dict | None, pre: dict | None, post: dict | None, ended_at: float) -> dict:
     """The rest of the package around an audit log that is already in the folder, manifest last."""
     _write_json(out / "cellenv_result.json", {"state": state.value, "error": error, "summary": summary})
+    # A validation's summary is its record, and it is written out as a file of its own: a later run's
+    # manifest points at it by job id and digest, which only works if it is one file with one hash.
+    if isinstance(summary, dict) and summary.get("spec") == _VALIDATION_SPEC:
+        _write_json(out / "validation.json", summary)
     _write_json(out / "baseline_pre.json", pre)
     _write_json(out / "baseline_post.json", post)
     stims = {e["seq"]: e for e in entries if e["kind"] == "stim"}
-    (out / "stim_ledger.jsonl").write_text("".join(json.dumps(e) + "\n" for e in stims.values()))
+    (out / "stim_ledger.jsonl").write_text(
+        "".join(json.dumps(e, default=_plain) + "\n" for e in stims.values())
+    )
     delivered = [e["stim_seq"] for e in entries if e["kind"] == "stim_delivered"]
     failed = sum(1 for e in entries if e["kind"] == "stim_failed")
     artifacts = sorted(p for p in out.iterdir() if p.name not in _NOT_ARTIFACTS)

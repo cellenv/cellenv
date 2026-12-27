@@ -39,6 +39,10 @@ class ActivityClamp(Template[ActivityClampConfig]):
     Config = ActivityClampConfig
     envelope = Envelope(max_amplitude_ua=3.0, max_width_us=400, max_charge_per_run_nc=5_000.0)
 
+    @classmethod
+    def decides_every_ms(cls, config) -> float:
+        return float(config.window_ms)
+
     def plan(self, cfg):
         # The loop decides at run time which windows get a pulse, so preflight checks the worst case: a pulse at the
         # start of every window after the first, up to max_pulses. What runs is always a subset of this schedule.

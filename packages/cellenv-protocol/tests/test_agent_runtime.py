@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import tarfile
+import threading
 import time
 
 import pytest
@@ -47,6 +48,15 @@ def make_agent(tmp_path, **policy) -> tuple[Agent, FakeWS]:
     ws = FakeWS()
     a._ws = ws
     return a, ws
+
+
+class On:
+    """A backend that opens one device class, as the agent expects a backend to look."""
+    def __init__(self, device_class, name="sim"):
+        self.device_class, self.name = device_class, name
+
+    def open(self, **options):
+        return self.device_class(**options)
 
 
 def assign(**over) -> dict:
@@ -203,6 +213,161 @@ def test_hello_carries_the_device_limits_the_templates_and_the_environment_it_ru
     assert "stim_response" in hello["templates"]
     assert len(hello["environment"]["digest"]) == 64, "which software ran it, as a digest"
     assert hello["running"] is None
+
+
+def test_hello_carries_what_the_device_says_it_is(tmp_path):
+    """The gateway holds every validation record against the device's own answer, so it has to hear that
+    answer at each handshake: an array rewired between two sessions is what the record is there to catch."""
+    a, _ = make_agent(tmp_path)
+
+    said = a.hello()["device"]
+
+    assert said["channel_count"] == 64 and said["model"]
+    assert set(said) == {"layout", "firmware", "adapter_version", "model", "channel_count"}
+
+
+def test_hello_leaves_the_device_out_while_a_run_is_on(tmp_path):
+    """Reading the description opens the device; a reconnection in the middle of a run must not."""
+    a, _ = make_agent(tmp_path)
+    a._current = {"run_id": "run-1"}
+
+    assert a.hello()["device"] is None
+
+
+def test_a_device_whose_answers_are_numpy_numbers_still_connects(tmp_path):
+    """`json.dumps` refuses an int64 outright, so a device whose firmware was one never connected at all:
+    the handshake failed and the gateway left it as never connected."""
+    import numpy as np
+
+    from cellenv.backends.sim import SimDevice
+
+    class Arrayish(SimDevice):
+        def info(self):
+            return {**super().info(), "layout": np.str_("hex-61"),
+                    "adapter_version": np.float64(0.3), "firmware": (np.int64(1), 2)}
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(Arrayish)
+
+    said = a.hello()["device"]
+
+    assert said["layout"] == "hex-61" and said["adapter_version"] == 0.3
+    assert said["firmware"] == [1, 2], "a sequence keeps its parts, so the gateway can compare them"
+    assert json.dumps(said), "the whole answer has to fit on the wire"
+
+
+def test_a_device_that_takes_too_long_to_describe_itself_does_not_hold_the_handshake(tmp_path):
+    """An adapter that never finishes opening would otherwise leave the device offline for as long as it
+    hangs, which is worse than connecting without knowing what it is."""
+    from cellenv.backends.sim import SimDevice
+
+    class Slow(SimDevice):
+        def info(self):
+            time.sleep(5)
+            return super().info()
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(Slow)
+
+    t0 = time.perf_counter()
+    said = a.describe_device(timeout_s=0.2)
+
+    assert said is None and time.perf_counter() - t0 < 2
+
+
+def test_a_run_waits_for_the_handshake_to_let_go_of_the_device(tmp_path):
+    """The read keeps the device open after the agent has stopped waiting for it, so a run assigned in that
+    window opened the same device a second time: an adapter that allows one session refused it outright."""
+    from cellenv.backends.sim import SimDevice
+
+    opened, closed = [], []
+
+    class OneAtATime(SimDevice):
+        def __init__(self, **options):
+            if opened and len(opened) != len(closed):
+                raise RuntimeError("device is already open")
+            opened.append(1)
+            super().__init__(**options)
+            time.sleep(0.4)
+
+        def close(self):
+            closed.append(1)
+            super().close()
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(OneAtATime)
+
+    assert a.describe_device(timeout_s=0.05) is None, "the agent connects without waiting it out"
+    a.await_device()                                  # what a run does before it opens the device
+
+    assert len(opened) == len(closed) == 1, "the read has let go by the time a run opens the device"
+    OneAtATime()                                      # so the next open does not raise
+
+
+def test_a_reconnection_does_not_open_the_device_a_second_time(tmp_path):
+    """Dropping the connection while the read is still going used to start another read beside it, and a
+    run then waited only for the last one: a device that allows one session refused the second open."""
+    from cellenv.backends.sim import SimDevice
+
+    opened, closed = [], []
+
+    class OneAtATime(SimDevice):
+        def __init__(self, **options):
+            if len(opened) != len(closed):
+                raise RuntimeError("device is already open")
+            opened.append(1)
+            super().__init__(**options)
+            time.sleep(0.5)
+
+        def close(self):
+            closed.append(1)
+            super().close()
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(OneAtATime)
+
+    assert a.describe_device(timeout_s=0.05) is None
+    assert a.describe_device(timeout_s=0.05) is None, "a reconnection waits on the read already going"
+    a.await_device()
+
+    assert len(opened) == 1 and len(closed) == 1, "the device was opened once, by one read"
+    assert a.describe_device(timeout_s=5)["layout"], "and the next handshake reads it again"
+
+
+def test_a_run_stops_waiting_for_the_device_when_it_is_cancelled(tmp_path):
+    """A cancel during a slow read used to be answered only when the adapter finally opened."""
+    from cellenv.backends.sim import SimDevice
+
+    class Slow(SimDevice):
+        def __init__(self, **options):
+            super().__init__(**options)
+            time.sleep(3)
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(Slow)
+    a.describe_device(timeout_s=0.05)
+    stop = threading.Event()
+
+    t0 = time.perf_counter()
+    waited = a.await_device(stop.is_set, poll_s=0.05)
+    assert waited is False or time.perf_counter() - t0 > 2       # nothing to stop it yet, so it waits
+
+    a.describe_device(timeout_s=0.05)
+    stop.set()
+    t0 = time.perf_counter()
+
+    assert a.await_device(stop.is_set, poll_s=0.05) is False
+    assert time.perf_counter() - t0 < 1, "the cancel is answered while the adapter is still opening"
+
+
+def test_a_device_that_will_not_open_at_handshake_still_connects(tmp_path):
+    """What the agent cannot read is reported as nothing, and never as a device that is offline."""
+    a, _ = make_agent(tmp_path)
+    a.backend = None                        # as an adapter that raises on open looks from here
+
+    hello = a.hello()
+
+    assert hello["device"] is None and hello["agent_version"]
 
 
 @pytest.mark.parametrize("state,current", [("idle", None), ("running", {"run_id": "run-1"})])

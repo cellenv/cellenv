@@ -6,7 +6,7 @@ import { useApi } from '../api/useApi'
 import { Copy } from '../components/Copy'
 import { num, short } from '../app/format'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
-import { LANG, LOCALE, TEMPLATE_TITLE, t, templateName } from '../i18n'
+import { LANG, LOCALE, TEMPLATE_TITLE, t, templateName, problem } from '../i18n'
 
 const NAME: Record<string, string> = {
   total_charge_nc: t('허용한 전하', 'Charge admitted'), delivered_charge_nc: t('장비가 확인한 전하', 'Charge the device confirmed'),
@@ -145,7 +145,7 @@ function Export({ j, r }: { j: Job; r: ShareReview }) {
     <li><span className={`badge ${ok === null ? 'b-idle' : ok ? 'b-ok' : 'b-bad'}`}>{ok === null ? t('미입력', 'Not stated') : ok ? t('확인', 'OK') : t('문제', 'Problem')}</span><div><b>{title}</b>{note && <div className="small muted">{note}</div>}</div></li>)
   async function save() {
     setBusy(true); setErr(null)
-    try { await download(api.crateUrl(j.id, licence, people), `${j.id}${r.simulated ? '-SIMULATED' : ''}.crate.zip`) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+    try { await download(api.crateUrl(j.id, licence, people), `${j.id}${r.simulated ? '-SIMULATED' : ''}.crate.zip`) } catch (e) { setErr(problem(e)) } finally { setBusy(false) }
   }
   return (
     <section className="card stack">

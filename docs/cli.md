@@ -140,6 +140,57 @@ The settling number is a lower bound read from spike counts, which is all a `Dev
 channel or fewer pulses can only make it shorter. That is why `check` faults a device for settling slower
 than the lab declared and never for settling faster.
 
+## Validation as a run
+
+`cellenv backend check` is for the bench: it opens a device there and then. A lab server needs the same
+answers about a device that is in use, under the queue, the guard and the daily charge budget every other
+run goes through -- which is what the `validation` template is.
+
+```bash
+cellenv run validation -p '{"declared": {"channel_count": 64, "layout": "grid-8x8", "calls": ["stim"]},
+                            "decide_every_ms": 20, "channel": 27}'
+```
+
+It measures six things and writes them to `validation.json` beside the manifest, with the number of
+repeats, the median and the quartiles for each -- and no p-values, because a check answers in measurements
+and not in significance:
+
+| # | Item | How | Refuses a submission |
+| --- | --- | --- | --- |
+| 1 | device spec | `spec()` against `declared` | yes |
+| 2 | film placement | the distance from each hole to the electrode it was matched to | only with a film |
+| 3 | limits | one pulse over the amplitude, one over the width, one on a blocked channel | yes |
+| 4 | round trip | `round_trip_n` observations of `observe_ms`, with no pulse | only with `decide_every_ms` |
+| 5 | evoked response | `trials` stimulus and `trials` sham trials, shuffled together | never |
+| 6 | activity | the culture's rate before and after item 5 | never |
+
+The round trip is timed without stimulating: five hundred probe pulses would spend the probe budget many
+times over, and what a loop waits for is the data coming back. The cost including a pulse is what item 5
+delivers anyway. If any of items 1 to 4 fails, item 5 is not run at all -- the culture is not stimulated to
+find out more about a device that is already outside its spec.
+
+Item 5 answers with the difference between the two kinds of trial and a 95% interval for it. An interval
+that holds zero means no response was seen in these trials; it does not mean the device is at fault, or the
+culture, and the record says so.
+
+A lab server refuses a run on a real device that has no validation record that still stands
+(`VALIDATION_REQUIRED`); a simulator needs none. A record stands until the device's array, adapter or
+firmware changes, or the policy it was taken under does. Nothing expires with time -- the server shows how
+old it is and leaves that call to the lab.
+
+What the device says it is comes from the device: an agent opens it at each handshake, reads its layout,
+firmware, model and adapter version, and sends them with its `hello` (never while a run is on; an adapter
+that will not open, or that takes more than ten seconds, leaves the last answer in place and the device
+connects anyway). An array rewired while the agent stays connected is therefore seen at its next handshake,
+not the moment it is rewired, and a run assigned while that read is still going waits for it to let go of
+the device rather than opening it twice. A closed loop refused for a round trip longer than its own
+decision interval answers `LOOP_TOO_SLOW`, not `VALIDATION_REQUIRED`: that device has a validation, and
+taking it again will not make it faster. The adapter's version is the adapter's own and
+is not compared with the agent's. The policy side of the comparison is the device and lab layers the
+validation ran under; the template's own envelope belongs to the run being submitted, not to the device.
+A closed loop is compared once more, against the measured round trip: a run that decides every `window_ms`
+is refused if 99% of the turns measured on that device took longer than one turn has.
+
 ## Server commands
 
 | Command | Does |

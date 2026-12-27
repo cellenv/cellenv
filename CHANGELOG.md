@@ -34,6 +34,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   package and sent on with the run's error. The simulator checks its numbers when it opens, so a value that
   is not one names the option it came from.
 
+- **A device is checked by a run, not only at the bench.** The `validation` template measures the device
+  against the spec the lab declared, asks the guard for three pulses that break its limits, times five
+  hundred turns of a loop without stimulating, and compares stimulus trials with sham trials on the same
+  channel -- through the same queue, the same guard, the same daily charge budget and the same audit chain
+  as any other run. The result package carries `validation.json`: every item with its repeats, median and
+  quartiles, and no p-values, because a check answers in measurements and not in significance. If the
+  device or its limits fail, the culture is not stimulated at all. A lab server now refuses a run on a real
+  device that has no validation record that still stands (`VALIDATION_REQUIRED`, off with
+  `CELLENV_REQUIRE_VALIDATION=false`); a simulator needs none, and a record stands until the array, the
+  adapter, the firmware or the policy changes. An agent now reads the device's own layout, firmware, model
+  and adapter version at each handshake and sends them with its `hello`, so an array rewired between two
+  sessions is seen before the next run rather than after it; it is never read while a run is on, an adapter
+  that will not open or that takes more than ten seconds leaves the last answer in place, and a value a
+  numpy array hands over is sent as the plain number or text it is. A run assigned while that read is
+  still going waits for it to let go of the device instead of opening the same device twice, and the two
+  sides of the comparison are read the same way, so a firmware the adapter spells `(1, 2)` and the record
+  holds as `[1, 2]` is still the same firmware. A closed loop refused for a round trip longer than its own
+  decision interval now answers `LOOP_TOO_SLOW` rather than `VALIDATION_REQUIRED`: that device has a
+  validation, and taking it again will not make it faster. A reconnection while a read is still going waits
+  on that read instead of starting a second one, and a run waiting for a read answers a cancel or a lease
+  that ends while it waits rather than after the adapter finally opens. A run given back that way ends as
+  `CANCELLED`, or `LEASE_EXPIRED` when it was the lease: nobody found anything wrong with it, and showing
+  it as a refusal told an operator to go and check device limits over a run they had stopped themselves.
+  The audit log says the run was given back rather than that a device check refused it, and the console no
+  longer promises a record of a run that never started.
+  A closed loop is compared once more against the measured round trip: a run that decides every `window_ms`
+  is refused when 99% of the turns measured on that device took longer than one turn has. The validation
+  runs the same in a process of its own, which is how an agent runs templates by default: the policy in
+  force, the charge the guard has let through and the adapter's own spec are all reachable over the pipe.
+- `make crate-check` tries the validator again when it cannot reach what it fetches while it runs, which
+  on a slow network was failing a clean checkout's first attempt and passing its second.
+
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`
   prints that and `--save` writes it out; `cellenv backend check <name> --declared device.json` opens the
@@ -55,8 +87,37 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - `Guard.wait_s(t_s, channels)` says how long until a channel may be stimulated again under the rate limit,
   so a caller with a choice about when to stimulate can wait out a `RATE` denial rather than take it.
 
+### Console
+
+- **A refused request is read by its code, in the operator's language.** The console had Korean words for
+  some reasons and fell back to the server's English sentence for the rest, so a researcher saw a mix.
+  Every reason the server answers with now has Korean and English text and a line on what to do about it,
+  and the pages that show a refusal -- submission, policy, the lab, studies, sharing -- show that instead of
+  the raw message. The server's own `message` is unchanged: it is what the audit log and a bug report carry.
+  A code that stands for a whole status, such as a plain 409, keeps the server's sentence beside those
+  words, because "that cannot be done in the current state" does not say that the name is already taken or
+  that a loop would run late. A test fails the build when the server grows a code the console has no words
+  for, when a status-wide code drops that sentence, or when a reason sends an operator to a screen the
+  console does not have.
+
 ### Fixed
 
+- A device whose channel count is a numpy integer -- which an adapter built on arrays has -- no longer
+  fails the run it finished. The count narrowed the policy, and the policy could not be written out,
+  because its digest is taken from JSON. A number a result package cannot hold is now written as the
+  number it is, and anything else still raises rather than being turned into text.
+- A run whose adapter described itself with something other than an object could not be packaged for
+  sharing: `cellenv crate` answered 500. The package is readable from whatever manifest the adapter left.
+- An adapter whose `info()` answers with a numpy array -- a firmware reported as `array([1, 2])` -- no
+  longer fails the run it finished. An array of more than one number cannot be asked for its `item()`, and
+  every road those numbers travel now carries them as the list they already are. A template of your own may
+  answer with an array and `ctx.emit` may carry one, isolated or not, on a lab server as much as on a
+  runner: the run turns what it measured into plain data once, as it leaves, rather than at each place it
+  is written -- the result package, the run's own events, a caller watching live, the message an agent
+  sends its server and the row that server keeps.
+- An `info()` that answers with something other than a dict, or raises, is read as having said nothing
+  everywhere it is read (`cellenv.device.info_of`), so a validation on such an adapter measures the device
+  instead of failing on how it describes itself.
 - **An adapter written from `cellenv init backend` put its options in every result manifest**, values and
   all, so a token or a password given as `-O` was written into the result package and sent on to a server.
   The template now lists the option *names* and says why. **If you generated an adapter before this,

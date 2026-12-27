@@ -22,8 +22,9 @@ from .activity_clamp import ActivityClamp
 from .baseline import Baseline
 from .reservoir_features import ReservoirFeatures
 from .stim_response import StimResponse
+from .validation import Validation
 
-BUILTIN = (Baseline, StimResponse, ReservoirFeatures, ActivityClamp)   # open-loop templates and one closed loop
+BUILTIN = (Baseline, StimResponse, ReservoirFeatures, ActivityClamp, Validation)   # open-loop, one closed loop, one check
 
 # id -> Template class. Kept as a plain dict: the server, the agent runtime and the CLI all read it.
 REGISTRY: dict[str, type[Template]] = {t.id: t for t in BUILTIN}
@@ -91,5 +92,5 @@ def _load_entry_points() -> None:
 
 _load_entry_points()
 
-__all__ = ["BUILTIN", "REGISTRY", "Baseline", "ReservoirFeatures", "StimResponse", "TemplateNotFound", "get",
-           "load_template_file", "register"]
+__all__ = ["BUILTIN", "REGISTRY", "Baseline", "ReservoirFeatures", "StimResponse", "TemplateNotFound", "Validation",
+           "get", "load_template_file", "register"]

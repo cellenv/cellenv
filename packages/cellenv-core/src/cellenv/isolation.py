@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 
+from .device import _plain_value as _plain
 from .envelope import EnvelopeViolation, Policy, Pulse
 from .template import Cancelled, RunContext, Template, TemplateConfig
 
@@ -160,7 +161,9 @@ class _Process:
                 pass
 
     def send(self, msg: dict, tick=None) -> None:
-        data = json.dumps(msg, separators=(",", ":"), default=lambda x: x.item()).encode() + b"\n"
+        # The same conversion the result package uses: a numpy number crosses as a number and an array as
+        # the list it already is, so an adapter built on arrays can be run in a process of its own too.
+        data = json.dumps(msg, separators=(",", ":"), default=_plain).encode() + b"\n"
         self._wait(lambda: self._out.put(data, timeout=POLL_S), tick)
 
     def receive(self, tick=None) -> dict:
@@ -264,7 +267,8 @@ def run_isolated(template: type[Template], params: dict, ctx: RunContext, limits
     device = ctx.device
     child = _Process({"do": "run", "target": target_of(template), "params": params,
                       "expect": [template.id, template.version],
-                      "device": {"channel_count": int(device.channel_count), "is_simulated": bool(device.is_simulated)}},
+                      "device": {"channel_count": int(device.channel_count), "is_simulated": bool(device.is_simulated)},
+                      "policy": ctx.ledger.policy.to_dict()},
                      limits)
     done, raised = False, None
     try:
@@ -308,6 +312,8 @@ _CALLS: dict[str, Callable[[RunContext, dict], object]] = {
     "observe": _observe,
     "now": lambda ctx, m: ctx.device.now(),
     "info": lambda ctx, m: ctx.device.info(),
+    "spec": lambda ctx, m: ctx.device.spec().as_dict(),
+    "charge": lambda ctx, m: float(ctx.ledger.delivered_charge_nc),
     "start_recording": lambda ctx, m: ctx.device.start_recording(m["path"]),
     "stop_recording": lambda ctx, m: ctx.device.stop_recording(),
 }

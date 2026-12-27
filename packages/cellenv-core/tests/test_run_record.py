@@ -90,9 +90,24 @@ def test_a_summary_that_is_not_json_fails_the_run_and_keeps_the_record(tmp_path)
         Config = TemplateConfig
 
         def run(self, ctx):
-            return {"x": np.zeros(2)}
+            return {"x": {object()}}            # not a number, not a list: nothing a package can say
     job, man, _ = run(tmp_path, SimDevice, template=Bad)
     assert job.state is JobState.FAILED and man["state"] == "FAILED" and job.error.startswith("TypeError")
+
+
+def test_a_summary_that_holds_an_array_is_written_as_the_list_it_is(tmp_path):
+    """A template built on arrays answers with them, and a run that measured fine must not fail over how
+    the numbers it measured are held in memory."""
+    class Arrayish(Template):
+        id = "arrayish"
+        Config = TemplateConfig
+
+        def run(self, ctx):
+            return {"counts": np.zeros(2), "n": np.int64(2)}
+    job, _, _ = run(tmp_path, SimDevice, template=Arrayish)
+    assert job.state is JobState.COMPLETED, job.error
+    assert json.loads((Path(job.output_dir) / "cellenv_result.json").read_text())["summary"] == {
+        "counts": [0.0, 0.0], "n": 2}
 
 
 # ---------- what was admitted and what was delivered ----------
@@ -275,3 +290,36 @@ def test_an_adapter_whose_info_is_not_a_dict_still_finishes(tmp_path):
     assert (job.state.value, job.error) == ("COMPLETED", None)
     manifest = json.loads((Path(job.output_dir) / "manifest.json").read_text())
     assert manifest["device"] == {"channel_count": 32}       # nothing said, but the array size is kept
+
+
+def test_an_adapter_whose_channel_count_is_a_numpy_integer_runs(tmp_path):
+    """An adapter built on arrays has one, and a policy built from it has to be writable as JSON."""
+    class Numpy32(SimDevice):
+        def __init__(self, **kw):
+            super().__init__(**{**kw, "layout": "probe-32"})
+            self.channel_count = np.int64(32)     # fewer than the policy's 64, so it narrows the policy
+
+    r = LocalRunner(On(Numpy32), str(tmp_path))
+    job = r.submit(REGISTRY["baseline"], duration_s=0.2, baseline_s=0)
+    r.run_one(job)
+    assert (job.state.value, job.error) == ("COMPLETED", None)
+    policy = json.loads((Path(job.output_dir) / "policy.json").read_text())
+    assert policy["channel_count"] == 32 and policy["id"].endswith("&device-32ch")
+
+
+def test_an_adapter_whose_firmware_is_a_numpy_array_finishes_its_run(tmp_path):
+    """An array of more than one number cannot be asked for its `item()`, so the package could not be
+    written at all: the run measured fine, wrote nothing and sat in RUNNING."""
+    import numpy as np
+
+    class Arrayish(SimDevice):
+        def info(self):
+            return {**super().info(), "firmware": np.array([1, 2])}
+
+    r = LocalRunner(On(Arrayish), str(tmp_path))
+    job = r.submit(REGISTRY["baseline"], duration_s=0.2, baseline_s=0.0)
+    r.run_one(job)
+
+    assert job.state == JobState.COMPLETED, job.error
+    manifest = json.loads((Path(job.output_dir) / "manifest.json").read_text())
+    assert manifest["device"]["firmware"] == [1, 2]
