@@ -1,6 +1,7 @@
 """Local run queue and the Cellenv result package format (manifest + summary + ledger + events)."""
 from __future__ import annotations
 
+import contextlib
 import enum
 import hashlib
 import json
@@ -227,6 +228,13 @@ class LocalRunner:
             except BaseException as e:              # Ctrl-C, or the interpreter shutting down
                 job.state, job.error = JobState.CANCELLED, f"CANCELLED: interrupted ({type(e).__name__})"
                 interrupt = e
+
+            # What the device says about the run is truer at the end than at the start: a replay that read
+            # past its recording, or a count that moved, belongs in the manifest as it finished. An adapter
+            # that cannot answer now keeps what it said when it opened.
+            if device is not None:
+                with contextlib.suppress(Exception):
+                    record.update(device=device.info(), simulated=device.is_simulated)
 
             # The recording file is listed with the other artifacts, so it is closed before they are counted.
             # A device that cannot be stopped or closed is in a state nobody has confirmed, so the run is not

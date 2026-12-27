@@ -262,7 +262,7 @@ def test_a_check_of_a_replay_reports_what_it_is_and_measures_nothing(tmp_path, c
     assert code == 2                                    # nothing could be measured, so this is not a pass
     assert "observe, record, close" in out
     assert "round trip not measured" in out
-    assert "cannot stimulate" in out
+    assert "does not list stim" in out                   # and so nothing was delivered to find out
 
 
 def test_a_replay_delivers_nothing_so_a_check_needs_no_confirmation(tmp_path):
@@ -270,3 +270,34 @@ def test_a_replay_delivers_nothing_so_a_check_needs_no_confirmation(tmp_path):
     report = calibration.check("replay", options={"path": path}, with_settle=False)
     assert report["delivered"]["pulses"] == 0
     assert report["spec"]["is_simulated"] is True
+    assert report["measured"]["round_trip_ms"] is None
+
+
+def test_reading_past_the_end_on_purpose_is_written_down_in_the_result(tmp_path, capsys):
+    """Otherwise a tenth of the firing rate sits in a package with nothing to say why."""
+    path, _, _ = _recording(tmp_path)                        # 0.6 s
+    assert cli.main(["run", "baseline", "-p", '{"duration_s": 6.0}', "--backend", "replay",
+                     "-O", f"path={path}", "-O", "allow_short=true",
+                     "--out", str(tmp_path / "runs"), "--json"]) == 0
+    done = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    manifest = json.loads((Path(done["output"]) / "manifest.json").read_text())
+    device = manifest["device"]
+    assert device["allow_short"] is True                     # asked for, and kept
+    assert device["exhausted"] is True                       # as the device stood at the end of the run
+    assert device["played_s"] > 0.6
+
+
+def test_a_channel_count_below_the_recording_is_refused_rather_than_dropping_spikes(tmp_path):
+    path, _, _ = _recording(tmp_path)
+    with pytest.raises(NotARecording, match="would drop the rest"):
+        ReplayDevice(path, channel_count=8)
+
+
+def test_an_older_recording_without_a_span_says_how_to_read_its_last_moment(tmp_path):
+    """Its end is its last spike, so the honest answer names the way round it."""
+    path = tmp_path / "old.npz"
+    np.savez_compressed(path, spike_t=np.array([0.1, 1.989]), spike_ch=np.array([0, 1]))
+    rep = ReplayDevice(path)
+    with pytest.raises(RecordingExhausted, match="allow_short=true"):
+        rep.observe(2.0)
+    assert "its end is its last spike" in str(rep.spec().notes)

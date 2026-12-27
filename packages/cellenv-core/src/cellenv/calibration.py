@@ -365,8 +365,9 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
         simulated = found.is_simulated and bool(getattr(device, "is_simulated", False))
         # A confirmation is about pulses leaving for a culture, which is a different question from whether
         # the data is simulated: a replay of a real recording is not simulated and still delivers nothing.
-        # An adapter that does not offer stim at all cannot deliver, so there is nothing to confirm; the
-        # check still runs and still fails on the first probe, with that as the reason.
+        # An adapter that does not say it offers stim is not stimulated at all here (see below), so there is
+        # nothing to confirm -- but the two have to stay one decision. Waiving the confirmation while still
+        # calling stim() would mean an adapter that forgot to list its calls gets probed without a yes.
         delivers = "stim" in (found.calls or [])
         if not simulated and delivers:
             # A check delivers real pulses into a real culture. On hardware the channel is the operator's to
@@ -383,17 +384,29 @@ def check(backend: str, *, options: dict | None = None, declared: DeviceSpec | N
             check_settle_args(**kw)
         probe = probe_for(device, policy=policy, culture_id=culture_id, health=health, audit=audit,
                           store=store)
-        planned = planned_charge_nc(PROBE, repeats, with_settle,
-                                    40 if settle_repeats is None else settle_repeats)
-        room = probe.guard.policy.max_charge_per_run_nc
-        if planned > room + 1e-9:
-            # Known before the first pulse, so it is said before the first pulse rather than after a
-            # hundred of them: a run that cannot finish should not start.
-            raise ValueError(f"this check would deliver {planned:.3g} nC and the policy allows "
-                             f"{room:.3g} nC in one run, so it would stop part way; lower --repeats or "
-                             f"--settle-repeats, or raise the policy's charge per run")
-        measured = measure(probe, repeats=repeats, with_settle=with_settle, channel=channel,
-                           settle_repeats=settle_repeats, settle_window_s=settle_window_s)
+        if not delivers:
+            # Nothing is delivered to a device that does not say it can stimulate, which is the other half
+            # of waiving the confirmation above: an adapter that left `stim` out of its calls, or spelled it
+            # differently, is not probed on the strength of our guess about what it can take. Both timings
+            # stay unmeasured and the check ends at 2, with the reason.
+            measured = Measured(repeats=repeats,
+                                attempted=["round_trip"] + (["settle"] if with_settle else []))
+            measured.notes.append(
+                f"the {found.backend or backend} adapter does not list stim among the calls it offers "
+                f"({', '.join(found.calls or []) or 'none'}), so no pulse was delivered and neither timing "
+                "could be measured; a device that can stimulate says so in spec().calls")
+        else:
+            planned = planned_charge_nc(PROBE, repeats, with_settle,
+                                        40 if settle_repeats is None else settle_repeats)
+            room = probe.guard.policy.max_charge_per_run_nc
+            if planned > room + 1e-9:
+                # Known before the first pulse, so it is said before the first pulse rather than after a
+                # hundred of them: a run that cannot finish should not start.
+                raise ValueError(f"this check would deliver {planned:.3g} nC and the policy allows "
+                                 f"{room:.3g} nC in one run, so it would stop part way; lower --repeats or "
+                                 f"--settle-repeats, or raise the policy's charge per run")
+            measured = measure(probe, repeats=repeats, with_settle=with_settle, channel=channel,
+                               settle_repeats=settle_repeats, settle_window_s=settle_window_s)
     finally:
         device.close()
     diffs = compare(found, declared, measured) if declared else []

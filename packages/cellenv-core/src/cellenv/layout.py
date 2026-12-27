@@ -119,6 +119,10 @@ DEFAULT = "grid-8x8"
 
 def get(name: str) -> Layout:
     """A named layout, or a layout read from a device spec file if `name` is a path to one."""
+    if not isinstance(name, str):
+        # `-O layout=99` parses as a number, and a number is neither a name nor a path.
+        raise LookupError(f"a layout is named or a path, and {name!r} is of type {type(name).__name__}; known: "
+                          f"{', '.join(LAYOUTS)}")
     if name in LAYOUTS:
         return LAYOUTS[name]
     if any(sep in name for sep in ("/", "\\", ".")):

@@ -63,6 +63,13 @@ class ReplayDevice:
         # that never fired leaves no trace. It is a floor, and `spec()` says so.
         self._counted = count is None
         self.channel_count = int(count or (int(self.spike_ch.max()) + 1 if self.spike_ch.size else 1))
+        seen = int(self.spike_ch.max()) + 1 if self.spike_ch.size else 0
+        if self.channel_count < seen:
+            # Silently dropping the spikes above the count would be a quieter culture than was recorded.
+            raise NotARecording(
+                f"{self.path.name} holds spikes on channels up to {seen - 1} and this asks for "
+                f"{self.channel_count} channels, which would drop the rest; a replay hands back the whole "
+                "recording or none of it")
         # The recording's own clock, so a replay's times are the recorded times: a device session starts at
         # 0 and so does a replay of one. A recording whose events start before 0 keeps its earliest event.
         span = data["span"]
@@ -103,11 +110,13 @@ class ReplayDevice:
         if end > self.end_s + EDGE_S and not self.allow_short:
             self._t = end
             self.exhausted = True
+            older = ("" if self.spans_recorded else
+                     " up to its last spike, which is all a recording made before spans were stored says")
             raise RecordingExhausted(
-                f"{self.path.name} holds {self.end_s - self.start_s:.3f} s"
-                f"{'' if self.spans_recorded else ' up to its last spike'} and this run has read to "
+                f"{self.path.name} holds {self.end_s - self.start_s:.3f} s{older} and this run has read to "
                 f"{end - self.start_s:.3f} s. A shorter run would be answered from the recording; the rest "
-                "would be answered with silence that was never recorded")
+                "would be answered with silence that was never recorded. To read past the end on purpose, "
+                "open it with -O allow_short=true")
         lo, hi = np.searchsorted(self._sorted_t, (start, end))
         idx = self._order[lo:hi]
         counts = np.bincount(self.spike_ch[idx].astype(int), minlength=self.channel_count)[:self.channel_count]
@@ -143,7 +152,8 @@ class ReplayDevice:
         return {"backend": "replay", "model": self.model, "source": str(self.path),
                 "channel_count": self.channel_count, "simulated": self.is_simulated,
                 "recorded_s": round(self.end_s - self.start_s, 6),
-                "recorded_span_known": self.spans_recorded, "spikes": int(self.spike_t.size),
+                "recorded_span_known": self.spans_recorded, "allow_short": self.allow_short,
+                "spikes": int(self.spike_t.size),
                 "pulses": int(self.stim_t.size), "played_s": round(max(0.0, self._t - self.start_s), 6),
                 "exhausted": self.exhausted}
 

@@ -22,7 +22,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - A recording now stores the stretch of time it covers, not only its spikes, and a replay asked for more than
   that fails with the recorded length and the length asked for rather than answering with silence that was
   never recorded. A replay reports the recorded device's own `simulated`, because a replay of a real
-  recording is real data that simply cannot be stimulated.
+  recording is real data that simply cannot be stimulated. `cellenv backend check` does not stimulate a
+  device that does not list `stim` among its calls at all, so an adapter that left it out is never probed on
+  a guess; the check ends at 2 with that as the reason. A replay opened with `-O allow_short=true` is
+  recorded as such in the manifest, which now keeps the device's own account of the run as it finished.
 
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`

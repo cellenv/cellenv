@@ -569,7 +569,7 @@ def cmd_backend(a) -> int:
         # fault of ours: it comes back as a line and exit 2, like any other bad argument.
         try:
             dev = load_backend(a.backend).open(**options)
-        except (ValueError, LookupError, OSError) as e:
+        except (TypeError, ValueError, LookupError, OSError) as e:
             print(f"cellenv: cannot open {a.backend}: {e}", file=sys.stderr)
             return EXIT_USAGE
         try:
@@ -644,7 +644,7 @@ def cmd_backend(a) -> int:
                                    settle_repeats=a.settle_repeats, settle_window_s=a.settle_window,
                                    policy=policy, culture_id=a.culture, health=a.health, audit=audit,
                                    confirmed=a.yes, store=store)
-    except (ValueError, LookupError, OSError) as e:
+    except (TypeError, ValueError, LookupError, OSError) as e:
         print(f"cellenv: {e}", file=sys.stderr)
         return EXIT_USAGE
     finally:

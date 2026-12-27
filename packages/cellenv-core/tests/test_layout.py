@@ -156,3 +156,12 @@ def test_a_dense_array_still_stimulates_only_what_the_envelope_allows(tmp_path, 
     assert code != 0                                           # 256 sites, and an envelope of 64 channels
     assert "channels out of range" in seen.out + seen.err
     assert SimDevice(layout="hd-16x16").channel_count == 256   # all of which can be observed
+
+
+@pytest.mark.parametrize(("option", "message"), [
+    (["-O", "layout=99"], "a layout is named or a path"),
+    (["-O", "foo=1"], "cannot open sim"),
+])
+def test_an_option_the_adapter_cannot_take_is_a_line_and_not_a_traceback(capsys, option, message):
+    assert cli.main(["backend", "spec", "sim", *option]) == 2
+    assert message in capsys.readouterr().err

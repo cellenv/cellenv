@@ -74,10 +74,10 @@ class DeviceSpec:
 
     def as_dict(self) -> dict:
         return {"backend": self.backend, "model": self.model, "channel_count": self.channel_count,
-                "is_simulated": self.is_simulated, "calls": list(self.calls),
+                "is_simulated": self.is_simulated, "calls": list(self.calls or []),
                 "electrodes": [{"channel": e.channel, "x_um": e.x_um, "y_um": e.y_um} for e in self.electrodes],
                 "pitch_um": self.pitch_um, "round_trip_ms": self.round_trip_ms, "settle_ms": self.settle_ms,
-                "measured": self.measured, "notes": list(self.notes)}
+                "measured": self.measured, "notes": list(self.notes or [])}
 
     @staticmethod
     def from_dict(d: dict) -> DeviceSpec:
