@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import tarfile
+import threading
 import time
 
 import pytest
@@ -301,6 +302,62 @@ def test_a_run_waits_for_the_handshake_to_let_go_of_the_device(tmp_path):
 
     assert len(opened) == len(closed) == 1, "the read has let go by the time a run opens the device"
     OneAtATime()                                      # so the next open does not raise
+
+
+def test_a_reconnection_does_not_open_the_device_a_second_time(tmp_path):
+    """Dropping the connection while the read is still going used to start another read beside it, and a
+    run then waited only for the last one: a device that allows one session refused the second open."""
+    from cellenv.backends.sim import SimDevice
+
+    opened, closed = [], []
+
+    class OneAtATime(SimDevice):
+        def __init__(self, **options):
+            if len(opened) != len(closed):
+                raise RuntimeError("device is already open")
+            opened.append(1)
+            super().__init__(**options)
+            time.sleep(0.5)
+
+        def close(self):
+            closed.append(1)
+            super().close()
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(OneAtATime)
+
+    assert a.describe_device(timeout_s=0.05) is None
+    assert a.describe_device(timeout_s=0.05) is None, "a reconnection waits on the read already going"
+    a.await_device()
+
+    assert len(opened) == 1 and len(closed) == 1, "the device was opened once, by one read"
+    assert a.describe_device(timeout_s=5)["layout"], "and the next handshake reads it again"
+
+
+def test_a_run_stops_waiting_for_the_device_when_it_is_cancelled(tmp_path):
+    """A cancel during a slow read used to be answered only when the adapter finally opened."""
+    from cellenv.backends.sim import SimDevice
+
+    class Slow(SimDevice):
+        def __init__(self, **options):
+            super().__init__(**options)
+            time.sleep(3)
+
+    a, _ = make_agent(tmp_path)
+    a.backend = On(Slow)
+    a.describe_device(timeout_s=0.05)
+    stop = threading.Event()
+
+    t0 = time.perf_counter()
+    waited = a.await_device(stop.is_set, poll_s=0.05)
+    assert waited is False or time.perf_counter() - t0 > 2       # nothing to stop it yet, so it waits
+
+    a.describe_device(timeout_s=0.05)
+    stop.set()
+    t0 = time.perf_counter()
+
+    assert a.await_device(stop.is_set, poll_s=0.05) is False
+    assert time.perf_counter() - t0 < 1, "the cancel is answered while the adapter is still opening"
 
 
 def test_a_device_that_will_not_open_at_handshake_still_connects(tmp_path):

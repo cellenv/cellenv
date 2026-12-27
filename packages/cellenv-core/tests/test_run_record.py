@@ -290,3 +290,21 @@ def test_an_adapter_whose_channel_count_is_a_numpy_integer_runs(tmp_path):
     assert (job.state.value, job.error) == ("COMPLETED", None)
     policy = json.loads((Path(job.output_dir) / "policy.json").read_text())
     assert policy["channel_count"] == 32 and policy["id"].endswith("&device-32ch")
+
+
+def test_an_adapter_whose_firmware_is_a_numpy_array_finishes_its_run(tmp_path):
+    """An array of more than one number cannot be asked for its `item()`, so the package could not be
+    written at all: the run measured fine, wrote nothing and sat in RUNNING."""
+    import numpy as np
+
+    class Arrayish(SimDevice):
+        def info(self):
+            return {**super().info(), "firmware": np.array([1, 2])}
+
+    r = LocalRunner(On(Arrayish), str(tmp_path))
+    job = r.submit(REGISTRY["baseline"], duration_s=0.2, baseline_s=0.0)
+    r.run_one(job)
+
+    assert job.state == JobState.COMPLETED, job.error
+    manifest = json.loads((Path(job.output_dir) / "manifest.json").read_text())
+    assert manifest["device"]["firmware"] == [1, 2]

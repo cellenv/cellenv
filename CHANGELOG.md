@@ -52,7 +52,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   sides of the comparison are read the same way, so a firmware the adapter spells `(1, 2)` and the record
   holds as `[1, 2]` is still the same firmware. A closed loop refused for a round trip longer than its own
   decision interval now answers `LOOP_TOO_SLOW` rather than `VALIDATION_REQUIRED`: that device has a
-  validation, and taking it again will not make it faster. A closed loop is compared once more against
+  validation, and taking it again will not make it faster. A reconnection while a read is still going waits
+  on that read instead of starting a second one, and a run waiting for a read answers a cancel or a lease
+  that ends while it waits rather than after the adapter finally opens. A closed loop is compared once more against
   the measured round trip: a run that decides every `window_ms` is refused when 99% of the turns measured
   on that device took longer than one turn has. The validation runs the same in a process of its own, which
   is how an agent runs templates by default: the policy in force, the charge the guard has let through and
@@ -100,6 +102,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   number it is, and anything else still raises rather than being turned into text.
 - A run whose adapter described itself with something other than an object could not be packaged for
   sharing: `cellenv crate` answered 500. The package is readable from whatever manifest the adapter left.
+- An adapter whose `info()` answers with a numpy array -- a firmware reported as `array([1, 2])` -- no
+  longer leaves a finished run in `RUNNING` with nothing written: an array of more than one number cannot
+  be asked for its `item()`, and the package now writes it as the list it already is.
 - An `info()` that answers with something other than a dict, or raises, is read as having said nothing
   everywhere it is read (`cellenv.device.info_of`), so a validation on such an adapter measures the device
   instead of failing on how it describes itself.
