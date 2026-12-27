@@ -12,6 +12,7 @@ tenth of the pitch on a dense array, before it meets one.
 from __future__ import annotations
 
 import json
+import math
 import time
 
 import numpy as np
@@ -32,6 +33,12 @@ class SimDevice:
     def __init__(self, seed: int = 0, realtime: bool = False, base_rate_hz=(0.5, 5.0),
                  evoked_gain_hz_per_ua: float = 60.0, tau_s: float = 0.02, spread: float = 0.35,
                  layout: str | layouts.Layout = layouts.DEFAULT):
+        # The numbers are checked here, where the operator can still be told which option was wrong; a
+        # value that is not a number fails somewhere further in otherwise, with the library's own words.
+        evoked_gain_hz_per_ua, tau_s, spread = (
+            _number(n, v) for n, v in (("evoked_gain_hz_per_ua", evoked_gain_hz_per_ua),
+                                       ("tau_s", tau_s), ("spread", spread)))
+        base_rate_hz = _pair("base_rate_hz", base_rate_hz)
         self.layout = layout if isinstance(layout, layouts.Layout) else layouts.get(layout)
         self.channel_count = self.layout.channel_count
         self.rng = np.random.default_rng(seed)
@@ -137,6 +144,29 @@ class SimDevice:
 
     def close(self) -> None:
         pass
+
+
+def _number(name: str, value) -> float:
+    """One finite number, or the name of the option that is not one."""
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} is a number, and {value!r} is not one") from None
+    if not math.isfinite(out):
+        raise ValueError(f"{name} is a number, and {value!r} is not a finite one")
+    return out
+
+
+def _pair(name: str, value) -> tuple[float, float]:
+    """The low and high of a range, as two numbers in order."""
+    try:
+        lo, hi = value
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} is a low and a high, like (0.5, 5.0), and {value!r} is not") from None
+    lo, hi = _number(f"{name} low", lo), _number(f"{name} high", hi)
+    if hi < lo:
+        raise ValueError(f"{name} is a low and a high, and {value!r} has them the other way round")
+    return lo, hi
 
 
 class SimBackend:

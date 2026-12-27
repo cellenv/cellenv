@@ -48,8 +48,10 @@ def _open_from(backend, options: dict | None = None, *, name: str | None = None)
 
 
 def _opened_with(name: str, options: dict | None, e: Exception, backend) -> str:
-    """What was asked for and what it did. The class is kept: this is also how a bug in open() shows."""
-    asked = ", ".join(f"{k}={v!r}" for k, v in (options or {}).items()) or "no options"
+    """Which options were passed, never their values: an adapter's options carry tokens and passwords, and
+    this message is printed, written into the result package and sent on to a server with the run's error.
+    The exception class is kept, because that is how a bug inside open() stays recognisable as one."""
+    asked = ", ".join(options or {}) or "no options"
     return f"the {name} adapter could not be opened with {asked}: {type(e).__name__}: {e}{_takes(backend)}"
 
 

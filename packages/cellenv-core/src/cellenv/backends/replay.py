@@ -55,9 +55,16 @@ class ReplayDevice:
                 start_s = float(start_s)
             except (TypeError, ValueError):
                 raise NotARecording(f"start_s is a time in seconds, and {start_s!r} is not one") from None
+            if not np.isfinite(start_s):
+                raise NotARecording(f"start_s is a time in seconds, and {start_s!r} is not a finite one")
         if channel_count is not None:
             try:
-                channel_count = int(channel_count)
+                if float(channel_count) != int(float(channel_count)):
+                    raise NotARecording(f"channel_count is a whole number of channels, and {channel_count!r} "
+                                        "is not one")
+                channel_count = int(float(channel_count))
+            except NotARecording:
+                raise
             except (TypeError, ValueError):
                 raise NotARecording(f"channel_count is a whole number of channels, and {channel_count!r} is "
                                     "not one") from None

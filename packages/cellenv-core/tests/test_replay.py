@@ -311,3 +311,31 @@ def test_an_option_of_the_wrong_kind_is_answered_when_the_recording_is_opened(tm
     path, _, _ = _recording(tmp_path)
     with pytest.raises(NotARecording, match=message):
         ReplayDevice(path, **option)
+
+
+def test_a_device_option_that_is_a_secret_is_not_printed_or_written_down(tmp_path, capsys, monkeypatch):
+    """An adapter's options carry tokens and passwords, and a failed open is printed, packaged and sent on."""
+    secret = "TEST-SECRET-123"
+
+    class _Offline:
+        def __init__(self, host, token):
+            raise RuntimeError("rig is offline")
+
+    class _Backend:
+        name = "rig"
+        device_class = _Offline
+
+        def open(self, **options):
+            return _Offline(**options)
+
+    monkeypatch.setattr("cellenv.backends.load_backend", lambda name: _Backend())
+    code = cli.main(["run", "baseline", "--backend", "rig", "-O", "host=rig.local",
+                     "-O", f"token={secret}", "--out", str(tmp_path / "runs"), "--json"])
+    seen = capsys.readouterr()
+    assert code != 0
+    assert "could not be opened with host, token" in seen.out + seen.err   # the names
+    assert "rig is offline" in seen.out + seen.err                         # and what happened
+    assert secret not in seen.out + seen.err                               # but never the value
+    for f in (tmp_path / "runs").rglob("*"):
+        if f.is_file():
+            assert secret not in f.read_text(errors="replace"), f

@@ -29,7 +29,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   option an adapter cannot take names the ones it can (`device_class` on the backend), and only opening the
   device reads a `TypeError` as bad input -- past that it is a bug and says so. An option whose value the
   adapter cannot hold (`-O seed=abc`) names the value and the options, on `cellenv run` as well, and a
-  replay reads its own options before it opens the recording.
+  replay reads its own options before it opens the recording. The message names the options and never their
+  values, because an adapter's options carry tokens and a failed open is printed, written into the result
+  package and sent on with the run's error. The simulator checks its numbers when it opens, so a value that
+  is not one names the option it came from.
 
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`
