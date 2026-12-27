@@ -15,6 +15,7 @@ from cellenv_envelope.audit import GENESIS as _GENESIS
 
 from . import provenance
 from .device import Backend, Device, SpikeWindow, info_of, merge_windows
+from .device import plain_value as _plain
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .isolation import Limits, TemplateError, run_isolated, target_of
 from .template import _NOTHING_LEFT, MAX_STOP_S, Cancelled, RunContext, Template, firing_stats
@@ -213,7 +214,7 @@ class LocalRunner:
                     result = run_isolated(tpl, cfg.model_dump(mode="json"), ctx, self.isolation_limits)
                 else:
                     result = tpl().run(ctx)
-                json.dumps(result)                  # a summary that cannot be written fails here, not at the end
+                json.dumps(result, default=_plain)  # a summary that cannot be written fails here, not at the end
                 summary = result
                 post = firing_stats(self._baseline_after(device, cfg.baseline_s, should_stop)) if cfg.baseline_s else None
                 job.state = JobState.COMPLETED
@@ -341,28 +342,6 @@ def _clear_run_marks(out: Path) -> None:
 
 def _policy_ref(policy: Envelope) -> dict:
     return {"id": policy.id, "version": policy.version, "digest": policy.digest}
-
-
-def _plain(value):
-    """A number, or an array of them, as JSON can hold it.
-
-    A numpy integer or float is a number everywhere except in `json`, and a result package that cannot be
-    written is a run that measured fine and then failed. An array of them -- a firmware an adapter reports
-    as `array([1, 2])`, say -- becomes the list it already is. Anything else still raises, because a
-    package has to say what it holds and not whatever `str()` makes of it.
-    """
-    item = getattr(value, "item", None)
-    if callable(item):
-        try:
-            plain = item()
-        except ValueError:                  # an array of more than one: it is a list, not a number
-            plain = None
-        if isinstance(plain, (int, float, str, bool)) or (plain is None and not hasattr(value, "tolist")):
-            return plain
-    listed = getattr(value, "tolist", None)
-    if callable(listed):
-        return listed()
-    raise TypeError(f"a result package cannot hold {type(value).__name__}")
 
 
 def _write_json(path: Path, data) -> None:

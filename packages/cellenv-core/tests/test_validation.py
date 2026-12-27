@@ -158,3 +158,26 @@ def test_an_adapter_that_describes_itself_in_prose_is_still_validated(tmp_path):
     items = _items(job)
     assert items["device_spec"]["verdict"] == "pass", items["device_spec"]
     assert items["round_trip"]["p99"] is not None
+
+
+class Arrayish(SimDevice):
+    """An adapter built on arrays, which answers about itself in them too."""
+    def info(self):
+        import numpy as np
+        return {**super().info(), "firmware": np.array([1, 2]), "channel_count": np.int64(64)}
+
+
+@pytest.mark.parametrize("isolate", [False, True])
+def test_a_validation_finishes_on_an_adapter_that_answers_in_arrays(tmp_path, isolate):
+    """Every road the numbers travel has to carry them: the result package, the pipe to an isolated
+    template, and the check that a summary can be written at all. A validation that fails here leaves the
+    device with no record, so every later run on it is refused as well."""
+    r = LocalRunner(On(Arrayish), str(tmp_path), isolate=isolate)
+    job = r.submit(REGISTRY["validation"], baseline_s=0.2, round_trip_n=10, trials=4, iti_s=0.2,
+                   declared=DECLARED)
+    r.run_one(job)
+
+    assert job.state.value == "COMPLETED", job.error
+    record = json.loads((Path(job.output_dir) / "validation.json").read_text())
+    assert record["verdict"] == "pass"
+    assert record["device"]["firmware"] == [1, 2]

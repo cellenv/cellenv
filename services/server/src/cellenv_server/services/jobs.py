@@ -732,9 +732,14 @@ class Jobs:
             return
         self.audit.append("admit", "deny", f"device check refused: {code}: {reason}"[:300], job_id=job_id,
                           culture_id=job["culture_id"], code=code)
-        state = "QUEUED" if code == "BUSY" else "REJECTED"
-        if state == "QUEUED":
+        if code == "BUSY":
             self.db.update("jobs", "id", job_id, state="QUEUED", assigned_at=None, lease_until=None)
+            return
+        # A run called off, or one whose lease ended, before the agent started it is not a refusal: nobody
+        # found anything wrong with it. It ends as what happened to it, so an operator is not told to check
+        # the device's limits over a run they stopped themselves.
+        if code in ("CANCELLED", "LEASE_EXPIRED"):
+            self._finish(job_id, "CANCELLED", code, f"{code}: {reason}")
             return
         # Design doc: the device side refused it -> HW_REJECTED; the agent's own code stays in the message.
         # A signature the agent could not check is not a safety refusal but a key that does not match, and that is

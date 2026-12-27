@@ -54,7 +54,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   decision interval now answers `LOOP_TOO_SLOW` rather than `VALIDATION_REQUIRED`: that device has a
   validation, and taking it again will not make it faster. A reconnection while a read is still going waits
   on that read instead of starting a second one, and a run waiting for a read answers a cancel or a lease
-  that ends while it waits rather than after the adapter finally opens. A closed loop is compared once more against
+  that ends while it waits rather than after the adapter finally opens. A run given back that way ends as
+  `CANCELLED`, or `LEASE_EXPIRED` when it was the lease: nobody found anything wrong with it, and showing
+  it as a refusal told an operator to go and check device limits over a run they had stopped themselves.
+- `make crate-check` tries the validator again when it cannot reach what it fetches while it runs, which
+  on a slow network was failing a clean checkout's first attempt and passing its second. A closed loop is compared once more against
   the measured round trip: a run that decides every `window_ms` is refused when 99% of the turns measured
   on that device took longer than one turn has. The validation runs the same in a process of its own, which
   is how an agent runs templates by default: the policy in force, the charge the guard has let through and
@@ -103,8 +107,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - A run whose adapter described itself with something other than an object could not be packaged for
   sharing: `cellenv crate` answered 500. The package is readable from whatever manifest the adapter left.
 - An adapter whose `info()` answers with a numpy array -- a firmware reported as `array([1, 2])` -- no
-  longer leaves a finished run in `RUNNING` with nothing written: an array of more than one number cannot
-  be asked for its `item()`, and the package now writes it as the list it already is.
+  longer fails the run it finished. An array of more than one number cannot be asked for its `item()`, and
+  every road those numbers travel now carries them as the list they already are: the result package, the
+  check that a summary can be written at all, and the pipe to a template running in its own process.
 - An `info()` that answers with something other than a dict, or raises, is read as having said nothing
   everywhere it is read (`cellenv.device.info_of`), so a validation on such an adapter measures the device
   instead of failing on how it describes itself.

@@ -391,8 +391,10 @@ class Agent:
         # A cancel or a lease that ends while the device is still being read is answered here, not after the
         # adapter finally opens: the run never started, so it is simply given back.
         if not self.await_device(lambda: self._cancelled(a)):
-            self.send(make("reject", run_id=run_id, code="CANCELLED",
-                           reason="stopped while the device was still describing itself"))
+            expired = time.time() > float(a["lease_until"])
+            self.send(make("reject", run_id=run_id, code="LEASE_EXPIRED" if expired else "CANCELLED",
+                           reason=("the lease ended while the device was still describing itself" if expired
+                                   else "stopped while the device was still describing itself")))
             return None
         try:
             policy = self.cfg.device_policy.intersect(Policy.from_dict(a["policy"]))

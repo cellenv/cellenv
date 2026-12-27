@@ -90,9 +90,24 @@ def test_a_summary_that_is_not_json_fails_the_run_and_keeps_the_record(tmp_path)
         Config = TemplateConfig
 
         def run(self, ctx):
-            return {"x": np.zeros(2)}
+            return {"x": {object()}}            # not a number, not a list: nothing a package can say
     job, man, _ = run(tmp_path, SimDevice, template=Bad)
     assert job.state is JobState.FAILED and man["state"] == "FAILED" and job.error.startswith("TypeError")
+
+
+def test_a_summary_that_holds_an_array_is_written_as_the_list_it_is(tmp_path):
+    """A template built on arrays answers with them, and a run that measured fine must not fail over how
+    the numbers it measured are held in memory."""
+    class Arrayish(Template):
+        id = "arrayish"
+        Config = TemplateConfig
+
+        def run(self, ctx):
+            return {"counts": np.zeros(2), "n": np.int64(2)}
+    job, _, _ = run(tmp_path, SimDevice, template=Arrayish)
+    assert job.state is JobState.COMPLETED, job.error
+    assert json.loads((Path(job.output_dir) / "cellenv_result.json").read_text())["summary"] == {
+        "counts": [0.0, 0.0], "n": 2}
 
 
 # ---------- what was admitted and what was delivered ----------

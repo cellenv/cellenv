@@ -103,6 +103,28 @@ def grid_electrodes(rows: int, cols: int, pitch_um: float, *, origin: tuple[floa
     return out
 
 
+def plain_value(value):
+    """A number, or an array of them, as JSON can hold it.
+
+    A numpy integer or float is a number everywhere except in `json`, and a result package that cannot be
+    written is a run that measured fine and then failed. An array of them -- a firmware an adapter reports
+    as `array([1, 2])`, say -- becomes the list it already is. Anything else still raises, because a
+    package has to say what it holds and not whatever `str()` makes of it.
+    """
+    item = getattr(value, "item", None)
+    if callable(item):
+        try:
+            plain = item()
+        except ValueError:                  # an array of more than one: it is a list, not a number
+            plain = None
+        if isinstance(plain, (int, float, str, bool)) or (plain is None and not hasattr(value, "tolist")):
+            return plain
+    listed = getattr(value, "tolist", None)
+    if callable(listed):
+        return listed()
+    raise TypeError(f"a result package cannot hold {type(value).__name__}")
+
+
 def info_of(device: Device) -> dict:
     """What a device says about itself, as a dict.
 

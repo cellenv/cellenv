@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 
+from .device import plain_value as _plain
 from .envelope import EnvelopeViolation, Policy, Pulse
 from .template import Cancelled, RunContext, Template, TemplateConfig
 
@@ -160,7 +161,9 @@ class _Process:
                 pass
 
     def send(self, msg: dict, tick=None) -> None:
-        data = json.dumps(msg, separators=(",", ":"), default=lambda x: x.item()).encode() + b"\n"
+        # The same conversion the result package uses: a numpy number crosses as a number and an array as
+        # the list it already is, so an adapter built on arrays can be run in a process of its own too.
+        data = json.dumps(msg, separators=(",", ":"), default=_plain).encode() + b"\n"
         self._wait(lambda: self._out.put(data, timeout=POLL_S), tick)
 
     def receive(self, tick=None) -> dict:

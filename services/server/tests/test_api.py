@@ -886,6 +886,22 @@ def test_a_firmware_the_adapter_spells_differently_is_still_the_same_firmware(cl
     assert submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]}).status_code == 202
 
 
+def test_a_run_called_off_before_the_agent_started_it_ends_as_cancelled(client):
+    """An agent gives a run back when it is cancelled, or its lease ends, while the device is still being
+    read. That is not the device refusing anything, and showing it as one told an operator to go and check
+    limits over a run they stopped themselves."""
+    dev = _hardware(client, "rig-8")
+    _passing_validation(client, dev["id"])
+    lab = client.app.state.lab
+    jid = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]}).json()["id"]
+    lab.db.update("jobs", "id", jid, state="ASSIGNED", assigned_at=time.time(), lease_until=time.time() + 60)
+
+    lab.jobs.on_reject(jid, "CANCELLED", "stopped while the device was still describing itself")
+
+    done = lab.jobs.get(jid)
+    assert done["state"] == "CANCELLED" and done["code"] == "CANCELLED"
+
+
 def test_a_validation_is_not_a_run_under_a_study(client):
     """A check on the device is not preregistered and does not count towards an arm."""
     dev = _hardware(client, "rig-2")
