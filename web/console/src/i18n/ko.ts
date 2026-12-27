@@ -35,6 +35,18 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   INTERNAL: { text: '서버 내부 오류가 발생했습니다.', fix: '서버 로그를 확인하세요.' },
   REAL_ACCESS: { text: '아직 실제 장비를 사용할 수 없습니다.', fix: '시뮬레이터로 먼저 실행하거나 접근 신청 상태를 확인하세요.' },
   QUOTA_EXCEEDED: { text: '이번 달 사용 한도에 도달했습니다.', fix: '조직 관리자에게 한도 조정을 요청하세요.' },
+  VALIDATION_REQUIRED: { text: '이 장비에는 지금 쓸 수 있는 검증 기록이 없습니다.', fix: '장비 점검에서 검증을 한 번 돌린 뒤 다시 제출하세요.' },
+  REPLAY_DEVICE: { text: '기록을 되돌리는 장비는 연구의 군에 넣을 수 없습니다.', fix: '재생은 독립 실행으로 돌리고, 군은 실제 장비나 시뮬레이터로 채우세요.' },
+  BUSY: { text: '장비가 다른 실행을 하고 있어 대기열로 돌아갔습니다.', fix: '기다리면 차례가 됩니다. 급하면 다른 장비를 고르세요.' },
+  NOT_FOUND: { text: '요청한 것을 찾을 수 없습니다.', fix: '목록에서 다시 고르세요. 사이에 지워졌을 수 있습니다.' },
+  CONFLICT: { text: '지금 상태에서는 할 수 없는 요청입니다.', fix: '화면을 새로 불러와 지금 상태를 확인한 뒤 다시 하세요.' },
+  BAD_REQUEST: { text: '요청에 빠지거나 잘못된 값이 있습니다.', fix: '값을 확인하고 다시 제출하세요.' },
+  FORBIDDEN: { text: '이 작업을 할 권한이 없습니다.', fix: '운영자에게 권한을 요청하세요.' },
+  UNAUTHENTICATED: { text: '로그인이 필요합니다.', fix: '다시 로그인하세요.' },
+  RATE_LIMITED: { text: '요청이 너무 잦습니다.', fix: '잠시 뒤에 다시 하세요.' },
+  TOO_LARGE: { text: '보낸 파일이나 요청이 너무 큽니다.', fix: '더 작게 나눠 보내세요.' },
+  UNAVAILABLE: { text: '서버가 지금 요청을 받을 수 없습니다.', fix: '잠시 뒤에 다시 하세요. 계속되면 운영자에게 알리세요.' },
+  ERROR: { text: '요청을 처리하지 못했습니다.', fix: '다시 해 보고, 계속되면 운영자에게 알리세요.' },
 }
 
 export const STATE: Record<string, string> = {

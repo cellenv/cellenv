@@ -10,7 +10,7 @@ import { DescriptionForm, DescriptionText } from '../components/experiment/Cultu
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { BudgetMeter } from '../components/safety/BudgetMeter'
 import type { Hold } from '../api/types'
-import { ROLE, t, templateName } from '../i18n'
+import { ROLE, t, templateName, problem } from '../i18n'
 
 /** Shown once, right after creation: the server keeps only a hash. */
 function Secret({ label, value, onClose }: { label: string; value: string; onClose: () => void }) {
@@ -52,7 +52,7 @@ export function Lab() {
   const [newUser, setNewUser] = useState({ name: '', role: 'researcher' })
   const [err, setErr] = useState<string | null>(null)
   const can = (a: string) => me?.can.includes(a)
-  const run = (p: Promise<unknown>) => p.then(() => { setErr(null); cultures.reload(); devices.reload(); users.reload() }, (e: Error) => setErr(e.message))
+  const run = (p: Promise<unknown>) => p.then(() => { setErr(null); cultures.reload(); devices.reload(); users.reload() }, (e: Error) => setErr(problem(e)))
 
   return (
     <>
@@ -109,7 +109,7 @@ export function Lab() {
               <select value={newDev.kind} onChange={(e) => setNewDev({ ...newDev, kind: e.target.value })}><option value="cl1">CL1</option><option value="sim">{t('시뮬레이터', 'Simulator')}</option></select>
               <button className="btn" disabled={!newDev.name} onClick={() => api.addDevice(newDev.name, newDev.kind).then((d) => {
                 setSecret({ label: `${d.name} ${t('에이전트 토큰', 'agent token')} (CELLENV_AGENT_TOKEN)`, value: d.token }); setNewDev({ ...newDev, name: '' }); devices.reload()
-              }, (e: Error) => setErr(e.message))}>{t('등록', 'Register')}</button>
+              }, (e: Error) => setErr(problem(e)))}>{t('등록', 'Register')}</button>
             </div>)}
           <div className="small muted">{t('장비가 연결된 컴퓨터에서 실행', 'Run on the computer the device is connected to')}: <span className="mono" style={{ overflowWrap: 'anywhere' }}>CELLENV_AGENT_TOKEN=… cellenv-agent-cl --gateway {location.origin}</span></div>
         </section>
@@ -123,7 +123,7 @@ export function Lab() {
               <select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>{Object.entries(ROLE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
               <button className="btn" disabled={!newUser.name} onClick={() => api.addUser(newUser.name, newUser.role).then((u) => {
                 setSecret({ label: `${u.name} ${t('API 토큰', 'API token')}`, value: u.token }); setNewUser({ ...newUser, name: '' }); users.reload()
-              }, (e: Error) => setErr(e.message))}>{t('추가', 'Add')}</button>
+              }, (e: Error) => setErr(problem(e)))}>{t('추가', 'Add')}</button>
             </div>
             <div className="small muted">{t('승인자는 정책 변경을 승인하고, 운영자는 배양체와 장비를 관리합니다. 자신이 제안한 정책은 스스로 승인할 수 없습니다.', 'Approvers approve policy changes; operators manage cultures and devices. Nobody can approve their own policy proposal.')}</div>
           </section>)}

@@ -7,7 +7,7 @@ import { time } from '../app/format'
 import { useMe } from '../app/Layout'
 import { StatusBadge } from '../components/experiment/StatusBadge'
 import { Copy } from '../components/Copy'
-import { t, templateName } from '../i18n'
+import { t, templateName, problem } from '../i18n'
 
 /** How far each arm is: filled by what has finished, outlined by what is still running. */
 function ArmBar({ a }: { a: Study['arms'][number] }) {
@@ -135,7 +135,7 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
   const [closing, setClosing] = useState(false)
   const full = useApi(() => api.study(s.id), [s.id, s.assigned])
   const mine = me?.id === s.registered_by || me?.role === 'admin'
-  const act = (p: Promise<unknown>) => p.then(() => { setErr(null); setClosing(false); setNote(''); onChange() }, (e: Error) => setErr(e.message))
+  const act = (p: Promise<unknown>) => p.then(() => { setErr(null); setClosing(false); setNote(''); onChange() }, (e: Error) => setErr(problem(e)))
 
   return (
     <section className="card stack">
@@ -182,8 +182,8 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
       {s.completed > 0 && (
         <div className="row small" style={{ gap: 8 }}>
           <span className="muted">{t('실행들을 한 표로 내려받기', 'The runs as one table')}:</span>
-          <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'parquet'), `${s.id}-lake.zip`).catch((e: Error) => setErr(e.message))}>Parquet</button>
-          <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'csv'), `${s.id}-lake.zip`).catch((e: Error) => setErr(e.message))}>CSV</button>
+          <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'parquet'), `${s.id}-lake.zip`).catch((e: Error) => setErr(problem(e)))}>Parquet</button>
+          <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'csv'), `${s.id}-lake.zip`).catch((e: Error) => setErr(problem(e)))}>CSV</button>
           <span className="muted">{t('실행·시행·채널 표와 등록 내용이 들어 있습니다.', 'Runs, trials and channels, with what was registered.')}</span>
         </div>)}
       {s.completed > 1 && (
@@ -236,7 +236,7 @@ function Register({ onDone }: { onDone: () => void }) {
       })
       onDone()
     } catch (e) {
-      setErr(e instanceof SyntaxError ? t('파라미터는 JSON이어야 합니다.', 'Parameters have to be JSON.') : (e as Error).message)
+      setErr(e instanceof SyntaxError ? t('파라미터는 JSON이어야 합니다.', 'Parameters have to be JSON.') : problem(e))
     }
   }
 

@@ -35,6 +35,18 @@ export const REASON: Record<string, { text: string; fix: string }> = {
   INTERNAL: { text: 'Internal server error.', fix: 'Check the logs.' },
   REAL_ACCESS: { text: 'Real devices are not available to you yet.', fix: 'Run on the simulator first, or check your access request.' },
   QUOTA_EXCEEDED: { text: 'The monthly quota has been reached.', fix: 'Ask your organization admin to raise it.' },
+  VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands.', fix: 'Run the validation once from device checks, then submit again.' },
+  REPLAY_DEVICE: { text: 'A device that replays a recording cannot fill a study arm.', fix: 'Run the replay on its own, and fill the arm from a real device or the simulator.' },
+  BUSY: { text: 'The device is busy with another run, so this one went back to the queue.', fix: 'Wait for its turn, or pick another device.' },
+  NOT_FOUND: { text: 'What you asked for is not there.', fix: 'Pick it from the list again; it may have been deleted meanwhile.' },
+  CONFLICT: { text: 'That cannot be done in the current state.', fix: 'Reload to see the current state, then try again.' },
+  BAD_REQUEST: { text: 'Something in the request is missing or wrong.', fix: 'Check the values and submit again.' },
+  FORBIDDEN: { text: 'Your role cannot do this.', fix: 'Ask an operator for access.' },
+  UNAUTHENTICATED: { text: 'You need to sign in.', fix: 'Sign in again.' },
+  RATE_LIMITED: { text: 'Too many requests.', fix: 'Try again shortly.' },
+  TOO_LARGE: { text: 'The file or request is too large.', fix: 'Send it in smaller pieces.' },
+  UNAVAILABLE: { text: 'The server cannot take requests right now.', fix: 'Try again shortly; tell an operator if it keeps happening.' },
+  ERROR: { text: 'The request did not go through.', fix: 'Try again, and tell an operator if it keeps happening.' },
 }
 
 export const STATE: Record<string, string> = {

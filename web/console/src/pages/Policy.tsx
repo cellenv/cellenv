@@ -6,7 +6,7 @@ import { LIMIT_UNIT, num, short, time } from '../app/format'
 import { useMe } from '../app/Layout'
 import { StatusBadge } from '../components/experiment/StatusBadge'
 import { PolicyStackView } from '../components/safety/PolicyStackView'
-import { ITEM, t, templateName } from '../i18n'
+import { ITEM, t, templateName, problem } from '../i18n'
 
 const scopeName = (s: string) => s === 'lab' ? t('연구실 정책', 'Lab policy') : t(`${s.replace('project:', '')} 프로젝트 정책`, `Project policy ${s.replace('project:', '')}`)
 const EDITABLE = ['max_amplitude_ua', 'max_width_us', 'max_pulses_per_channel_per_s', 'max_channels_per_stim',
@@ -20,7 +20,7 @@ function Pending({ id, onDone }: { id: string; onDone: () => void }) {
   if (!d) return null
   const own = me?.id === d.policy.proposed_by
   const mayApprove = me?.can.includes('policy.approve') && !own
-  const act = (f: typeof api.approve) => f(id, note).then(onDone, (e: Error) => setErr(e.message))
+  const act = (f: typeof api.approve) => f(id, note).then(onDone, (e: Error) => setErr(problem(e)))
   return (
     <section className="card stack" style={{ borderColor: '#B9CBEF' }}>
       <div className="row between"><h2 style={{ margin: 0 }}>{scopeName(d.policy.scope)} {d.policy.version}</h2><StatusBadge s="pending" /></div>
@@ -62,7 +62,7 @@ export function Policy() {
     setDraft({ ...(base ?? {}) })
   }
   async function propose() {
-    try { await api.propose(scope, draft!, why); setDraft(null); setAdding(false); setScope('lab'); setWhy(''); setErr(null); pol.reload() } catch (e) { setErr((e as Error).message) }
+    try { await api.propose(scope, draft!, why); setDraft(null); setAdding(false); setScope('lab'); setWhy(''); setErr(null); pol.reload() } catch (e) { setErr(problem(e)) }
   }
 
   return (
