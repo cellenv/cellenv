@@ -110,10 +110,13 @@ def _copy(run: Path, crate: Path) -> dict:
 
 def _describe(crate: Path, m: dict, license: str | None, people: list[dict]) -> dict:
     tpl, job, simulated = m["template"], m["job_id"], bool(m.get("simulated"))
+    # Whatever adapter wrote this manifest decided what `device` is, and some answer with a line of text
+    # or with nothing. A package made to be shared must still be readable from such a run.
+    dev = m["device"] if isinstance(m.get("device"), dict) else {}
     kind = "simulated run" if simulated else "run"
     name = f"{tpl['id']}, {kind} {job}"
     what = ("Simulated: no living culture was involved. " if simulated else "") + \
-        f"Cellenv ran the template {tpl['id']}@{tpl['version']} on {m['device'].get('backend')}. It ended {m['state']}."
+        f"Cellenv ran the template {tpl['id']}@{tpl['version']} on {dev.get('backend')}. It ended {m['state']}."
 
     files = [_file(crate / _MANIFEST)] + [_file(crate / f["name"], f["sha256"]) for f in m["files"]]
     given = [_value(f"#param-{k}", k, v) for k, v in m["params"].items()]
@@ -125,7 +128,7 @@ def _describe(crate: Path, m: dict, license: str | None, people: list[dict]) -> 
     simulation = _value("#simulated", "simulated", simulated)
     culture = _culture(m)
     device = {"@id": "#device", "@type": "IndividualProduct",
-              "name": " ".join(str(m["device"][k]) for k in ("backend", "model") if m["device"].get(k)),
+              "name": " ".join(str(dev[k]) for k in ("backend", "model") if dev.get(k)) or "unnamed device",
               "description": "The simulator the template ran on" if simulated else "The device the template ran on"}
     core = {"@id": f"{_REPO}#cellenv-{m['cellenv_core']}", "@type": "SoftwareApplication", "name": "cellenv",
             "version": m["cellenv_core"], "url": _REPO}

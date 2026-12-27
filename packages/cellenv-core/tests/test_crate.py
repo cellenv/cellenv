@@ -156,3 +156,16 @@ def test_the_command(tmp_path, monkeypatch, capsys):
     (d / "policy.json").write_text("{}")
     assert main(["export", str(d), "-o", "y"]) == 1 and "policy.json" in capsys.readouterr().err
     assert not Path("x").exists() and not Path("y").exists()
+
+
+def test_a_run_whose_adapter_describes_itself_oddly_still_packages(tmp_path):
+    """A package made to be shared has to be readable from whatever manifest an adapter left."""
+    out = run(tmp_path)
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["device"] = "rig-7"                      # an adapter whose info() answers with a line of text
+    (out / "manifest.json").write_text(json.dumps(manifest))
+
+    nodes = graph(Path(export_crate(out, tmp_path / "crate")))
+
+    assert nodes["#device"]["name"] == "unnamed device"
+    assert "on None" in nodes["./"]["description"] or "ran the template" in nodes["./"]["description"]

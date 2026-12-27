@@ -275,3 +275,18 @@ def test_an_adapter_whose_info_is_not_a_dict_still_finishes(tmp_path):
     assert (job.state.value, job.error) == ("COMPLETED", None)
     manifest = json.loads((Path(job.output_dir) / "manifest.json").read_text())
     assert manifest["device"] == {"channel_count": 32}       # nothing said, but the array size is kept
+
+
+def test_an_adapter_whose_channel_count_is_a_numpy_integer_runs(tmp_path):
+    """An adapter built on arrays has one, and a policy built from it has to be writable as JSON."""
+    class Numpy32(SimDevice):
+        def __init__(self, **kw):
+            super().__init__(**{**kw, "layout": "probe-32"})
+            self.channel_count = np.int64(32)     # fewer than the policy's 64, so it narrows the policy
+
+    r = LocalRunner(On(Numpy32), str(tmp_path))
+    job = r.submit(REGISTRY["baseline"], duration_s=0.2, baseline_s=0)
+    r.run_one(job)
+    assert (job.state.value, job.error) == ("COMPLETED", None)
+    policy = json.loads((Path(job.output_dir) / "policy.json").read_text())
+    assert policy["channel_count"] == 32 and policy["id"].endswith("&device-32ch")

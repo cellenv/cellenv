@@ -68,6 +68,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Fixed
 
+- A device whose channel count is a numpy integer -- which an adapter built on arrays has -- no longer
+  fails the run it finished. The count narrowed the policy, and the policy could not be written out,
+  because its digest is taken from JSON. A number a result package cannot hold is now written as the
+  number it is, and anything else still raises rather than being turned into text.
+- A run whose adapter described itself with something other than an object could not be packaged for
+  sharing: `cellenv crate` answered 500. The package is readable from whatever manifest the adapter left.
 - **An adapter written from `cellenv init backend` put its options in every result manifest**, values and
   all, so a token or a password given as `-O` was written into the result package and sent on to a server.
   The template now lists the option *names* and says why. **If you generated an adapter before this,

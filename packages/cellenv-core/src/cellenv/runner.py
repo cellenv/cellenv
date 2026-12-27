@@ -192,7 +192,9 @@ class LocalRunner:
                     device = _open_from(self.backend, self.device_options)
                 except Exception as e:
                     raise _DeviceOpenError(f"DEVICE_OPEN: {type(e).__name__}: {e}") from e
-                guard = self._guard(tpl, audit, device.channel_count)
+                # int(), because an adapter built on arrays has a numpy integer here and a policy built
+                # from one cannot be written out: its digest is taken from JSON.
+                guard = self._guard(tpl, audit, int(device.channel_count))
                 record.update(device=_device_record(device), simulated=device.is_simulated)
                 record["safety"]["policy"] = _policy_ref(guard.base_policy)
                 _write_json(out / _RUN_RECORD, record)
@@ -285,6 +287,9 @@ def _device_record(device) -> dict:
     answer = device.info() if hasattr(device, "info") else {}
     info = dict(answer) if isinstance(answer, dict) else {}
     count = getattr(device, "channel_count", None)
+    with contextlib.suppress(TypeError, ValueError, OverflowError):
+        if not isinstance(info.get("channel_count"), (str, bytes, bool, type(None))):
+            info["channel_count"] = int(info["channel_count"])      # a numpy integer, as JSON can hold it
     if not info.get("channel_count") and not isinstance(count, (str, bytes, bool)):
         with contextlib.suppress(TypeError, ValueError, OverflowError):
             whole = int(count)                      # a numpy integer is a number here; a string is not
@@ -339,10 +344,25 @@ def _policy_ref(policy: Envelope) -> dict:
     return {"id": policy.id, "version": policy.version, "digest": policy.digest}
 
 
+def _plain(value):
+    """A number an adapter built on arrays hands over, as JSON can hold it.
+
+    A numpy integer or float is a number everywhere except in `json`, and a result package that cannot be
+    written is a run that measured fine and then failed. Anything else still raises, because a package has
+    to say what it holds and not whatever `str()` makes of it.
+    """
+    item = getattr(value, "item", None)
+    if callable(item):
+        plain = item()
+        if isinstance(plain, (int, float, str, bool)) or plain is None:
+            return plain
+    raise TypeError(f"a result package cannot hold {type(value).__name__}")
+
+
 def _write_json(path: Path, data) -> None:
     """Whole or not at all: a reader never finds half a file, even if the process dies here."""
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=1))
+    tmp.write_text(json.dumps(data, indent=1, default=_plain))
     os.replace(tmp, path)
 
 
