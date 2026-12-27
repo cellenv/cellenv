@@ -659,6 +659,15 @@ class Jobs:
     def _baseline(path: Path) -> dict | None:
         return json.loads(path.read_text()) if path.exists() else None
 
+    def _run_channel_count(self, out: Path) -> int | None:
+        """How many channels the device had during this run, as its result package records it."""
+        try:
+            manifest = self._baseline(out / "manifest.json") or {}
+            count = int((manifest.get("device") or {}).get("channel_count") or 0)
+        except (OSError, TypeError, ValueError, json.JSONDecodeError):
+            return None
+        return count if count > 0 else None
+
     def _after_run(self, job: dict, state: str, summary: dict | None, out: Path) -> None:
         cul = self.inv.culture(job["culture_id"])
         dev = self.inv.device(job["device_id"])
@@ -676,7 +685,15 @@ class Jobs:
         if baseline is None and job["template"] == "baseline":
             baseline = summary
         responsiveness = (summary or {}).get("response_probability")
-        channel_count = ((dev.get("info") or {}).get("channel_count")) or 64
+        # The array the run was actually on, from the run's own package. What the agent reports at
+        # handshake is its safety policy's channel count, which is 64 by default and says nothing about a
+        # 32 site shank or a 256 site array: dividing by it made a shank of 32 live channels look like
+        # half a culture, and a dense array look healthy with three quarters of it silent.
+        counted = self._run_channel_count(out)
+        if counted:
+            self.inv.record_device_channels(dev["id"], counted)
+        info = dev.get("info") or {}
+        channel_count = counted or info.get("device_channel_count") or info.get("channel_count") or 64
         sample = self.inv.record_health(cul["id"], job["id"], channel_count, baseline, responsiveness)
         if sample:
             self._event(job["id"], "health", health=sample["health"])

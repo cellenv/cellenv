@@ -202,6 +202,18 @@ class Inventory:
                           culture_id=c["id"], before=c["description"], after=info)
         return self.culture(c["id"])
 
+    def record_device_channels(self, device_id: str, count: int) -> None:
+        """What a finished run says the device's array held, which its handshake cannot: an agent reports
+        the channel count of its safety policy, and that is a ceiling on stimulation, not the array."""
+        d = self.device(device_id)
+        if d is None or count < 1:
+            return
+        info = dict(d.get("info") or {})
+        if info.get("device_channel_count") == count:
+            return
+        info["device_channel_count"] = count
+        self.db.update("devices", "id", d["id"], info=info)
+
     def health_history(self, cid: str, limit: int = 30) -> list[dict]:
         return self.db.all("SELECT * FROM health_samples WHERE culture_id=? ORDER BY ts DESC LIMIT ?", (cid, limit))[::-1]
 
@@ -211,7 +223,9 @@ class Inventory:
         c = self.culture(cid)
         if c is None or baseline is None:
             return None
-        active_ratio = baseline["active_channels"] / max(channel_count, 1)
+        # Never above 1: a ratio over 1 means the channel count is wrong, and a wrong count must not
+        # earn a culture a bonus on the part of the score that asks how much of the array is alive.
+        active_ratio = min(1.0, baseline["active_channels"] / max(channel_count, 1))
         rate = baseline["mean_rate_hz"]
         week = [s["mean_rate_hz"] for s in self.db.all(
             "SELECT mean_rate_hz FROM health_samples WHERE culture_id=? AND ts>=? AND mean_rate_hz IS NOT NULL",

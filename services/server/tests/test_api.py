@@ -675,3 +675,37 @@ def test_a_rejected_job_has_nothing_to_share(client):
     assert job["state"] == "REJECTED"
     assert client.get(f"/api/v1/jobs/{job['id']}/share").status_code == 409
     assert client.get(f"/api/v1/jobs/{job['id']}/crate").status_code == 409
+
+
+# ---------------- the array a run was on, not the policy's ceiling ----------------
+
+def _finished_run(tmp_path, *, channel_count: int, active_channels: int) -> Path:
+    """A result package as a run leaves one, for the part of health that asks how much is alive."""
+    out = tmp_path / f"run-{channel_count}"
+    out.mkdir()
+    (out / "manifest.json").write_text(json.dumps(
+        {"device": {"backend": "sim", "channel_count": channel_count, "simulated": True}}))
+    (out / "baseline_post.json").write_text(json.dumps(
+        {"active_channels": active_channels, "mean_rate_hz": 2.5}))
+    return out
+
+
+@pytest.mark.parametrize(("channel_count", "active", "ratio"), [
+    (32, 32, 1.0),      # a shank with every site alive is a whole culture, not 32/64 of one
+    (256, 256, 1.0),
+    (256, 64, 0.25),    # and a dense array with three quarters silent says so
+    (64, 32, 0.5),
+])
+def test_health_counts_the_array_the_run_was_on(client, tmp_path, channel_count, active, ratio):
+    ids = _two_cultures(client)
+    lab = client.app.state.lab
+    device = lab.inventory.devices()[0]
+    job = {"id": "job_test", "culture_id": ids["C-A"], "device_id": device["id"], "template": "baseline"}
+    out = _finished_run(tmp_path, channel_count=channel_count, active_channels=active)
+
+    lab.jobs._after_run(job, "COMPLETED", {"active_channels": active, "mean_rate_hz": 2.5}, out)
+
+    sample = lab.inventory.health_history(ids["C-A"])[-1]
+    assert sample["active_ratio"] == pytest.approx(ratio, abs=0.001)
+    # and the device now says what its array held, which its handshake could not
+    assert lab.inventory.device(device["id"])["info"]["device_channel_count"] == channel_count

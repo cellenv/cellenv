@@ -55,6 +55,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - `Guard.wait_s(t_s, channels)` says how long until a channel may be stimulated again under the rate limit,
   so a caller with a choice about when to stimulate can wait out a `RATE` denial rather than take it.
 
+### Fixed
+
+- A culture's health is scored against the array the run was actually on, read from the run's own result
+  package, rather than against the channel count an agent reports at handshake -- which is its safety
+  policy's ceiling on stimulation, 64 by default, and says nothing about a 32 site shank or a 256 site
+  array. A shank with every site alive scored 0.71 and had its daily charge halved; a dense array scored
+  full marks with three quarters of it silent. The share of the array that is alive is also never above 1,
+  so a wrong count cannot earn a culture a bonus, and a device records what its array held once a run on it
+  finishes.
+
 ## [0.5.0] - 2026-12-27
 
 ### Upgrading from 0.4.0
