@@ -316,7 +316,7 @@ class Jobs:
         us. Nothing expires with time -- how old it is is shown instead, which is the lab's call to make.
         """
         rows = self.db.all(
-            "SELECT id, summary, ended_at, policy, manifest FROM jobs WHERE device_id=? AND template=?"
+            "SELECT id, summary, ended_at, policy, manifest, project FROM jobs WHERE device_id=? AND template=?"
             " AND state=? ORDER BY ended_at DESC LIMIT 20",
             (device["id"], VALIDATION_TEMPLATE, "COMPLETED"))
         info = device.get("info") or {}
@@ -324,19 +324,44 @@ class Jobs:
             record = row["summary"] if isinstance(row["summary"], dict) else {}
             if record.get("spec") != VALIDATION_SPEC or record.get("verdict") != "pass":
                 continue
+            if not self._same_policy(row, device):
+                continue
             was = record.get("device") or {}
             for field, now_value in (("layout", info.get("layout")),
-                                     ("adapter_version", device.get("agent_version")),
-                                     ("firmware", info.get("firmware"))):
+                                     ("adapter_version", info.get("adapter_version")),
+                                     ("firmware", info.get("firmware")),
+                                     ("model", info.get("model"))):
                 if was.get(field) and now_value and was[field] != now_value:
                     break
             else:
                 files = ((row["manifest"] if isinstance(row["manifest"], dict) else {}).get("files")) or []
                 digest = next((f.get("sha256") for f in files if f.get("name") == "validation.json"), None)
+                trip = next((i for i in (record.get("items") or []) if i.get("id") == "round_trip"), {})
                 return {"job_id": row["id"], "verdict": "pass", "measured_at": row["ended_at"],
-                        "digest": digest,
+                        "digest": digest, "round_trip_p99_ms": trip.get("p99"),
                         "items": [i["id"] for i in (record.get("items") or []) if i.get("gate")]}
         return None
+
+    def _same_policy(self, row: dict, device: dict) -> bool:
+        """Whether the limits the validation was taken under are still the limits in force.
+
+        Item 3 of a validation asks for pulses past the policy and expects each to be refused, so what it
+        proves is tied to the numbers in force when it ran. A lab that lowers an amplitude ceiling, or a
+        device whose own defaults changed, has limits nobody has checked against this device, which is what
+        a validation is for. The template envelope is left out of the comparison: it belongs to the run
+        being submitted, not to the device.
+        """
+        was = (row["policy"] if isinstance(row["policy"], dict) else {}).get("site")
+        if not was:
+            return True                      # a record from before this was written says nothing either way
+        try:
+            layers = self.policies.layers(device, row.get("project"), None)
+            now = layers[0].policy
+            for layer in layers[1:]:
+                now = now.intersect(layer.policy)
+            return Policy.from_dict(was).digest == now.digest
+        except Exception:
+            return True                      # a policy that cannot be read is not a reason to refuse a run
 
     def _needs_validation(self, req: dict, device: dict) -> dict | None:
         """A real device may only be run on once it has a validation record that stands.
@@ -355,7 +380,33 @@ class Jobs:
         if record is None:
             raise JobError(409, f"device {device['name']} has no validation that still stands; run the "
                                 "validation template on it first", {"code": "VALIDATION_REQUIRED"})
+        # A closed loop stimulates on what it just observed, so a record taken without a decision interval,
+        # or against a slower one, does not say this device can keep up with this run. The comparison is
+        # made against the measurement and not against the verdict the check gave itself.
+        wanted = self._decision_interval_ms(req)
+        if wanted is not None:
+            p99 = record.get("round_trip_p99_ms")
+            if p99 is None:
+                raise JobError(409, f"this run decides every {wanted:g} ms and the validation of "
+                                    f"{device['name']} did not measure the round trip; validate it again",
+                               {"code": "VALIDATION_REQUIRED"})
+            if float(p99) > float(wanted):
+                raise JobError(409, f"this run decides every {wanted:g} ms and 99% of the turns measured on "
+                                    f"{device['name']} took up to {float(p99):g} ms, so the loop would run "
+                                    "late; validate it again or lengthen the window",
+                               {"code": "VALIDATION_REQUIRED"})
         return record
+
+    @staticmethod
+    def _decision_interval_ms(req: dict) -> float | None:
+        """How long one turn of this run's loop has, as the template reads its own parameters."""
+        tpl = REGISTRY.get(req.get("template") or "")
+        if tpl is None:
+            return None
+        try:
+            return tpl.decides_every_ms(tpl.Config(**(req.get("params") or {})))
+        except Exception:
+            return None                      # a config that does not validate is rejected on its own terms
 
     def submit(self, user: dict, req: dict, idempotency_key: str) -> dict:
         if not can(user, "submit"):

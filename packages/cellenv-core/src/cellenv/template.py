@@ -146,6 +146,16 @@ class Template(Generic[C]):
     envelope: ClassVar[Envelope] = Envelope()
     stimulates: ClassVar[bool] = True   # False for recording-only templates
 
+    @classmethod
+    def decides_every_ms(cls, config: TemplateConfig) -> float | None:
+        """How long one turn of this template's loop has, or None for a template that does not close one.
+
+        A closed loop is the only thing that cares how fast a device answers: it stimulates on what it just
+        observed, so a device slower than this interval is running a different experiment from the one that
+        was written. A lab server reads this to decide which validation records are good enough for a run.
+        """
+        return None
+
     def plan(self, config: TemplateConfig) -> list | None:
         """Optional: the stimulation schedule [(t_s, channels, Pulse), ...] this config will deliver,
         so the gateway can reject an unsafe job before it is queued. None = cannot be known ahead."""

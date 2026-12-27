@@ -103,11 +103,27 @@ def grid_electrodes(rows: int, cols: int, pitch_um: float, *, origin: tuple[floa
     return out
 
 
+def info_of(device: Device) -> dict:
+    """What a device says about itself, as a dict.
+
+    An adapter is someone else's code: `info()` may be missing, may raise, or may answer with something that
+    is not a dict at all. None of that is a reason to stop a run that measured fine, so anything unusable
+    here reads as an empty answer, which is what it is.
+    """
+    if not hasattr(device, "info"):
+        return {}
+    try:
+        answer = device.info()
+    except Exception:                      # an adapter that cannot describe itself can still stimulate
+        return {}
+    return dict(answer) if isinstance(answer, dict) else {}
+
+
 def spec_of(device: Device) -> DeviceSpec:
     """A device's own spec, or what can be made of `info()` for an adapter written before specs existed."""
     if hasattr(device, "spec"):
         return device.spec()
-    info = device.info() if hasattr(device, "info") else {}
+    info = info_of(device)
     calls = [c for c in CALLS if callable(getattr(device, c, None))]
     if callable(getattr(device, "start_recording", None)) and "record" not in calls:
         calls.append("record")

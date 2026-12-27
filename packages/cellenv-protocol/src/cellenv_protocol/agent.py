@@ -116,9 +116,37 @@ class Agent:
         except (ConnectionClosed, OSError):
             return False
 
+    def describe_device(self) -> dict | None:
+        """What the device says it is, read from the device itself at handshake.
+
+        A validation record stands only while the device answers with the spec it was taken against, so the
+        gateway has to hear the array, the firmware and the adapter's version each time an agent connects:
+        an array rewired between two sessions is exactly the case the record is there to catch. The device is
+        opened for this and closed again, and never while a run is on. An adapter that will not open, or
+        says nothing, leaves this out rather than keeping the device offline: what is not known is not
+        reported as a change.
+        """
+        if self._current is not None:
+            return None
+        try:
+            from cellenv.backends import _open_from
+            from cellenv.device import info_of, spec_of
+            dev = _open_from(self.backend, dict(self.cfg.device_options))
+            try:
+                spec, info = spec_of(dev), info_of(dev)
+            finally:
+                dev.close()
+        except Exception:                    # reading this is a courtesy; failing it must not stop the agent
+            log.warning("could not read the device's own description at handshake", exc_info=True)
+            return None
+        return {"layout": info.get("layout"), "firmware": info.get("firmware"),
+                "adapter_version": info.get("adapter_version") or info.get("version"),
+                "model": spec.model or info.get("model"), "channel_count": int(spec.channel_count or 0) or None}
+
     def hello(self) -> dict:
         p = self.cfg.device_policy
         return make("hello", protocol=PROTOCOL, agent_version=__version__, backend=self.cfg.backend,
+                    device=self.describe_device(),
                     device_kind=self.cfg.device_kind, channel_count=p.channel_count, limits=p.to_dict(),
                     templates={t.id: t.version for t in REGISTRY.values()},
                     environment=provenance.environment(full=False),

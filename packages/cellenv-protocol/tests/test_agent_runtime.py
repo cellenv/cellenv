@@ -205,6 +205,35 @@ def test_hello_carries_the_device_limits_the_templates_and_the_environment_it_ru
     assert hello["running"] is None
 
 
+def test_hello_carries_what_the_device_says_it_is(tmp_path):
+    """The gateway holds every validation record against the device's own answer, so it has to hear that
+    answer at each handshake: an array rewired between two sessions is what the record is there to catch."""
+    a, _ = make_agent(tmp_path)
+
+    said = a.hello()["device"]
+
+    assert said["channel_count"] == 64 and said["model"]
+    assert set(said) == {"layout", "firmware", "adapter_version", "model", "channel_count"}
+
+
+def test_hello_leaves_the_device_out_while_a_run_is_on(tmp_path):
+    """Reading the description opens the device; a reconnection in the middle of a run must not."""
+    a, _ = make_agent(tmp_path)
+    a._current = {"run_id": "run-1"}
+
+    assert a.hello()["device"] is None
+
+
+def test_a_device_that_will_not_open_at_handshake_still_connects(tmp_path):
+    """What the agent cannot read is reported as nothing, and never as a device that is offline."""
+    a, _ = make_agent(tmp_path)
+    a.backend = None                        # as an adapter that raises on open looks from here
+
+    hello = a.hello()
+
+    assert hello["device"] is None and hello["agent_version"]
+
+
 @pytest.mark.parametrize("state,current", [("idle", None), ("running", {"run_id": "run-1"})])
 def test_a_heartbeat_says_what_the_agent_is_doing_and_how_much_is_waiting_to_be_sent(tmp_path, state, current):
     a, ws = make_agent(tmp_path)

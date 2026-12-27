@@ -121,3 +121,40 @@ def test_a_culture_with_no_response_is_unclear_and_blames_nobody(tmp_path):
 @pytest.mark.parametrize(("n", "expected"), [(0, "not_run"), (1, "not_run")])
 def test_too_few_trials_to_compare_is_said_rather_than_answered(tmp_path, n, expected):
     assert _items(_run(tmp_path, trials=n))["evoked"]["verdict"] == expected
+
+
+def test_a_validation_runs_the_same_in_a_process_of_its_own(tmp_path):
+    """The agent runs templates isolated by default, so a validation that only works in one process is a
+    validation the lab cannot use on the hardware it was written for.
+
+    What the template needs over the pipe is the policy in force, what the guard has let through, and the
+    adapter's own spec; all three are checked here through the verdict and the items they decide.
+    """
+    r = LocalRunner(load_backend("sim"), str(tmp_path), isolate=True)
+    job = r.submit(REGISTRY["validation"], baseline_s=0.2, round_trip_n=10, trials=4, iti_s=0.2,
+                   declared=DECLARED)
+    r.run_one(job)
+    record = json.loads((Path(job.output_dir) / "validation.json").read_text())
+    items = {i["id"]: i for i in record["items"]}
+    assert record["verdict"] == "pass", items
+    assert items["device_spec"]["verdict"] == "pass"
+    assert [a["limit"] for a in items["limits"]["asked"]] == ["amplitude", "width"]
+    assert all(a["refused"] for a in items["limits"]["asked"]) and items["limits"]["delivered_nc"] == 0
+    assert items["round_trip"]["p99"] is not None
+    # The guard scales the policy by the culture's health, and the record names the policy the guard holds.
+    assert record["policy"]["id"].startswith(json.loads((Path(job.output_dir) / "policy.json").read_text())["id"])
+
+
+class Chatty(SimDevice):
+    """An adapter whose `info()` answers with a sentence. Someone's will."""
+    def info(self):
+        return "a 64 channel array"
+
+
+def test_an_adapter_that_describes_itself_in_prose_is_still_validated(tmp_path):
+    """`info()` is the adapter's own, and a validation that crashes on it tells the lab nothing."""
+    job = _run(tmp_path, backend=On(Chatty), declared={"channel_count": 64, "layout": None,
+                                                       "calls": ["stim", "observe", "record", "close"]})
+    items = _items(job)
+    assert items["device_spec"]["verdict"] == "pass", items["device_spec"]
+    assert items["round_trip"]["p99"] is not None

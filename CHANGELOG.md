@@ -43,7 +43,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   device or its limits fail, the culture is not stimulated at all. A lab server now refuses a run on a real
   device that has no validation record that still stands (`VALIDATION_REQUIRED`, off with
   `CELLENV_REQUIRE_VALIDATION=false`); a simulator needs none, and a record stands until the array, the
-  adapter, the firmware or the policy changes.
+  adapter, the firmware or the policy changes. An agent now reads the device's own layout, firmware, model
+  and adapter version at each handshake and sends them with its `hello`, so an array rewired between two
+  sessions is seen before the next run rather than after it; it is never read while a run is on, and an
+  adapter that will not open leaves the last answer in place. A closed loop is compared once more against
+  the measured round trip: a run that decides every `window_ms` is refused when 99% of the turns measured
+  on that device took longer than one turn has. The validation runs the same in a process of its own, which
+  is how an agent runs templates by default: the policy in force, the charge the guard has let through and
+  the adapter's own spec are all reachable over the pipe.
 
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`
@@ -66,6 +73,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - `Guard.wait_s(t_s, channels)` says how long until a channel may be stimulated again under the rate limit,
   so a caller with a choice about when to stimulate can wait out a `RATE` denial rather than take it.
 
+### Console
+
+- **A refused request is read by its code, in the operator's language.** The console had Korean words for
+  some reasons and fell back to the server's English sentence for the rest, so a researcher saw a mix.
+  Every reason the server answers with now has Korean and English text and a line on what to do about it,
+  and the pages that show a refusal -- submission, policy, the lab, studies, sharing -- show that instead of
+  the raw message. The server's own `message` is unchanged: it is what the audit log and a bug report carry.
+  A test fails the build when the server grows a code the console has no words for.
+
 ### Fixed
 
 - A device whose channel count is a numpy integer -- which an adapter built on arrays has -- no longer
@@ -74,6 +90,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   number it is, and anything else still raises rather than being turned into text.
 - A run whose adapter described itself with something other than an object could not be packaged for
   sharing: `cellenv crate` answered 500. The package is readable from whatever manifest the adapter left.
+- An `info()` that answers with something other than a dict, or raises, is read as having said nothing
+  everywhere it is read (`cellenv.device.info_of`), so a validation on such an adapter measures the device
+  instead of failing on how it describes itself.
 - **An adapter written from `cellenv init backend` put its options in every result manifest**, values and
   all, so a token or a password given as `-O` was written into the result package and sent on to a server.
   The template now lists the option *names* and says why. **If you generated an adapter before this,

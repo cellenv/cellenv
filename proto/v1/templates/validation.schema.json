@@ -1,0 +1,152 @@
+{
+  "id": "validation",
+  "version": "1.0.0",
+  "params": {
+    "additionalProperties": false,
+    "properties": {
+      "baseline_s": {
+        "default": 10.0,
+        "description": "Spontaneous activity recorded before and after the run",
+        "maximum": 600,
+        "minimum": 0,
+        "title": "Baseline S",
+        "type": "number"
+      },
+      "record": {
+        "default": false,
+        "description": "Save a spike/stim recording file",
+        "title": "Record",
+        "type": "boolean"
+      },
+      "channel": {
+        "default": 0,
+        "minimum": 0,
+        "title": "Channel",
+        "type": "integer"
+      },
+      "declared": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The spec the lab declared, as DeviceSpec.as_dict()",
+        "title": "Declared"
+      },
+      "round_trip_n": {
+        "default": 500,
+        "maximum": 5000,
+        "minimum": 1,
+        "title": "Round Trip N",
+        "type": "integer"
+      },
+      "observe_ms": {
+        "default": 1.0,
+        "exclusiveMinimum": 0,
+        "maximum": 100,
+        "title": "Observe Ms",
+        "type": "number"
+      },
+      "trials": {
+        "default": 40,
+        "maximum": 200,
+        "minimum": 0,
+        "title": "Trials",
+        "type": "integer"
+      },
+      "width_us": {
+        "default": 200,
+        "maximum": 400,
+        "minimum": 20,
+        "multipleOf": 20,
+        "title": "Width Us",
+        "type": "integer"
+      },
+      "amplitude_ua": {
+        "default": 1.5,
+        "exclusiveMinimum": 0,
+        "maximum": 3.0,
+        "title": "Amplitude Ua",
+        "type": "number"
+      },
+      "window_ms": {
+        "default": 100,
+        "maximum": 500,
+        "minimum": 10,
+        "title": "Window Ms",
+        "type": "integer"
+      },
+      "iti_s": {
+        "default": 1.0,
+        "maximum": 10,
+        "minimum": 0.2,
+        "title": "Iti S",
+        "type": "number"
+      },
+      "decide_every_ms": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Decide Every Ms"
+      },
+      "position_um": {
+        "default": 75.0,
+        "exclusiveMinimum": 0,
+        "title": "Position Um",
+        "type": "number"
+      },
+      "confirmed_by": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Confirmed By"
+      },
+      "seed": {
+        "default": 1,
+        "title": "Seed",
+        "type": "integer"
+      }
+    },
+    "title": "ValidationConfig",
+    "type": "object"
+  },
+  "envelope": {
+    "spec": "cellenv-envelope/1",
+    "id": "default",
+    "version": "1",
+    "channel_count": 64,
+    "max_amplitude_ua": 3.0,
+    "max_width_us": 400,
+    "width_step_us": 20,
+    "max_channels_per_stim": 8,
+    "max_pulses_per_channel_per_s": 20.0,
+    "max_charge_per_run_nc": 2000.0,
+    "max_charge_per_culture_day_nc": null,
+    "blocked_channels": [],
+    "health_tiers": [
+      [
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "title": "Device validation"
+}

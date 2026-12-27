@@ -178,6 +178,14 @@ A lab server refuses a run on a real device that has no validation record that s
 firmware changes, or the policy it was taken under does. Nothing expires with time -- the server shows how
 old it is and leaves that call to the lab.
 
+What the device says it is comes from the device: an agent opens it at each handshake, reads its layout,
+firmware, model and adapter version, and sends them with its `hello` (never while a run is on, and an
+adapter that will not open leaves the last answer in place). The adapter's version is the adapter's own and
+is not compared with the agent's. The policy side of the comparison is the device and lab layers the
+validation ran under; the template's own envelope belongs to the run being submitted, not to the device.
+A closed loop is compared once more, against the measured round trip: a run that decides every `window_ms`
+is refused if 99% of the turns measured on that device took longer than one turn has.
+
 ## Server commands
 
 | Command | Does |

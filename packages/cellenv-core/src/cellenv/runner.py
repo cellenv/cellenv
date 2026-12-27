@@ -14,7 +14,7 @@ from pathlib import Path
 from cellenv_envelope.audit import GENESIS as _GENESIS
 
 from . import provenance
-from .device import Backend, Device, SpikeWindow, merge_windows
+from .device import Backend, Device, SpikeWindow, info_of, merge_windows
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .isolation import Limits, TemplateError, run_isolated, target_of
 from .template import _NOTHING_LEFT, MAX_STOP_S, Cancelled, RunContext, Template, firing_stats
@@ -284,8 +284,7 @@ def _device_record(device) -> dict:
     itself; the count below is filled in either way, so the manifest still carries the size of the array.
     A count that is a numpy integer counts as a number, since that is what an adapter built on arrays has.
     """
-    answer = device.info() if hasattr(device, "info") else {}
-    info = dict(answer) if isinstance(answer, dict) else {}
+    info = info_of(device)
     count = getattr(device, "channel_count", None)
     with contextlib.suppress(TypeError, ValueError, OverflowError):
         if not isinstance(info.get("channel_count"), (str, bytes, bool, type(None))):

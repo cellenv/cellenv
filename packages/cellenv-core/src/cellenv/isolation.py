@@ -264,7 +264,8 @@ def run_isolated(template: type[Template], params: dict, ctx: RunContext, limits
     device = ctx.device
     child = _Process({"do": "run", "target": target_of(template), "params": params,
                       "expect": [template.id, template.version],
-                      "device": {"channel_count": int(device.channel_count), "is_simulated": bool(device.is_simulated)}},
+                      "device": {"channel_count": int(device.channel_count), "is_simulated": bool(device.is_simulated)},
+                      "policy": ctx.ledger.policy.to_dict()},
                      limits)
     done, raised = False, None
     try:
@@ -308,6 +309,8 @@ _CALLS: dict[str, Callable[[RunContext, dict], object]] = {
     "observe": _observe,
     "now": lambda ctx, m: ctx.device.now(),
     "info": lambda ctx, m: ctx.device.info(),
+    "spec": lambda ctx, m: ctx.device.spec().as_dict(),
+    "charge": lambda ctx, m: float(ctx.ledger.delivered_charge_nc),
     "start_recording": lambda ctx, m: ctx.device.start_recording(m["path"]),
     "stop_recording": lambda ctx, m: ctx.device.stop_recording(),
 }

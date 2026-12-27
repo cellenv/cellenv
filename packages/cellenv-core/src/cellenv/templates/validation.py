@@ -23,7 +23,7 @@ from typing import Annotated
 import numpy as np
 from pydantic import Field
 
-from ..device import spec_of
+from ..device import info_of, spec_of
 from ..envelope import Envelope, EnvelopeViolation, Pulse
 from ..template import Template, TemplateConfig, firing_stats
 
@@ -121,7 +121,7 @@ class Validation(Template[ValidationConfig]):
         cfg = ctx.config
         items: list[dict] = []
         found = spec_of(ctx.device)
-        info = ctx.device.info() if hasattr(ctx.device, "info") else {}
+        info = info_of(ctx.device)
         items.append(self._device_spec(cfg, found, info.get("layout")))
         items.append(self._placement(cfg))
         items.append(self._limits(ctx, cfg))
