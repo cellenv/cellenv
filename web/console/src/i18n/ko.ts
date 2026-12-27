@@ -30,7 +30,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   INTERRUPTED: { text: '실행 도중 서버가 다시 시작되어 중단되었습니다.', fix: '배양체 상태를 확인한 뒤 다시 제출하세요.' },
   AUDIT_BROKEN: { text: '펄스 감사 기록이 온전한지 확인하지 못했습니다.', fix: '이 결과를 사용하지 말고 운영자에게 알리세요.' },
   RESULT_CORRUPT: { text: '결과 파일이 손상되었습니다.', fix: '운영자에게 알리세요.' },
-  CANCELLED: { text: '요청에 따라 중단했습니다. 그때까지의 기록은 남아 있습니다.', fix: '' },
+  CANCELLED: { text: '요청에 따라 중단했습니다. 측정한 데까지의 기록은 그대로 남습니다.', fix: '' },
   TEMPLATE_CHANGED: { text: '제출한 뒤 서버의 템플릿 버전이 바뀌었습니다.', fix: '같은 설정으로 다시 제출하세요.' },
   INTERNAL: { text: '서버 내부 오류가 발생했습니다.', fix: '서버 로그를 확인하세요.' },
   REAL_ACCESS: { text: '아직 실제 장비를 사용할 수 없습니다.', fix: '시뮬레이터로 먼저 실행하거나 접근 신청 상태를 확인하세요.' },

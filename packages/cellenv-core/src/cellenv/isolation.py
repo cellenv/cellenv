@@ -32,7 +32,7 @@ from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 
-from .device import plain_value as _plain
+from .device import _plain_value as _plain
 from .envelope import EnvelopeViolation, Policy, Pulse
 from .template import Cancelled, RunContext, Template, TemplateConfig
 

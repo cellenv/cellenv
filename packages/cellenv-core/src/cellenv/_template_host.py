@@ -15,7 +15,7 @@ from numbers import Integral
 
 import numpy as np
 
-from .device import DeviceSpec, SpikeWindow
+from .device import DeviceSpec, SpikeWindow, _plain_value
 from .envelope import Decision, EnvelopeViolation
 
 
@@ -79,7 +79,7 @@ class Pipe:
         self.raised: Exception | None = None        # the last refusal or device error passed on to the template
 
     def send(self, msg: dict) -> None:
-        self._out.write(json.dumps(msg, separators=(",", ":")).encode() + b"\n")
+        self._out.write(json.dumps(msg, separators=(",", ":"), default=_plain_value).encode() + b"\n")
         self._out.flush()
 
     def receive(self) -> dict:

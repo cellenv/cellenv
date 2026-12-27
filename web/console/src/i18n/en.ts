@@ -30,7 +30,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   INTERRUPTED: { text: 'The server restarted during the run.', fix: 'Check the culture, then submit again.' },
   AUDIT_BROKEN: { text: 'The pulse audit log of the result could not be verified.', fix: 'Do not use the result; tell an operator.' },
   RESULT_CORRUPT: { text: 'The result files are damaged.', fix: 'Tell an operator.' },
-  CANCELLED: { text: 'Stopped on request. Records up to that point are kept.', fix: '' },
+  CANCELLED: { text: 'Stopped on request. Whatever it measured before then is kept.', fix: '' },
   TEMPLATE_CHANGED: { text: 'The template version on the server changed after submission.', fix: 'Submit again with the same settings.' },
   INTERNAL: { text: 'Internal server error.', fix: 'Check the logs.' },
   REAL_ACCESS: { text: 'Real devices are not available to you yet.', fix: 'Run on the simulator first, or check your access request.' },

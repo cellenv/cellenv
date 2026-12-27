@@ -103,7 +103,7 @@ def grid_electrodes(rows: int, cols: int, pitch_um: float, *, origin: tuple[floa
     return out
 
 
-def plain_value(value):
+def _plain_value(value):
     """A number, or an array of them, as JSON can hold it.
 
     A numpy integer or float is a number everywhere except in `json`, and a result package that cannot be

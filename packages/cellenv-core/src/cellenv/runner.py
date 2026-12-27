@@ -15,7 +15,7 @@ from cellenv_envelope.audit import GENESIS as _GENESIS
 
 from . import provenance
 from .device import Backend, Device, SpikeWindow, info_of, merge_windows
-from .device import plain_value as _plain
+from .device import _plain_value as _plain
 from .envelope import AuditLog, CultureStore, Envelope, EnvelopeViolation, Guard
 from .isolation import Limits, TemplateError, run_isolated, target_of
 from .template import _NOTHING_LEFT, MAX_STOP_S, Cancelled, RunContext, Template, firing_stats
@@ -183,7 +183,7 @@ class LocalRunner:
 
         with open(out / "events.jsonl", "x", encoding="utf-8") as events:
             def keep(event: dict) -> None:
-                events.write(json.dumps(event) + "\n")
+                events.write(json.dumps(event, default=_plain) + "\n")
                 events.flush()
                 if on_event is not None:
                     on_event(event)
@@ -362,7 +362,9 @@ def _write_package(out: Path, record: dict, state: JobState, error: str | None, 
     _write_json(out / "baseline_pre.json", pre)
     _write_json(out / "baseline_post.json", post)
     stims = {e["seq"]: e for e in entries if e["kind"] == "stim"}
-    (out / "stim_ledger.jsonl").write_text("".join(json.dumps(e) + "\n" for e in stims.values()))
+    (out / "stim_ledger.jsonl").write_text(
+        "".join(json.dumps(e, default=_plain) + "\n" for e in stims.values())
+    )
     delivered = [e["stim_seq"] for e in entries if e["kind"] == "stim_delivered"]
     failed = sum(1 for e in entries if e["kind"] == "stim_failed")
     artifacts = sorted(p for p in out.iterdir() if p.name not in _NOT_ARTIFACTS)

@@ -396,3 +396,25 @@ def test_a_crash_says_what_the_template_printed(tmp_path):
 def test_limits_say_where_they_are_enforced():
     assert Limits().enforced is (os.name == "posix")
     assert Limits(memory_mb=None).memory_mb is None         # none of them has to be set
+
+
+@pytest.mark.parametrize("isolate", [False, True])
+def test_a_lab_template_may_measure_in_arrays(tmp_path, isolate):
+    """A lab's own template works in numpy, so its events and its summary arrive as arrays. Every road out
+    of a template carries them as the lists they already are: the events file, the pipe back from a process
+    of its own, and the result package. A run that measured fine must not fail on how it packs its numbers."""
+    t = template(tmp_path, """
+        import numpy as np
+        ctx.emit("measured", counts=np.array([1, 2, 3]), mean=np.float64(2.0))
+        return {"counts": np.array([1, 2, 3]), "mean": np.float64(2.0)}
+        """)
+    r = LocalRunner(On(Recorder()), str(tmp_path / "runs"), isolate=isolate)
+    job = r.submit(t, baseline_s=0)
+    r.run_one(job)
+
+    assert job.state is JobState.COMPLETED, job.error
+    out = Path(job.output_dir)
+    assert json.loads((out / "cellenv_result.json").read_text())["summary"] == {"counts": [1, 2, 3], "mean": 2.0}
+    said = [json.loads(line) for line in (out / "events.jsonl").read_text().splitlines()]
+    [measured] = [e for e in said if e["kind"] == "measured"]
+    assert measured["counts"] == [1, 2, 3] and measured["mean"] == 2.0

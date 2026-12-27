@@ -57,12 +57,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   that ends while it waits rather than after the adapter finally opens. A run given back that way ends as
   `CANCELLED`, or `LEASE_EXPIRED` when it was the lease: nobody found anything wrong with it, and showing
   it as a refusal told an operator to go and check device limits over a run they had stopped themselves.
+  The audit log says the run was given back rather than that a device check refused it, and the console no
+  longer promises a record of a run that never started.
+  A closed loop is compared once more against the measured round trip: a run that decides every `window_ms`
+  is refused when 99% of the turns measured on that device took longer than one turn has. The validation
+  runs the same in a process of its own, which is how an agent runs templates by default: the policy in
+  force, the charge the guard has let through and the adapter's own spec are all reachable over the pipe.
 - `make crate-check` tries the validator again when it cannot reach what it fetches while it runs, which
-  on a slow network was failing a clean checkout's first attempt and passing its second. A closed loop is compared once more against
-  the measured round trip: a run that decides every `window_ms` is refused when 99% of the turns measured
-  on that device took longer than one turn has. The validation runs the same in a process of its own, which
-  is how an agent runs templates by default: the policy in force, the charge the guard has let through and
-  the adapter's own spec are all reachable over the pipe.
+  on a slow network was failing a clean checkout's first attempt and passing its second.
 
 - **A device can say what it is, and a lab can check it.** An adapter may answer `spec()` with its electrode
   positions in micrometres, the calls it really implements and its own timings. `cellenv backend spec <name>`
@@ -109,7 +111,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - An adapter whose `info()` answers with a numpy array -- a firmware reported as `array([1, 2])` -- no
   longer fails the run it finished. An array of more than one number cannot be asked for its `item()`, and
   every road those numbers travel now carries them as the list they already are: the result package, the
-  check that a summary can be written at all, and the pipe to a template running in its own process.
+  check that a summary can be written at all, the run's own events and stimulus ledger, and both directions
+  of the pipe to a template running in its own process -- so a template of your own may answer with an
+  array, and `ctx.emit` may carry one, isolated or not.
 - An `info()` that answers with something other than a dict, or raises, is read as having said nothing
   everywhere it is read (`cellenv.device.info_of`), so a validation on such an adapter measures the device
   instead of failing on how it describes itself.

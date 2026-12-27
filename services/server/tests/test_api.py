@@ -900,6 +900,10 @@ def test_a_run_called_off_before_the_agent_started_it_ends_as_cancelled(client):
 
     done = lab.jobs.get(jid)
     assert done["state"] == "CANCELLED" and done["code"] == "CANCELLED"
+    # whoever reads the audit log has to see what happened to it, not a safety finding on the device
+    said = [e["message"] for e in lab.audit.entries() if e.get("job_id") == jid]
+    assert any("run given back: CANCELLED" in m for m in said)
+    assert not any("device check refused" in m for m in said)
 
 
 def test_a_validation_is_not_a_run_under_a_study(client):

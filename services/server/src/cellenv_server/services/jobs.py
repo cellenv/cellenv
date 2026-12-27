@@ -730,7 +730,10 @@ class Jobs:
         job = self.get(job_id)
         if job is None or job["state"] not in ACTIVE:
             return
-        self.audit.append("admit", "deny", f"device check refused: {code}: {reason}"[:300], job_id=job_id,
+        # A run the agent gave back before it started it was not refused on what the device is: the audit line
+        # says what happened to it, because "device check refused" reads as a safety finding to whoever audits.
+        said = ("run given back: " if code in ("CANCELLED", "LEASE_EXPIRED") else "device check refused: ")
+        self.audit.append("admit", "deny", f"{said}{code}: {reason}"[:300], job_id=job_id,
                           culture_id=job["culture_id"], code=code)
         if code == "BUSY":
             self.db.update("jobs", "id", job_id, state="QUEUED", assigned_at=None, lease_until=None)
