@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages share one version ([GOVERNANCE.md](GOVERNANCE.md)).
 
+## [Unreleased]
+
+### Documentation
+
+- **A DOI to cite.** Zenodo archives each GitHub release from 1.0.0 on. The READMEs, `ATTRIBUTION.md`, `CITATION.cff` and
+  `codemeta.json` give the DOI that stands for every version, [10.5281/zenodo.25771076](https://doi.org/10.5281/zenodo.25771076); 1.0.0 itself is
+  [10.5281/zenodo.25771077](https://doi.org/10.5281/zenodo.25771077).
+
 ## [1.0.0] - 2026-12-30
 
 ### What 1.0.0 means

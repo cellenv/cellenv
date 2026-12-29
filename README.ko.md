@@ -13,6 +13,7 @@
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/v/cellenv.svg" alt="PyPI"></a>
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/pyversions/cellenv.svg" alt="Python versions"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+  <a href="https://doi.org/10.5281/zenodo.25771076"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25771076.svg" alt="DOI: 10.5281/zenodo.25771076"></a>
   <a href="https://huggingface.co/spaces/cellenv/envelope-playground"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Space-envelope%20playground-yellow.svg" alt="Hugging Face Space"></a>
   <a href="https://huggingface.co/datasets/cellenv/sim-runs"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-sim--runs-yellow.svg" alt="Hugging Face dataset"></a>
 </p>
@@ -234,6 +235,6 @@ Apache-2.0입니다. "있는 그대로" 제공되며 어떠한 보증도 하지 
 
 Cellenv나 그 코드로 만든 것을 배포할 때는 라이선스에 따라 저작권 고지와 [NOTICE](NOTICE) 내용을 유지해야 합니다.
 그 밖의 출처 표시는 조건이 아니라 부탁입니다. 연구에 쓰셨다면 실제로 쓴 버전을 인용해 주시고
-([CITATION.cff](CITATION.cff) 또는 GitHub의 **Cite this repository**), 제품이나 프로젝트에는 "Built with Cellenv" 같은
+([CITATION.cff](CITATION.cff) 또는 GitHub의 **Cite this repository**, DOI [10.5281/zenodo.25771076](https://doi.org/10.5281/zenodo.25771076)), 제품이나 프로젝트에는 "Built with Cellenv" 같은
 한 줄을 넣어 주시면 고맙겠습니다. 경우별 문구와 명세, 데이터셋, 모델의 라이선스는
 [ATTRIBUTION.ko.md](ATTRIBUTION.ko.md)에 있습니다.

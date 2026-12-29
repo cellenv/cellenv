@@ -1,6 +1,7 @@
 {
   "@context": "https://w3id.org/codemeta/3.0",
   "@type": "SoftwareSourceCode",
+  "identifier": "https://doi.org/10.5281/zenodo.25771076",
   "name": "Cellenv",
   "description": "Vendor-neutral experiment templates, safety envelope and audit for cultured-neuron hardware. Validated on its simulator only.",
   "version": "1.0.0",
