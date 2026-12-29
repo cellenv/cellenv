@@ -20,6 +20,8 @@ eight reason codes above are the envelope's, the ones a caller may switch on; th
 HTTP error (`DECLARATION_REQUIRED`, `STUDY_MISMATCH`, `VALIDATION_REQUIRED` and the rest) names why a
 request was turned away, and a minor release may add one. **A client handles a code it does not know by the
 HTTP status**, and shows the server's message; it must not treat an unknown code as a failure of its own.
+A preflight (`POST /api/v1/jobs:validate`) answers `200` even for a run that would be refused and carries
+the same codes in `denied` and `checks`; there, `allowed` is what a client goes by, not the status.
 
 Anything else is internal, whatever it looks like from outside: a module not on that list, a name starting
 with `_`, the SQLite schema, the console's internals, `research/`, and the exact wording of a decision's
