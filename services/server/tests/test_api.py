@@ -1281,3 +1281,77 @@ def test_a_run_keeps_the_array_it_was_assigned_against(client):
     lab.db.update("devices", "id", sim["id"], info={**(sim["info"] or {}), "electrodes": moved})
     after = (lab.db.one("SELECT provenance FROM jobs WHERE id=?", (jid,))["provenance"] or {})["device"]["array"]
     assert after["electrodes"] == array["electrodes"]        # the finished run is drawn as it was run
+
+
+# ---------------- a film in place of channel numbers ----------------
+FILM = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                  {"id": "s2", "param": "channels", "role": "stim", "x_um": 200, "y_um": 0}]}
+FILMED = {"template": "stim_response", "params": {"trials": 5, "baseline_s": 1},
+          "film": FILM, "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0}}
+
+
+def test_a_film_decides_the_channels_from_where_the_holes_land(client):
+    """The grid runs from (0, 0) at a 200 um pitch, so a film laid at (400, 400) sits on 18 and 19."""
+    job = submit(client, FILMED).json()
+    assert job["params"]["channels"] == [18, 19]
+    assert [s["channel"] for s in job["placement"]["sites"]] == [18, 19]
+    assert all(s["error_um"] == 0.0 for s in job["placement"]["sites"])
+    assert job["film"]["holes"][0]["id"] == "s1"
+    # the array it was worked out against is written with the run, not read again later
+    assert len(job["placement"]["array"]["electrodes"]) == 64
+
+
+def test_a_film_and_channel_numbers_together_are_refused(client):
+    r = submit(client, {**FILMED, "params": {**FILMED["params"], "channels": [1, 2]}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+
+
+def test_two_holes_on_one_electrode_name_the_holes(client):
+    close = {"holes": [dict(FILM["holes"][0]), {**FILM["holes"][1], "x_um": 20}]}
+    r = submit(client, {**FILMED, "film": close})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+    assert r.json()["detail"]["detail"]["holes"] == ["s1", "s2"]
+
+
+def test_a_client_that_drew_other_electrodes_is_refused(client):
+    drawn = {**FILMED["placement"], "sites": [{"id": "s1", "channel": 18}, {"id": "s2", "channel": 27}]}
+    r = submit(client, {**FILMED, "placement": drawn})
+    assert r.status_code == 422
+    body = r.json()["detail"]
+    assert body["code"] == "PLACEMENT_INVALID" and body["detail"]["holes"] == ["s2"]
+
+
+def test_a_film_whose_holes_the_template_cannot_take_is_refused_with_the_count(client):
+    many = {"holes": [{"id": f"s{i}", "param": "channels", "role": "stim", "x_um": i * 200, "y_um": 0}
+                      for i in range(9)]}                     # stim_response takes at most eight channels
+    r = submit(client, {**FILMED, "film": many})
+    assert r.status_code == 422
+    assert "at most 8" in r.json()["detail"]["message"]
+
+
+def test_a_preflight_answers_what_a_filmed_submission_would(client):
+    out = client.post("/api/v1/jobs:validate", json=FILMED).json()
+    assert out["allowed"] is True and out["spec_errors"] == []
+
+
+def test_a_rewired_rig_stops_a_filmed_run_instead_of_moving_it(client):
+    """The channels were worked out from coordinates; if those change, the run does not start."""
+    lab = client.app.state.lab
+    sim = lab.inventory.devices()[0]
+    lab.jobs.can_start = lambda job, dev: False               # hold it in the queue while the rig changes
+    try:
+        jid = submit(client, FILMED).json()["id"]
+        moved = [{"channel": i, "x_um": i * 17.5, "y_um": 0.0} for i in range(64)]
+        lab.db.update("devices", "id", sim["id"], info={**(sim["info"] or {}), "electrodes": moved})
+    finally:
+        lab.jobs.can_start = None
+    job = wait(client, jid)
+    assert job["state"] == "FAILED" and job["code"] == "ARRAY_CHANGED"
+    assert job["params"]["channels"] == [18, 19]              # what it would have stimulated, left on the record
+
+
+def test_a_run_without_a_film_is_taken_as_it_was_in_1_0(client):
+    job = wait(client, submit(client, SR).json()["id"])
+    assert job["state"] == "COMPLETED" and job["film"] is None and job["placement"] is None

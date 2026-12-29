@@ -160,6 +160,25 @@ def test_the_film_item_cannot_gate_a_submission_while_no_run_carries_a_film(tmp_
     assert json.loads((Path(_run(tmp_path, trials=0).output_dir) / "validation.json").read_text())["verdict"] == "pass"
 
 
+def test_the_film_item_holds_the_distances_against_the_limit_and_writes_every_hole(tmp_path):
+    """Item 2 does not measure: the server worked the distances out, and this is where they are judged."""
+    spot = {"x_um": 400, "y_um": 400, "rotation_deg": 0,
+            "sites": [{"id": "s1", "channel": 18, "error_um": 11.2}, {"id": "o1", "channel": 19, "error_um": 40.0}]}
+    item = _items(_run(tmp_path, trials=0, placement=spot))["placement"]
+    assert item["verdict"] == "pass" and item["gate"] is True
+    assert item["worst_um"] == 40.0 and item["limit"] == 75.0
+    assert [h["id"] for h in item["holes"]] == ["s1", "o1"]
+    assert item["where"]["x_um"] == 400 and item["measured"]["n"] == 2
+
+
+def test_a_hole_further_out_than_the_limit_fails_and_is_named(tmp_path):
+    spot = {"x_um": 0, "y_um": 0, "rotation_deg": 0,
+            "sites": [{"id": "s1", "channel": 18, "error_um": 11.2}, {"id": "o1", "channel": 19, "error_um": 96.0}]}
+    item = _items(_run(tmp_path, trials=0, placement=spot))["placement"]
+    assert item["verdict"] == "fail" and item["gate"] is True
+    assert item["differences"] == ["o1 sat further than 75 um from the electrode matched to it"]
+
+
 def test_a_response_is_reported_against_sham_trials_and_never_as_a_p_value(tmp_path):
     item = _items(_run(tmp_path, trials=12, iti_s=0.2))["evoked"]
     assert item["gate"] is False and item["n"] == item["n_sham"] == 12

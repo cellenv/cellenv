@@ -3,7 +3,7 @@ export const CHECK_LABEL: Record<string, string> = {
   HEALTH: 'Culture health', CHANNELS: 'Channels', AMPLITUDE: 'Amplitude', WIDTH: 'Pulse width', RATE: 'Rate',
   RUN_BUDGET: 'Charge per run', CULTURE_BUDGET: 'Culture charge today', CULTURE_UNAVAILABLE: 'Culture', CULTURE_DEGRADED: 'Culture health', TEMPLATE_HELD: 'Held after activity drop', SPEC_INVALID: 'Input',
   REAL_ACCESS: 'Real device access', QUOTA_EXCEEDED: 'Monthly quota',
-  VALIDATION_REQUIRED: 'Device validation', LOOP_TOO_SLOW: 'Round trip',
+  VALIDATION_REQUIRED: 'Device validation', LOOP_TOO_SLOW: 'Round trip', PLACEMENT_INVALID: 'Film placement', ARRAY_CHANGED: 'Array changed',
 }
 
 export const REASON: Record<string, { text: string; fix: string; wide?: boolean }> = {
@@ -44,6 +44,8 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   DECLARATION_REQUIRED: { text: 'This device has no declared spec, so a validation would have nothing to compare it against.', fix: 'Register the array, channel count and calls on the device page, then run the validation.' },
   VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands, or the record did not measure the round trip.', fix: 'Run the device validation template once from the Workbench, then submit again.' },
   LOOP_TOO_SLOW: { text: 'This device answers more slowly than this run decides.', fix: 'Lengthen the window, or run it on a faster device. Validating it again will not make it faster.', wide: true },
+  PLACEMENT_INVALID: { text: 'The film cannot be placed on this device.', fix: 'Move the holes marked, or place the film again, and submit.', wide: true },
+  ARRAY_CHANGED: { text: 'The device was rewired while the run waited, so it was not run.', fix: 'Place the film again and submit.', wide: true },
   REPLAY_DEVICE: { text: 'A device that replays a recording cannot fill a study arm.', fix: 'Run the replay on its own, and fill the arm from a real device or the simulator.' },
   BUSY: { text: 'The device is busy with another run, so this one went back to the queue.', fix: 'Wait for its turn, or pick another device.' },
   NOT_FOUND: { text: 'What you asked for is not there.', fix: 'Pick it from the list again; it may have been deleted meanwhile.', wide: true },

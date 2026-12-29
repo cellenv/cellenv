@@ -78,8 +78,14 @@
      "device": {
       "type": "any"
      },
+     "film": {
+      "type": "any"
+     },
      "params": {
       "type": "object"
+     },
+     "placement": {
+      "type": "any"
      },
      "project": {
       "type": "any"
@@ -1206,6 +1212,193 @@
      "info_of",
      "merge_windows",
      "spec_of"
+    ]
+   },
+   "cellenv.film": {
+    "members": {
+     "Film": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "holes"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "holes"
+        ]
+       },
+       "as_dict": {
+        "kind": "method",
+        "params": []
+       },
+       "params": {
+        "kind": "property",
+        "params": []
+       }
+      }
+     },
+     "FilmError": {
+      "kind": "class",
+      "members": {
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "message",
+         "holes?"
+        ]
+       }
+      }
+     },
+     "Hole": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "id",
+         "param",
+         "role",
+         "x_um",
+         "y_um"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "id",
+         "param",
+         "role",
+         "x_um",
+         "y_um"
+        ]
+       }
+      }
+     },
+     "Placement": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "moved",
+         "rotation_deg",
+         "x_um",
+         "y_um"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "x_um?",
+         "y_um?",
+         "rotation_deg?",
+         "moved?"
+        ]
+       },
+       "as_dict": {
+        "kind": "method",
+        "params": []
+       },
+       "moved": {
+        "kind": "attribute"
+       },
+       "rotation_deg": {
+        "kind": "attribute"
+       },
+       "x_um": {
+        "kind": "attribute"
+       },
+       "y_um": {
+        "kind": "attribute"
+       }
+      }
+     },
+     "Site": {
+      "kind": "class",
+      "members": {
+       "(fields)": {
+        "kind": "fields",
+        "names": [
+         "channel",
+         "error_um",
+         "id"
+        ]
+       },
+       "__init__": {
+        "kind": "method",
+        "params": [
+         "id",
+         "channel",
+         "error_um"
+        ]
+       },
+       "as_dict": {
+        "kind": "method",
+        "params": []
+       }
+      }
+     },
+     "at": {
+      "kind": "function",
+      "params": [
+       "hole",
+       "placement"
+      ]
+     },
+     "differences": {
+      "kind": "function",
+      "params": [
+       "mine",
+       "theirs"
+      ]
+     },
+     "fill": {
+      "kind": "function",
+      "params": [
+       "params",
+       "film",
+       "sites"
+      ]
+     },
+     "film_from_dict": {
+      "kind": "function",
+      "params": [
+       "data"
+      ]
+     },
+     "place": {
+      "kind": "function",
+      "params": [
+       "film",
+       "placement",
+       "electrodes"
+      ]
+     },
+     "placement_from_dict": {
+      "kind": "function",
+      "params": [
+       "data",
+       "film"
+      ]
+     }
+    },
+    "names": [
+     "Film",
+     "FilmError",
+     "Hole",
+     "Placement",
+     "ROLES",
+     "Site",
+     "at",
+     "differences",
+     "fill",
+     "film_from_dict",
+     "place",
+     "placement_from_dict"
     ]
    },
    "cellenv.layout": {

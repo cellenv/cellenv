@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Devices
+
+- **A film in place of channel numbers.** A run can be submitted with a film -- holes at positions in
+  micrometres -- and the server works out which electrode each hole sits on from the device's own
+  coordinates, records the distance for every hole, and fills the template's channel parameters in the
+  film's own order. The same plan then runs on arrays that number their channels differently.
+  `cellenv.film` holds the calculation, so the console draws what the server decides with.
+- **A film is refused rather than quietly moved.** Two holes on one electrode, a film whose holes the
+  template has no parameter for or more holes than it accepts, a submission that carries a film and channel
+  numbers both, or a client whose own placement names other electrodes: all answered with
+  `PLACEMENT_INVALID` and the holes at fault. A device that does not say where its electrodes are takes no
+  film.
+- **Every filmed run is held to the placement limit.** A validation measures the film it was run with,
+  which says nothing about the next film, so each submission is refused if one of its own holes sits
+  further than `CELLENV_FILM_ERROR_UM` (75 µm by default) from the electrode it lands on. `0` turns the
+  check off and leaves the distances on the record.
+- **A rewired rig stops a filmed run.** The film, the placement and the array it was worked out against are
+  written with the run; if the electrodes move while it waits, it fails at assignment with `ARRAY_CHANGED`
+  and nothing is delivered. Runs submitted with channel numbers are unaffected.
+- **Validation item 2 measures.** The placement item of a validation holds every hole's distance against its
+  limit (75 µm by default), names the holes that sat further out, and writes them into `validation.json`.
+  A run that carries no film still cannot gate a submission.
+
 ### Documentation
 
 - **A DOI to cite.** Zenodo archives each GitHub release from 1.0.0 on. The READMEs, `ATTRIBUTION.md`, `CITATION.cff` and

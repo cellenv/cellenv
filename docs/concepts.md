@@ -67,6 +67,35 @@ device that agrees with its declaration is not thereby safe to run on.
 An adapter written before specs existed answers nothing, and the check says so rather than inventing a
 layout ([writing-backends.md](writing-backends.md), [cli.md](cli.md)).
 
+### A film, in place of channel numbers
+
+A study that names channel 27 names a place on one array and nowhere in particular on another. A **film** names
+the holes instead: for each one, where it sits in micrometres, which template parameter it fills, and whether it
+stimulates or only listens. A **placement** says where the film was laid -- a position, an angle, and any hole
+moved on its own -- and the server works out which electrode each hole sits on from the device's own
+coordinates, writing the matched channel and the distance for every hole.
+
+The calculation lives in `cellenv.film`, in one place, because the console draws the film and the server decides
+with it. A hole goes to the nearest electrode, and where two are equally near, to the lower channel. Two holes on
+one electrode is a refusal (`PLACEMENT_INVALID`), naming the holes, rather than a quiet move to the next
+electrode along; so is a film whose holes the template has no parameter for, or more holes than that parameter
+accepts, or a submission that carries a film and channel numbers both. A client sends the sites it drew, the
+server works them out again, and a disagreement is refused: the picture somebody approved and the run that
+reaches the culture have to be the same experiment.
+
+How far a hole may sit from its electrode is the lab's to set (`CELLENV_FILM_ERROR_UM`, 75 µm by default), and
+every filmed submission is held to it: a validation measured the film it was run with, which says nothing about
+the next one. Two electrodes within a thousandth of a micrometre of equally distant are a tie, so that a turn
+whose arithmetic does not come out evenly is not rounded one way by the console and the other by the server; the
+cases both read are in `tests/fixtures/film-cases.json`.
+
+The holes decide the order the channels are passed in, because for a template that reads its inputs in order a
+different order is a different experiment. The film, the placement and the array it was worked out against are
+written with the run. If the rig is rewired while the run waits, the channel numbers point somewhere else, so the
+run fails at assignment with `ARRAY_CHANGED` and nothing is delivered: the film is placed again by a person
+rather than recalculated quietly. A device that does not say where its electrodes are takes no film, and a run
+submitted with channel numbers is taken exactly as it was in 1.0.
+
 ## Policy, guard and envelope
 
 A policy (`cellenv-envelope/1`) is a set of limits: amplitude, width and its step, channels per pulse,

@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     activity_drop_hold: float = Field(0.3, gt=0, le=1)
     require_validation: bool = Field(
         True, description="Refuse a run on a real device that has no validation record that still stands")
+    # How far a hole of a film may sit from the electrode it is matched to. A validation measures the same
+    # thing on the film it was run with, which says nothing about the next film: this is the limit every
+    # filmed submission is held to. 0 turns the check off and leaves the distances on the record.
+    film_error_um: float = Field(75.0, ge=0)
     # no study is preregistered without its ethics approval (board, number, dates)
     require_approval: bool = False
     public_url: str | None = None                         # how agents reach this server, for upload URLs

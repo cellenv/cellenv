@@ -47,6 +47,8 @@ class ValidationConfig(TemplateConfig):
     iti_s: Annotated[float, Field(ge=0.2, le=10)] = 1.0
     decide_every_ms: Annotated[float | None, Field(gt=0)] = None
     position_um: Annotated[float, Field(gt=0)] = 75.0
+    placement: dict | None = Field(None, description="where the film sat, as the server worked it out: "
+                                                     "every hole, the electrode it was matched to, and how far off")
     confirmed_by: str | None = None
     seed: int = 1
 
@@ -183,12 +185,33 @@ class Validation(Template[ValidationConfig]):
         A run that carries no film has nothing to measure, and an item that cannot be measured must not
         gate a submission either: `gate` is false here, so a lab whose runs name channels and not holes is
         not left with a validation that can never pass. With a film, the distances decide.
+
+        The distances are not measured here: a template cannot see where an electrode is, and the server
+        worked them out from the device's own coordinates when the film was placed. What this item does is
+        hold them against the limit and write them into the record, hole by hole, so that "this run was
+        delivered within 75 um of where the plan said" is a claim a reader can check rather than believe.
         """
-        item = _item("placement", "not_run", limit=cfg.position_um, unit="um",
-                     note="this run carries no film, so no hole was measured against an electrode; a run "
-                          "registered with a film records the distance for every hole")
-        item["gate"] = False
-        return item
+        spot = cfg.placement or {}
+        sites = spot.get("sites") or []
+        if not sites:
+            item = _item("placement", "not_run", limit=cfg.position_um, unit="um",
+                         note="this run carries no film, so no hole was measured against an electrode; a run "
+                              "registered with a film records the distance for every hole")
+            item["gate"] = False
+            return item
+        holes = [{"id": str(s.get("id")), "channel": s.get("channel"),
+                  "error_um": round(float(s.get("error_um") or 0.0), 3)} for s in sites]
+        errors = [h["error_um"] for h in holes]
+        far = [h["id"] for h in holes if h["error_um"] > cfg.position_um]
+        reasons = []
+        if far:
+            reasons.append(f"{', '.join(far)} sat further than {cfg.position_um:g} um from the electrode matched to it")
+        if len({h["channel"] for h in holes}) != len(holes):
+            reasons.append("two holes were matched to one electrode")
+        return _item("placement", "fail" if reasons else "pass", limit=cfg.position_um, unit="um",
+                     holes=holes, worst_um=round(max(errors), 3), measured=_summary(errors),
+                     where={k: spot.get(k) for k in ("x_um", "y_um", "rotation_deg", "moved") if spot.get(k) is not None},
+                     differences=reasons)
 
     def _limits(self, ctx, cfg) -> dict:
         """Item 3. Three pulses that break the limits, asked for one at a time, each expected to be refused.

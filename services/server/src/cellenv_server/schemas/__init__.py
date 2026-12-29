@@ -15,6 +15,12 @@ class JobRequest(BaseModel):
     project: str | None = Field(None, description="project whose policy applies on top of the lab policy")
     study: str | None = Field(None, description="run this under a preregistered study; the server gives it an arm")
     arm: str | None = Field(None, description="only with `study`, and only to repeat a run of an arm already given")
+    film: dict[str, Any] | None = Field(
+        None, description="the holes of a film, in place of channel numbers: the server works out which "
+                          "electrode each hole sits on from the device's own coordinates")
+    placement: dict[str, Any] | None = Field(
+        None, description="where the film was laid: position in micrometres, angle, holes moved on their "
+                          "own, and the sites a client worked out, which the server checks against its own")
 
 
 class StudyArm(BaseModel):

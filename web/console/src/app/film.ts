@@ -1,0 +1,65 @@
+/** A film: where the holes sit, and which electrode each one lands on.
+ *
+ *  The same calculation lives in `cellenv.film` on the server, and the two have to agree: the console works
+ *  the sites out to draw them and sends what it drew, the server works them out again from the device's own
+ *  coordinates, and a disagreement is a refused submission rather than a run on other electrodes. The cases
+ *  in `tests/fixtures/film-cases.json` are read by both languages for exactly that reason.
+ */
+import type { Site } from './array'
+
+export interface Hole { id: string; param: string; role: 'stim' | 'observe'; x_um: number; y_um: number }
+export interface Film { holes: Hole[] }
+export interface Placement { x_um: number; y_um: number; rotation_deg: number; moved?: Record<string, { dx_um: number; dy_um: number }> }
+export interface Placed { id: string; channel: number; error_um: number }
+
+/** Two electrodes this close to equally distant are a tie, and the lower channel wins. The tolerance is
+ *  what keeps a turn of 37 degrees from being rounded one way here and the other way on the server. */
+export const TIE_UM = 0.001
+
+/** Where a hole ends up: its own step first, then the film's turn, then the film's position. The angle is
+ *  measured in the array's own coordinates, from x towards y; a picture that draws y downwards shows that
+ *  turning the other way round and should say so in words rather than negate it here. */
+export function at(hole: Hole, p: Placement): [number, number] {
+  const step = p.moved?.[hole.id]
+  const x = hole.x_um + (step?.dx_um ?? 0), y = hole.y_um + (step?.dy_um ?? 0)
+  const a = (p.rotation_deg * Math.PI) / 180
+  const cos = Math.cos(a), sin = Math.sin(a)
+  return [x * cos - y * sin + p.x_um, x * sin + y * cos + p.y_um]
+}
+
+/** The electrode each hole sits on, or the ids of the holes that cannot be placed. */
+export function place(film: Film, p: Placement, electrodes: Site[]): { sites: Placed[] } | { refused: string[]; why: 'clash' | 'no-geometry' } {
+  if (electrodes.length === 0) return { refused: film.holes.map((h) => h.id), why: 'no-geometry' }
+  const sites: Placed[] = []
+  const taken = new Map<number, string>()
+  const clash = new Set<string>()
+  for (const hole of film.holes) {
+    const [hx, hy] = at(hole, p)
+    let best: Site | null = null, bestD = Infinity
+    for (const e of electrodes) {
+      const d = Math.hypot(e.x_um - hx, e.y_um - hy)
+      if (d < bestD - TIE_UM || (Math.abs(d - bestD) <= TIE_UM && best !== null && e.channel < best.channel)) {
+        best = e; bestD = d
+      } else if (d < bestD) bestD = d
+    }
+    if (best === null) continue
+    const had = taken.get(best.channel)
+    if (had !== undefined) { clash.add(had); clash.add(hole.id) }
+    taken.set(best.channel, hole.id)
+    sites.push({ id: hole.id, channel: best.channel, error_um: Math.round(bestD * 1000) / 1000 })
+  }
+  if (clash.size > 0) return { refused: film.holes.filter((h) => clash.has(h.id)).map((h) => h.id), why: 'clash' }
+  return { sites }
+}
+
+/** The channels each parameter gets, in the film's own order, which is the order the run delivers them in. */
+export function channels(film: Film, sites: Placed[]): Record<string, number[]> {
+  const by = new Map(sites.map((s) => [s.id, s.channel]))
+  const out: Record<string, number[]> = {}
+  for (const hole of film.holes) {
+    const got = by.get(hole.id)
+    if (got === undefined) continue
+    out[hole.param] = [...(out[hole.param] ?? []), got]
+  }
+  return out
+}
