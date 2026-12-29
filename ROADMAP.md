@@ -50,25 +50,40 @@ Goal: a lab can register the question before it runs it, and what leaves the lab
 
 ## v1.0: stable
 
-Goal: the contracts are frozen, and setting up a device adapter is something a lab can see and do from the
-console rather than from a configuration file.
+Goal: the contracts are frozen, and a lab can see from the console whether a device is what it was declared
+to be. Setting an adapter up from the console, rather than from a configuration file, is v1.1.
 
 - [x] Freeze `proto/v1`, the result format and the public Python API; publish a deprecation policy
       ([docs/compatibility.md](docs/compatibility.md), checked by `make contracts` against
       [contracts/v1.json](contracts/v1.json))
-- [ ] Adapter setup in the console: what an adapter offers, what the lab's limits make of it, and what one
-      experiment goes through from composing to results, on one screen each
-- [ ] What a device is and whether it is wired up as the lab thinks: an adapter says its electrode coordinates,
+- [x] What a device is and whether it is wired up as the lab thinks: an adapter says its electrode coordinates,
       which calls it supports, its round-trip and how long a stimulus takes to settle; `cellenv backend check`
       reads that back from a device and compares it with what the lab declared
-- [ ] Simulators for other electrode layouts, and a replay adapter that plays a recorded session back, so an
-      analysis can be checked against a known answer
-- [ ] Verification as a run kind of its own, queued and recorded like any other run, so a lab can show when a
-      device was last checked
+- [x] Simulators for other electrode layouts (`cellenv.layout`, `-O layout=hex-61`), and a replay adapter that
+      plays a recorded session back, so an analysis can be checked against a known answer
+- [x] Verification as a run kind of its own, queued and recorded like any other run, so a lab can show when a
+      device was last checked (the `validation` template, and the device page showing the record that stands)
 - [x] Fuzzing of policy evaluation, signed releases and an SBOM
       (property-based tests over generated policies in `packages/cellenv-envelope/tests/test_properties.py`;
       keyless Sigstore signatures and a CycloneDX SBOM on each release,
       [docs/release/verifying.md](docs/release/verifying.md))
+
+## v1.1: the adapter in the console
+
+Goal: a lab sets a device up, film and all, from the console, and sees one experiment through from composing
+to results on one screen each.
+
+- [ ] Adapter setup in the console: what an adapter offers, what the lab's limits make of it, and what one
+      experiment goes through from composing to results, on one screen each
+- [ ] The film over the array: a film registered with its holes, the distance from each hole to the nearest
+      electrode recorded with the run, and the result package carrying both
+- [ ] Electrodes drawn where they are: the console's array picture reads the layout's coordinates instead of
+      assuming an 8x8 grid, so neighbours on screen are neighbours on the array
+- [ ] What a device reports back, on screen: the electrode coordinates from `hello`, and per-channel spikes
+      and round-trip time for each window of a run
+
+Everything here is added as optional fields and new screens, so the surfaces frozen in 1.0 stay as they are
+([docs/compatibility.md](docs/compatibility.md)).
 
 ## v1.x: real hardware
 
