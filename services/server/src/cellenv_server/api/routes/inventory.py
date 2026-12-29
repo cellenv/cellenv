@@ -31,7 +31,14 @@ def overview(lab: LabDep, user: User) -> dict:
 
 @router.get("/devices")
 def devices(lab: LabDep, user: User) -> list[dict]:
-    return [{**d, "queue": lab.jobs.queue_estimate(d["id"])} for d in lab.inventory.devices()]
+    """Every device, with its queue and the validation record that still stands for it.
+
+    A record is what lets a run onto a real device, so an operator should not have to search the run list
+    to find out whether there is one, how old it is, or what it measured.
+    """
+    return [{**d, "queue": lab.jobs.queue_estimate(d["id"]),
+             "validation": None if d["kind"] == "sim" else lab.jobs.validation_for(d)}
+            for d in lab.inventory.devices()]
 
 
 @router.post("/devices", status_code=201)

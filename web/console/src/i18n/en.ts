@@ -72,6 +72,12 @@ export const ITEM: Record<string, string> = {
   max_channels_per_stim: 'Channels per pulse', blocked_channels: 'Blocked channels', max_charge_per_run_nc: 'Charge per run',
   max_charge_per_culture_day_nc: 'Charge per culture per day', width_step_us: 'Pulse width step', channel_count: 'Channel count',
 }
+export const VALIDATION_ITEM: Record<string, string> = {
+  device_spec: 'Device spec', placement: 'Film placement', limits: 'Limits refused', round_trip: 'Round trip',
+  evoked: 'Evoked response', activity: 'Spontaneous activity',
+}
+export const VERDICT: Record<string, string> = { unclear: 'Unclear', pass: 'Pass', fail: 'Fail', incomplete: 'Inconclusive', not_run: 'Not run' }
+
 export const TEMPLATE_TITLE: Record<string, string> = {
   baseline: 'Spontaneous activity', stim_response: 'Stimulus response', reservoir_features: 'Reservoir features',
   activity_clamp: 'Activity clamp (closed loop)', validation: 'Device validation',

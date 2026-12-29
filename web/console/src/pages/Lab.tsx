@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
-import { ago, time } from '../app/format'
+import { ago, num, time } from '../app/format'
 import { useMe } from '../app/Layout'
 import { Series } from '../components/charts/Series'
 import { Copy } from '../components/Copy'
@@ -10,7 +10,7 @@ import { DescriptionForm, DescriptionText } from '../components/experiment/Cultu
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { BudgetMeter } from '../components/safety/BudgetMeter'
 import type { Device, Hold } from '../api/types'
-import { ROLE, t, templateName, problem } from '../i18n'
+import { ROLE, VERDICT, t, templateName, problem } from '../i18n'
 
 /** Shown once, right after creation: the server keeps only a hash. */
 function Secret({ label, value, onClose }: { label: string; value: string; onClose: () => void }) {
@@ -46,6 +46,27 @@ const KNOWN_CALLS = ['stim', 'observe', 'record', 'close']
 /** Whether a validation on this device is measured against anything, as the server decides it too. */
 function needsDeclaration(d: Device): boolean {
   return d.kind !== 'sim' && ((d.info ?? {}) as Record<string, unknown>).backend !== 'replay'
+}
+
+/** The validation record that still stands for this device, or why a run would be refused.
+ *
+ * Whether a real device may be run on at all is this one line, so it sits on the device's own row rather
+ * than in the run list, where an operator would have to know to look for it. */
+function ValidationLine({ d }: { d: Device }) {
+  if (!needsDeclaration(d)) return null
+  const v = d.validation
+  if (!v) {
+    return <div className="small" style={{ color: 'var(--bad)' }}>{t('검증 기록 없음 — 실제 실험은 거부됩니다.', 'No validation that stands -- runs are refused.')}</div>
+  }
+  return (
+    <div className="small">
+      <span className={`badge ${v.verdict === 'pass' ? 'b-ok' : 'b-bad'}`}>{VERDICT[v.verdict] ?? v.verdict}</span>{' '}
+      <Link to={`/jobs/${v.job_id}`}>{t('검증', 'Validation')}</Link>
+      {v.measured_at ? <span className="muted"> · {ago(v.measured_at)}</span> : null}
+      {v.round_trip_p99_ms !== null && v.round_trip_p99_ms !== undefined
+        ? <span className="muted"> · {t('왕복', 'round trip')} {num(v.round_trip_p99_ms)} ms</span> : null}
+    </div>
+  )
 }
 
 /** What the lab has said this device is, on the device's own row, and the way to open the form. */
@@ -183,6 +204,7 @@ export function Lab() {
             <thead><tr><th>{t('장비', 'Device')}</th><th>{t('연결', 'Connection')}</th><th>{t('버전', 'Version')}</th><th>{t('대기열', 'Queue')}</th><th></th></tr></thead>
             <tbody>{devices.data?.map((d) => (
               <Fragment key={d.id}><tr><td><b className="nowrap">{d.name}</b><div className="small muted">{d.kind} · {d.driver === 'inproc' ? t('서버 내장', 'built in') : t('에이전트', 'agent')}</div>
+                <ValidationLine d={d} />
                 <DeclarationLine d={d} canManage={!!can('device.manage')} open={declaring === d.id}
                   onOpen={() => setDeclaring(declaring === d.id ? null : d.id)} /></td>
                 <td><StatusBadge s={d.status} /><div className="small muted">{d.driver === 'agent' && d.last_seen ? ago(d.last_seen) : ''}</div></td>

@@ -7,12 +7,64 @@ import { Heatmap } from '../components/charts/Heatmap'
 import { Series } from '../components/charts/Series'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { ChainStatus } from '../components/safety/ChainStatus'
-import { STAGE, t, templateName } from '../i18n'
+import { STAGE, VALIDATION_ITEM, VERDICT, t, templateName } from '../i18n'
 
 const KPI: Record<string, string> = {
   response_probability: t('반응 확률', 'Response probability'), mean_evoked_spikes_per_trial: t('반복당 유발 스파이크', 'Evoked spikes per trial'), trials: t('반복 횟수', 'Trials'), mean_spikes_per_input: t('입력당 스파이크', 'Spikes per input'),
   feature_spread: t('특징 값 분산도', 'Feature spread'), mean_rate_hz: t('평균 발화 빈도 (Hz)', 'Mean rate (Hz)'), active_channels: t('활동한 채널 수', 'Active channels'), total_spikes: t('총 스파이크', 'Total spikes'),
   pulses: t('펄스 수', 'Pulses'), at_or_above_target: t('목표 달성 비율', 'At or above target'), mean_sense_spikes_per_window: t('관찰 시간당 감지 스파이크', 'Sense spikes per window'),
+}
+
+/** One line about what a validation item measured, from the numbers it recorded. */
+function itemDetail(i: Record<string, unknown>): string {
+  const diffs = Array.isArray(i.differences) ? (i.differences as string[]) : []
+  if (i.id === 'device_spec' && diffs.length > 0) return diffs.join(' · ')
+  if (i.id === 'limits' && Array.isArray(i.asked)) {
+    const asked = i.asked as Record<string, unknown>[]
+    const kept = asked.filter((a) => a.as_expected).length
+    return t(`${kept}/${asked.length}건이 기대한 한도로 거부되었습니다`, `${kept} of ${asked.length} refused for the limit asked about`)
+  }
+  if (i.id === 'round_trip' && typeof i.p99 === 'number') {
+    return t(`중앙값 ${num(i.median)} ms · 99% ${num(i.p99)} ms`, `median ${num(i.median)} ms · 99% ${num(i.p99)} ms`)
+  }
+  if (i.id === 'evoked' && typeof i.difference === 'number') {
+    const lo = (i.ci95 as number[] | undefined)?.[0], hi = (i.ci95 as number[] | undefined)?.[1]
+    const span = lo !== undefined && hi !== undefined ? ` (95% ${num(lo)} ~ ${num(hi)})` : ''
+    return t(`자극과 가짜 자극의 차이 ${num(i.difference)}${span}`, `stimulus minus sham ${num(i.difference)}${span}`)
+  }
+  if (i.id === 'activity' && typeof i.post_hz === 'number') {
+    return t(`전 ${num(i.pre_hz)} Hz → 후 ${num(i.post_hz)} Hz`, `${num(i.pre_hz)} Hz before, ${num(i.post_hz)} Hz after`)
+  }
+  return typeof i.note === 'string' ? i.note : ''
+}
+
+/** A validation's own result: the verdict, and what each of its six items measured.
+ *
+ * The record is what a lab shows for a device, so it is read here rather than in the result files. */
+function ValidationRecord({ summary }: { summary: Record<string, unknown> }) {
+  const items = (Array.isArray(summary.items) ? summary.items : []) as Record<string, unknown>[]
+  const verdict = String(summary.verdict ?? '')
+  return (
+    <section className="card stack">
+      <div className="row between"><h2 style={{ margin: 0 }}>{t('장비 검증 결과', 'Validation record')}</h2>
+        <span className={`badge ${verdict === 'pass' ? 'b-ok' : 'b-bad'}`}>{VERDICT[verdict] ?? verdict}</span></div>
+      <div className="scroll"><table>
+        <thead><tr><th>{t('항목', 'Item')}</th><th>{t('판정', 'Verdict')}</th><th>{t('측정값', 'What it measured')}</th><th>{t('제출 거부', 'Refuses a run')}</th></tr></thead>
+        <tbody>{items.map((i) => {
+          const v = String(i.verdict ?? '')
+          return (
+            <tr key={String(i.id)}>
+              <td className="nowrap">{VALIDATION_ITEM[String(i.id)] ?? String(i.id)}</td>
+              <td><span className={`badge ${v === 'pass' ? 'b-ok' : v === 'fail' ? 'b-bad' : ''}`}>{VERDICT[v] ?? v}</span></td>
+              <td className="small">{itemDetail(i)}</td>
+              <td className="small muted">{i.gate ? t('예', 'yes') : t('아니요', 'no')}</td>
+            </tr>)
+        })}</tbody>
+      </table></div>
+      <div className="small muted">{t('“제출 거부”인 항목이 불합격이면 이 장비에서 실험을 제출할 수 없습니다. 다시 검증해 합격하면 풀립니다.',
+        'A failed item that refuses a run blocks submissions on this device until a new validation passes.')}</div>
+    </section>
+  )
 }
 
 export function Results() {
@@ -38,6 +90,7 @@ export function Results() {
         </div>
       </div>
       {j.simulated && <div className="note">{t('시뮬레이터 데이터입니다. 실제 배양체 결과와 함께 사용하지 마세요. 다운로드한 파일 이름에도 SIMULATED가 표시됩니다.', 'Simulator data. Do not mix it with results from real cultures. Downloaded file names carry SIMULATED too.')}</div>}
+      {r.summary?.spec === 'cellenv-validation/1' && <ValidationRecord summary={r.summary} />}
       <div className="kpis">
         {kpis.map(([k, v]) => (
           <div key={k} className="card kpi"><div className="l">{KPI[k]}</div><div className="v">{num(v)}</div>

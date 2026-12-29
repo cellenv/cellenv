@@ -30,7 +30,7 @@ export function setLang(l: Lang) {
 export const t = (koText: string, enText: string) => (LANG === 'ko' ? koText : enText)
 
 const D = LANG === 'ko' ? ko : en
-export const { CHECK_LABEL, REASON, STATE, STAGE, ROLE, LAYER, ITEM, TEMPLATE_TITLE, TEMPLATE_ABOUT, PARAM, PARAM_ABOUT, CHOICE } = D
+export const { CHECK_LABEL, REASON, STATE, STAGE, ROLE, LAYER, ITEM, VALIDATION_ITEM, VERDICT, TEMPLATE_TITLE, TEMPLATE_ABOUT, PARAM, PARAM_ABOUT, CHOICE } = D
 /** What a template is called on screen; one this console does not know keeps its id. */
 export const templateName = (id: string) => TEMPLATE_TITLE[id] ?? id
 export const reason = (code: string | null | undefined) => (code ? REASON[code] ?? { text: code, fix: '' } : null)
