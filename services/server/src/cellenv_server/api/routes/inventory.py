@@ -2,7 +2,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from cellenv.terms import CULTURE_FIELDS
 
-from ...schemas import CultureCreate, CultureDescription, CultureStatus, DeviceCreate, DeviceUpdate, HoldRelease, UserCreate
+from ...schemas import (
+    CultureCreate,
+    CultureDescription,
+    CultureStatus,
+    DeviceCreate,
+    DeviceDeclaration,
+    DeviceUpdate,
+    HoldRelease,
+    UserCreate,
+)
 from ...services.inventory import InventoryError
 from ...services.jobs import JobError
 from ..deps import LabDep, User, require
@@ -39,6 +48,16 @@ def register_device(body: DeviceCreate, lab: LabDep, user: dict = Depends(requir
 def update_device(device_id: str, body: DeviceUpdate, lab: LabDep, user: dict = Depends(require("device.manage"))) -> dict:
     try:
         return lab.inventory.set_enabled(device_id, body.enabled)
+    except InventoryError as e:
+        raise _err(e) from None
+
+
+@router.put("/devices/{device_id}/declaration")
+def declare_device(device_id: str, body: DeviceDeclaration, lab: LabDep,
+                   user: dict = Depends(require("device.manage"))) -> dict:
+    """What the lab says this device is. A validation is measured against this, never against a submission."""
+    try:
+        return lab.inventory.set_declared(device_id, body.declared)
     except InventoryError as e:
         raise _err(e) from None
 

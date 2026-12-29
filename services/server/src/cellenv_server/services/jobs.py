@@ -54,6 +54,19 @@ FIXABLE = {"AMPLITUDE": "amplitude_ua", "WIDTH": "width_us", "RATE": "iti_s", "C
            "RUN_BUDGET": "trials"}
 
 
+def _same_declaration(a, b) -> bool:
+    """Whether two declarations say the same thing, whatever order their keys came in.
+
+    Nothing declared on both sides is the same as nothing declared: a lab that has declared no spec for a
+    device gets records that agreed with no spec, and those are not stale.
+    """
+    def canon(d):
+        return json.dumps(d, sort_keys=True, separators=(",", ":")) if isinstance(d, dict) else None
+    if not a and not b:
+        return True
+    return canon(a) is not None and canon(a) == canon(b)
+
+
 def _same_answer(was, now) -> bool:
     """Whether a device is still answering what it answered when it was validated.
 
@@ -180,6 +193,7 @@ class Jobs:
         return tpl, cfg, device, culture, errors
 
     def validate(self, req: dict) -> dict:
+        req = self._declared_for(req)       # so a preflight answers what a submission would
         tpl, cfg, device, culture, errors = self._resolve(req)
         project = req.get("project") or None
         try:
@@ -217,6 +231,20 @@ class Jobs:
         out["estimate"]["duration_s"] = round(cfg.estimate_duration_s(), 1)
         out["queue"] = self.queue_estimate(device["id"], culture["id"])
         out["fixes"] = self._fixes(tpl, cfg, report)
+        # A preflight answers what a submission would. A device nobody has validated, and a loop shorter
+        # than the round trip measured on it, are both refused at submission; a screen that only learns
+        # that from the button has told the researcher their run was fine right up until it was not.
+        try:
+            self._needs_validation({**req, "template": tpl.id}, device)
+        except JobError as e:
+            code = (e.detail or {}).get("code") if isinstance(e.detail, dict) else None
+            code = code or "VALIDATION_REQUIRED"
+            wanted = self._decision_interval_ms({**req, "template": tpl.id})
+            p99 = (self.validation_for(device) or {}).get("round_trip_p99_ms") if code == "LOOP_TOO_SLOW" else None
+            out["allowed"] = False
+            out["denied"].append(code)
+            out["checks"].append({"code": code, "ok": False, "value": p99, "limit": wanted if p99 is not None else None,
+                                  "unit": "ms" if p99 is not None else "", "source": ["device"], "message": str(e)})
         return out
 
     def _fixes(self, tpl, cfg, report: dict) -> dict:
@@ -326,6 +354,32 @@ class Jobs:
             raise JobError(e.status, str(e), {"code": e.code} if e.code else None) from None
         return {**req, "template": plan["template"], "params": plan["params"]}, plan
 
+    def _declared_for(self, req: dict) -> dict:
+        """A validation is measured against what the lab declared, never against what a submission says.
+
+        A researcher who writes the spec their own check is graded on has checked nothing, so the server
+        puts the device's declaration in and refuses a submission that brought one of its own. A lab that
+        declared nothing leaves item 1 unmeasured, which is the truth about that device.
+        """
+        if purpose_of(req.get("template") or "") != "validation":
+            return req
+        params = dict(req.get("params") or {})
+        device = self.inv.device(req.get("device") or "sim-01") or {}
+        declared = device.get("declared")
+        came = params.get("declared")
+        # The console fills a new submission from the parameters of an earlier run, so a validation run
+        # again carries the declaration the server itself put in. That is the lab's own declaration coming
+        # back, not a submitter writing one: what is refused is a declaration that differs from it.
+        if came is not None and not _same_declaration(came, declared):
+            raise JobError(400, "a validation is measured against the spec the lab declared for the device, "
+                                "not against one a submission carries; register it with PUT "
+                                f"/api/v1/devices/{device.get('name') or req.get('device')}/declaration")
+        if declared:
+            params["declared"] = declared
+        else:
+            params.pop("declared", None)
+        return {**req, "params": params}
+
     def validation_for(self, device: dict) -> dict | None:
         """The newest validation record that still stands for this device, or None.
 
@@ -341,9 +395,17 @@ class Jobs:
         info = device.get("info") or {}
         for row in rows:
             record = row["summary"] if isinstance(row["summary"], dict) else {}
-            if record.get("spec") != VALIDATION_SPEC or record.get("verdict") != "pass":
+            if record.get("spec") != VALIDATION_SPEC:
                 continue
+            # A limit the device did not refuse is read before anything that could retire this record:
+            # item 3 asks for a pulse past the ceiling in force then, but a device that delivered one is
+            # wired wrong under any ceiling and against any declaration. Changing the policy, or the
+            # declaration, and changing it back must not bury that; only a new check can clear it.
+            gated = {i["id"]: i.get("verdict") for i in (record.get("items") or []) if i.get("gate")}
+            limits_failed = gated.get("limits") == "fail"
             if not self._same_policy(row, device):
+                if limits_failed:
+                    return None
                 continue
             was = record.get("device") or {}
             for field, now_value in (("layout", info.get("layout")),
@@ -353,11 +415,35 @@ class Jobs:
                 if was.get(field) and now_value and not _same_answer(was[field], now_value):
                     break
             else:
+                # This record was taken against the device as it is now, so it is the one that counts. A
+                # check that failed is the newest thing anybody measured on this device: reading past it to
+                # an older pass is how a device that has just failed its limits keeps running. A record
+                # that measured nothing conclusive decides nothing either way, so the search goes on past
+                # it. The round trip is left out of that: it is a time, measured against whatever interval
+                # the person who ran the check happened to ask for, and a run that closes no loop does not
+                # care. A slow round trip refuses the loops it is too slow for (`LOOP_TOO_SLOW`), not every
+                # run on the device, or one strict check would take a whole rig out of service.
+                device_side = {k: v for k, v in gated.items() if k != "round_trip"}
+                if not _same_declaration(record.get("declared"), device.get("declared")):
+                    # The lab has declared something else since, so what this record says about the
+                    # declaration -- items 1 and 2 -- was measured against a sentence nobody stands behind
+                    # any more, and the search goes on past it. What it measured on the device itself
+                    # still holds: a pulse past the ceiling that the device delivered is a fault of the
+                    # wiring and not of the sentence, so rewriting the declaration, or writing an old one
+                    # back, must not bury it.
+                    if limits_failed:
+                        return None
+                    continue
+                if any(v == "fail" for v in device_side.values()):
+                    return None
+                if not device_side or any(v != "pass" for v in device_side.values()):
+                    continue
                 files = ((row["manifest"] if isinstance(row["manifest"], dict) else {}).get("files")) or []
                 digest = next((f.get("sha256") for f in files if f.get("name") == "validation.json"), None)
                 trip = next((i for i in (record.get("items") or []) if i.get("id") == "round_trip"), {})
-                return {"job_id": row["id"], "verdict": "pass", "measured_at": row["ended_at"],
-                        "digest": digest, "round_trip_p99_ms": trip.get("p99"),
+                return {"job_id": row["id"], "verdict": record.get("verdict") or "pass",
+                        "measured_at": row["ended_at"], "digest": digest,
+                        "round_trip_p99_ms": trip.get("p99"),
                         "items": [i["id"] for i in (record.get("items") or []) if i.get("gate")]}
         return None
 
@@ -436,6 +522,7 @@ class Jobs:
         if existing:
             return self.get(existing["id"])
         req, plan = self._under_study(req)
+        req = self._declared_for(req)
         v = self.validate(req)
         tpl = REGISTRY[v["template"]["id"]]
         layers = self.policies.layers(self.inv.device(v["device"]["id"]), v["project"], None)

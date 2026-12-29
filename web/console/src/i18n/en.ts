@@ -3,6 +3,7 @@ export const CHECK_LABEL: Record<string, string> = {
   HEALTH: 'Culture health', CHANNELS: 'Channels', AMPLITUDE: 'Amplitude', WIDTH: 'Pulse width', RATE: 'Rate',
   RUN_BUDGET: 'Charge per run', CULTURE_BUDGET: 'Culture charge today', CULTURE_UNAVAILABLE: 'Culture', CULTURE_DEGRADED: 'Culture health', TEMPLATE_HELD: 'Held after activity drop', SPEC_INVALID: 'Input',
   REAL_ACCESS: 'Real device access', QUOTA_EXCEEDED: 'Monthly quota',
+  VALIDATION_REQUIRED: 'Device validation', LOOP_TOO_SLOW: 'Round trip',
 }
 
 export const REASON: Record<string, { text: string; fix: string; wide?: boolean }> = {
@@ -24,6 +25,11 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   TEMPLATE_HELD: { text: 'An earlier run left this culture much less active, so this template is on hold for it.', fix: 'An operator checks the culture and releases the hold.' },
   LEASE_EXPIRED: { text: 'The reserved time ran out and the device stopped by itself.', fix: 'Reduce the trials or reserve more time.' },
   STUDY_MISMATCH: { text: 'This run would depart from the protocol the study registered.', fix: 'Submit it as registered, or preregister another study.' },
+  STUDY_EMPTY: { text: 'This study has no finished run yet.', fix: 'Finish at least one run in an arm, then try again.' },
+  APPROVAL_REQUIRED: { text: 'Preregistration needs an ethics approval number and its dates.', fix: 'Enter the approval number and its start and end dates.' },
+  APPROVAL_EXPIRED: { text: 'The ethics approval has run out.', fix: 'Register the renewed approval, then submit again.' },
+  ANALYSIS_UNAVAILABLE: { text: 'There are too few runs to estimate the difference between arms.', fix: 'Add more runs to each arm, then look again.', wide: true },
+  LAKE_UNAVAILABLE: { text: "The study's data could not be gathered for export.", fix: 'Check that every run still has its result files, and tell an operator if it continues.', wide: true },
   STUDY_CLOSED: { text: 'A closed study takes no more runs.', fix: 'Preregister a new study.' },
   STUDY_COMPLETE: { text: 'Every arm already has the runs it planned for.', fix: 'Move on to the analysis, or preregister a new study.' },
   AGENT_LOST: { text: 'The device agent was disconnected for more than 30 minutes.', fix: 'Check the device connection. It is not rerun automatically.' },
@@ -35,7 +41,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   INTERNAL: { text: 'Internal server error.', fix: 'Check the logs.' },
   REAL_ACCESS: { text: 'Real devices are not available to you yet.', fix: 'Run on the simulator first, or check your access request.' },
   QUOTA_EXCEEDED: { text: 'The monthly quota has been reached.', fix: 'Ask your organization admin to raise it.', wide: true },
-  VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands.', fix: 'Run the device validation template once from the Workbench, then submit again.', wide: true },
+  VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands, or the record did not measure the round trip.', fix: 'Run the device validation template once from the Workbench, then submit again.' },
   LOOP_TOO_SLOW: { text: 'This device answers more slowly than this run decides.', fix: 'Lengthen the window, or run it on a faster device. Validating it again will not make it faster.', wide: true },
   REPLAY_DEVICE: { text: 'A device that replays a recording cannot fill a study arm.', fix: 'Run the replay on its own, and fill the arm from a real device or the simulator.' },
   BUSY: { text: 'The device is busy with another run, so this one went back to the queue.', fix: 'Wait for its turn, or pick another device.' },

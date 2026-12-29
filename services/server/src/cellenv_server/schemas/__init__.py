@@ -107,6 +107,11 @@ class DeviceUpdate(BaseModel):
     enabled: bool
 
 
+class DeviceDeclaration(BaseModel):
+    """The spec the lab declares for a device. `null` withdraws it."""
+    declared: dict | None = Field(None, description="DeviceSpec.as_dict() plus `layout`, or null")
+
+
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     role: Literal["researcher", "approver", "operator", "admin"]

@@ -40,6 +40,21 @@ const EVENT: Record<string, (d: Record<string, unknown>) => string> = {
 function value(k: string, v: unknown): string {
   if (typeof v === 'boolean') return v ? t('예', 'yes') : t('아니요', 'no')
   if (Array.isArray(v) && v.some(Array.isArray)) return JSON.stringify(v)
+  // A parameter can be an object -- the spec a lab declared for a device -- and `${v}` made that
+  // `[object Object]` on the screen.
+  if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+    // A list of objects inside it -- the electrodes of a device spec -- is a count on the screen: sixty-one
+    // rows of coordinates say nothing a reader of this page wants, and `${v}` made each `[object Object]`.
+    const inline = (inner: unknown): string =>
+      Array.isArray(inner)
+        ? inner.some((x) => x !== null && typeof x === 'object')
+          ? t(`${inner.length}개`, `${inner.length} entries`)
+          : inner.join(', ')
+        : String(inner)
+    return Object.entries(v as Record<string, unknown>)
+      .map(([key, inner]) => `${PARAM[key] ?? key}: ${inline(inner)}`)
+      .join(' · ')
+  }
   const u = PARAM_UNIT[k] ?? ''
   return `${typeof v === 'string' ? CHOICE[v] ?? v : num(v)}${/^[a-zµ]/i.test(u) ? ' ' : ''}${u}`
 }

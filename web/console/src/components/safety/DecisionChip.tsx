@@ -7,8 +7,14 @@ const pct = (v: unknown) => `${Math.round(Number(v) * 100)}%`
 
 /** A sentence from the check's numbers; falls back to the server's English message. */
 export function say(c: Check): string {
-  if ((c.value === null || c.value === undefined) && (c.limit === null || c.limit === undefined))
-    return c.ok ? t('확인됨', 'OK') : `${REASON[c.code]?.text ?? c.message} (${c.message})`
+  if ((c.value === null || c.value === undefined) && (c.limit === null || c.limit === undefined)) {
+    if (c.ok) return t('확인됨', 'OK')
+    // The words for the code are the operator's. The server's own sentence follows only where the code
+    // stands for more than it says (`wide`) or where this console does not know the code at all; it is on
+    // the tooltip either way, which is where a bug report reads it.
+    const known = REASON[c.code]
+    return known && !known.wide ? known.text : `${known?.text ?? c.message} (${c.message})`
+  }
   const u = c.unit ? ` ${unit(c.unit)}` : ''
   const vl = `${num(c.value)}${u}`, lm = `${num(c.limit)}${u}`
   const score = typeof c.value === 'number' ? c.value.toFixed(2) : num(c.value)

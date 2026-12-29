@@ -58,7 +58,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   `CANCELLED`, or `LEASE_EXPIRED` when it was the lease: nobody found anything wrong with it, and showing
   it as a refusal told an operator to go and check device limits over a run they had stopped themselves.
   The audit log says the run was given back rather than that a device check refused it, and the console no
-  longer promises a record of a run that never started.
+  longer promises a record of a run that never started. The console shows a declared spec as its own
+  fields, with a list of electrodes as a count rather than a row of `[object Object]`, and no longer
+  carries the server's own declaration back into a run submitted from the parameters of an earlier one.
+  What the lab declared is the lab's: a server fills item 1's declaration in from what was registered for
+  that device (`PUT /api/v1/devices/{id}/declaration`) and refuses a submission that carries one of its
+  own, because a researcher who writes the spec their own check is graded on has checked nothing. A
+  declaration names the array, the channel count and the calls at the least, and nothing outside a device
+  spec, and its values are checked where a person writes them rather than failing the next validation on a
+  device that is fine. Declaring something else afterwards retires the records taken against the old
+  declaration, and so does withdrawing one, but only what a record says about the declaration is retired
+  with it: a limit the device failed to refuse is a fault of the wiring, so it goes on refusing runs
+  however the declaration is rewritten, and writing an old declaration back no longer brings a pass from
+  before that failure back with it; the same holds for the policy it was taken under, which retires what a
+  record proves about a device that passed and not a limit the device failed to refuse. A preflight (`POST /api/v1/jobs:validate`) now answers what a
+  submission would about the device itself, so `VALIDATION_REQUIRED` and `LOOP_TOO_SLOW` are on the screen
+  before the button rather than after it. A round trip that failed refuses only the loops it is too slow for, because it is a time
+  measured against whatever interval the person who ran the check asked for: one strict check would
+  otherwise have taken a whole rig out of service for runs that close no loop. Item 3 asks for each pulse on a channel the policy allows and expects the refusal to name the limit
+  it asked about, so a lab that had blocked the channel the check was given no longer passes it on three
+  refusals that were all about the channel. A check that failed is the newest thing anybody measured on a
+  device, so an older pass is not read past it. Item 5 reports an interval wholly below zero as the
+  response it is -- a culture that fired less under the pulse -- rather than as no response seen.
   A closed loop is compared once more against the measured round trip: a run that decides every `window_ms`
   is refused when 99% of the turns measured on that device took longer than one turn has. The validation
   runs the same in a process of its own, which is how an agent runs templates by default: the policy in
@@ -98,7 +119,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   words, because "that cannot be done in the current state" does not say that the name is already taken or
   that a loop would run late. A test fails the build when the server grows a code the console has no words
   for, when a status-wide code drops that sentence, or when a reason sends an operator to a screen the
-  console does not have.
+  console does not have. That test read only the codes a route puts in a `detail` dict, and not the ones a
+  service error carries beside its message, so five were still English on a Korean screen -- a study with
+  too few runs to compare its arms, one with no finished run, an export that could not be gathered, and
+  the two about an ethics approval. They have words now, and the test reads both ways a code travels.
 
 ### Fixed
 

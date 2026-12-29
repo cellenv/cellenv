@@ -28,6 +28,14 @@ CULTURE_STATUSES = ("active", "resting", "degraded", "retired")
 DEGRADED_BELOW = 0.5
 WEIGHTS = {"active_ratio": 0.4, "stability": 0.3, "responsiveness": 0.3}
 SIM_DEVICE = "sim-01"
+DECLARED_KEYS = {"layout", "backend", "model", "channel_count", "is_simulated", "calls", "electrodes",
+                 "pitch_um", "round_trip_ms", "settle_ms", "measured", "notes"}
+DECLARED_REQUIRED = {"layout", "channel_count", "calls"}
+"""What a lab's declaration may and must name: `DeviceSpec.as_dict()` plus the array it is wired as.
+
+A validation gates on the array, the channel count and the calls the adapter offers, so a declaration
+that names none of them says nothing to check. Anything outside this set is a typo or a different
+document, and reading past it is how a declaration nobody checked became a passing validation."""
 
 
 def activity_drop(pre: dict | None, post: dict | None) -> float | None:
@@ -53,6 +61,26 @@ class InventoryError(ValueError):
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
+
+
+def _declaration_faults(declared: dict) -> list[str]:
+    """What a lab wrote that a validation could not measure a device against."""
+    out = []
+    layout = declared.get("layout")
+    if not isinstance(layout, str) or not layout.strip():
+        out.append("layout is the name of the array the device is wired as, such as mea-60")
+    count = declared.get("channel_count")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        out.append("channel_count is how many channels the array has, as a whole number of one or more")
+    calls = declared.get("calls")
+    if (not isinstance(calls, list) or not calls
+            or not all(isinstance(c, str) and c.strip() for c in calls)):
+        out.append("calls is the list of operations the adapter has to offer, such as [\"stim\", \"observe\"]")
+    for key in ("round_trip_ms", "settle_ms", "pitch_um"):
+        value = declared.get(key)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0):
+            out.append(f"{key} is a time or a distance greater than zero, or nothing at all")
+    return out
 
 
 def _description(given: dict | None) -> dict | None:
@@ -87,7 +115,7 @@ class Inventory:
         token = new_token("mosd")
         dev = {"id": new_id("dev"), "name": name, "kind": kind, "driver": "agent", "token_hash": hash_token(token),
                "enabled": 1, "created_at": time.time(), "last_seen": None, "agent_version": None,
-               "limits": None, "templates": None, "info": None}
+               "limits": None, "templates": None, "info": None, "declared": None}
         self.db.insert("devices", dev)
         self.audit.append("device", "record", f"device {name} ({kind}) registered")
         return self.device(dev["id"]), token
@@ -107,6 +135,37 @@ class Inventory:
         if d is None:
             raise InventoryError(404, "no such device")
         self.db.update("devices", "id", d["id"], enabled=1 if enabled else 0)
+        return self.device(d["id"])
+
+    def set_declared(self, device_id: str, declared: dict | None) -> dict:
+        """What the lab says this device is, which a validation measures the device against.
+
+        It is the lab's declaration and not the submitter's: a researcher who writes the spec a run is
+        checked against has checked nothing, so a validation takes this and ignores whatever a submission
+        carries. Declaring nothing is allowed and leaves item 1 unmeasured, which is what it is.
+        """
+        d = self.device(device_id)
+        if d is None:
+            raise InventoryError(404, "no such device")
+        if declared is not None:
+            unknown = sorted(set(declared) - DECLARED_KEYS)
+            if unknown:
+                raise InventoryError(400, f"{', '.join(unknown)} is not part of a device spec, so a "
+                                          "declaration cannot name it; a declaration names "
+                                          f"{', '.join(sorted(DECLARED_KEYS))}")
+            missing = sorted(DECLARED_REQUIRED - set(declared))
+            if missing:
+                raise InventoryError(400, f"a declaration has to name {', '.join(missing)}: a validation "
+                                          "cannot check what the lab did not say")
+            # Checked here, where a person is typing it, and not at the next validation: a declaration that
+            # cannot be compared with a device fails the check of a device that may be perfectly fine, and
+            # `channel_count: "sixty"` failed it with a ValueError nobody could read.
+            for why in _declaration_faults(declared):
+                raise InventoryError(400, why)
+        self.db.update("devices", "id", d["id"], declared=declared)
+        self.audit.append("device", "record",
+                          f"device {d['name']}: the lab "
+                          + ("declared its spec" if declared else "withdrew its declared spec"))
         return self.device(d["id"])
 
     def hello(self, device_id: str, msg: dict) -> None:

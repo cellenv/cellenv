@@ -17,11 +17,20 @@ SRC = ROOT / "services/server/src/cellenv_server"
 I18N = ROOT / "web/console/src/i18n"
 
 
+# A code reaches a client two ways: in a `detail` dict, or as the `code` a service error carries. Reading
+# only the first missed every `StudyError(422, str(e), "ANALYSIS_UNAVAILABLE")` in the lab -- five codes,
+# which is how a Korean screen came to show the server's English sentence about too few runs.
+CARRIED = (r'"code":\s*"([A-Z][A-Z_]{2,})"',
+           r'Error\((?:[^()]|\([^()]*\))*?,\s*"([A-Z][A-Z_]{2,})"\s*\)')
+
+
 def _answered() -> set[str]:
     """Codes the server puts in `detail.code`: the ones a route names itself, and the ones by status."""
     out = set(BY_STATUS.values())
     for path in SRC.rglob("*.py"):
-        out |= set(re.findall(r'"code":\s*"([A-Z][A-Z_]{2,})"', path.read_text()))
+        text = path.read_text()
+        for pattern in CARRIED:
+            out |= set(re.findall(pattern, text, re.S))
     return out
 
 
@@ -61,7 +70,12 @@ def test_a_code_that_stands_for_a_whole_status_keeps_the_servers_own_sentence(la
     answered, entries = _answered(), _entries(language)
     for code in sorted(set(BY_STATUS.values()) & answered):
         assert "wide: true" in entries[code], f"{code} stands for a whole status and needs the sentence"
-    assert "wide: true" in entries["VALIDATION_REQUIRED"], "which device, and whether the loop keeps up"
+    # VALIDATION_REQUIRED is not one of those. A loop that cannot keep up has a code of its own now, the
+    # device is the one on screen, and the two cases left -- no record that stands, and a record that did
+    # not measure the round trip -- are said in the operator's own language, so the server's English
+    # sentence beside them was only noise on a Korean screen.
+    assert "wide: true" not in entries["VALIDATION_REQUIRED"]
+    assert ("왕복" if language == "ko" else "round trip") in entries["VALIDATION_REQUIRED"]
 
 
 @pytest.mark.parametrize("language", ["ko", "en"])

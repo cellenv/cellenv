@@ -94,9 +94,13 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE studies ADD COLUMN approval TEXT;
     """,
+    # 8: the spec the lab declared for a device, which a validation is measured against
+    """
+    ALTER TABLE devices ADD COLUMN declared TEXT;
+    """,
 ]
 
-JSON_COLUMNS = {"description", "provenance", "params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "body", "data", "arms", "approval"}
+JSON_COLUMNS = {"description", "provenance", "params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "declared", "body", "data", "arms", "approval"}
 
 
 class Database:
