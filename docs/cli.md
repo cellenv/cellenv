@@ -196,7 +196,11 @@ registering it. The values are checked where they are written: a channel count t
 is refused there rather than failing the next validation on a device that is fine.
 
 Declaring something else afterwards retires the records taken against the old declaration, the same way a
-rewired array does. A round trip that failed is the one exception to a failed check stopping a device: it
+rewired array does -- and so does withdrawing one: until the lab registers a declaration again, a
+validation can only end `incomplete`, so a device whose declaration was taken away has no record that
+stands and no runs until it is declared again. What a retired record measured on the device itself is not
+retired with it: a limit the device failed to refuse is a fault of the wiring and not of the sentence the
+lab wrote, so it goes on refusing runs however the declaration is rewritten. A round trip that failed is the one exception to a failed check stopping a device: it
 is a time, measured against whatever decision interval the person who ran the check asked for, so it
 refuses the loops it is too slow for (`LOOP_TOO_SLOW`) and leaves the runs that close no loop alone.
 Running the template yourself with `cellenv run validation -p '{"declared": ...}'` is still the bench case,

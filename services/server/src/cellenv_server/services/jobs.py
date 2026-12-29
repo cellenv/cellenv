@@ -231,6 +231,20 @@ class Jobs:
         out["estimate"]["duration_s"] = round(cfg.estimate_duration_s(), 1)
         out["queue"] = self.queue_estimate(device["id"], culture["id"])
         out["fixes"] = self._fixes(tpl, cfg, report)
+        # A preflight answers what a submission would. A device nobody has validated, and a loop shorter
+        # than the round trip measured on it, are both refused at submission; a screen that only learns
+        # that from the button has told the researcher their run was fine right up until it was not.
+        try:
+            self._needs_validation({**req, "template": tpl.id}, device)
+        except JobError as e:
+            code = (e.detail or {}).get("code") if isinstance(e.detail, dict) else None
+            code = code or "VALIDATION_REQUIRED"
+            wanted = self._decision_interval_ms({**req, "template": tpl.id})
+            p99 = (self.validation_for(device) or {}).get("round_trip_p99_ms") if code == "LOOP_TOO_SLOW" else None
+            out["allowed"] = False
+            out["denied"].append(code)
+            out["checks"].append({"code": code, "ok": False, "value": p99, "limit": wanted if p99 is not None else None,
+                                  "unit": "ms" if p99 is not None else "", "source": ["device"], "message": str(e)})
         return out
 
     def _fixes(self, tpl, cfg, report: dict) -> dict:
@@ -386,8 +400,6 @@ class Jobs:
             if not self._same_policy(row, device):
                 continue
             was = record.get("device") or {}
-            if not _same_declaration(record.get("declared"), device.get("declared")):
-                continue                     # the lab declared something else since; nobody checked that
             for field, now_value in (("layout", info.get("layout")),
                                      ("adapter_version", info.get("adapter_version")),
                                      ("firmware", info.get("firmware")),
@@ -405,6 +417,16 @@ class Jobs:
                 # run on the device, or one strict check would take a whole rig out of service.
                 gated = {i["id"]: i.get("verdict") for i in (record.get("items") or []) if i.get("gate")}
                 device_side = {k: v for k, v in gated.items() if k != "round_trip"}
+                if not _same_declaration(record.get("declared"), device.get("declared")):
+                    # The lab has declared something else since, so what this record says about the
+                    # declaration -- items 1 and 2 -- was measured against a sentence nobody stands behind
+                    # any more, and the search goes on past it. What it measured on the device itself
+                    # still holds: a pulse past the ceiling that the device delivered is a fault of the
+                    # wiring and not of the sentence, so rewriting the declaration, or writing an old one
+                    # back, must not bury it.
+                    if gated.get("limits") == "fail":
+                        return None
+                    continue
                 if any(v == "fail" for v in device_side.values()):
                     return None
                 if not device_side or any(v != "pass" for v in device_side.values()):

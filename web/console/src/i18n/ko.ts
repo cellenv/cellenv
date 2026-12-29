@@ -13,7 +13,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   WIDTH: { text: '펄스 폭이 한도를 초과하거나 설정할 수 있는 간격에 맞지 않습니다.', fix: '한도 안에서 간격에 맞는 값을 선택하세요.' },
   RATE: { text: '채널당 자극 빈도가 한도를 초과합니다.', fix: '자극 간격을 늘리세요.' },
   RUN_BUDGET: { text: '이번 실행의 총 전하가 한도를 초과합니다.', fix: '반복 횟수를 줄이세요.' },
-  CULTURE_BUDGET: { text: '이 배양체에 일일 전하 한도를 초과합니다.', fix: '다른 배양체를 선택하거나 내일 다시 실행하세요.' },
+  CULTURE_BUDGET: { text: '이 배양체의 일일 전하 한도를 초과합니다.', fix: '다른 배양체를 선택하거나 내일 다시 실행하세요.' },
   CULTURE_UNAVAILABLE: { text: '현재 이 배양체로 실험할 수 없습니다.', fix: '활성 상태의 배양체를 선택하세요.' },
   HEALTH: { text: '배양체 건강 점수가 낮아 한도가 줄었습니다.', fix: '쉬게 한 뒤 다시 시도하거나 다른 배양체를 선택하세요.' },
   NO_ELIGIBLE_CULTURE: { text: '실험할 수 있는 배양체가 없습니다.', fix: '운영자에게 배양체 등록을 요청하세요.' },
