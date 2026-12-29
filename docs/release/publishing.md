@@ -15,6 +15,7 @@
 | `release` | 태그 `v*` | 버전=태그 확인 → `make verify` → 빌드 → `twine check` → 배포 파일로 설치 검증 → PyPI → GitHub Release(CHANGELOG 본문, 배포 파일 첨부) → GHCR 이미지 → Hugging Face |
 | `release` (수동 실행) | Actions 탭 | 같은 빌드를 TestPyPI에만 올림 (리허설) |
 | `huggingface` | release 뒤, 수동 | 조직 카드, envelope-playground Space, 데이터셋 4개(sim-runs, sim-evoked, envelope-conformance, gateway-signing-conformance), 모델 sim-evoked-baseline |
+| Zenodo (저장소 밖) | GitHub Release 발행 | 소스를 보관하고 그 버전의 DOI를 발급한다. 되돌릴 수 없고 시험용 릴리스에도 붙을 수 있다. 메타데이터는 CITATION.cff에서 읽는다. 대표 DOI는 `10.5281/zenodo.25771076` |
 | dependabot | 매달 | Actions, uv, npm 업데이트 PR (묶음) |
 
 장비 어댑터는 여기서 배포하지 않는다. 각 어댑터는 자기 저장소에서 자기 이름으로 릴리스한다.

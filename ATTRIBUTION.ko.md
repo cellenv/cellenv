@@ -34,6 +34,8 @@ Cellenv로 만든 실험 결과는 만든 분의 것입니다. 여기 있는 어
 
 - **논문, 학위논문, 프리프린트**에서는 실제로 쓴 버전을 인용해 주세요. 인용 정보는 [CITATION.cff](CITATION.cff)에
   있고, GitHub의 **Cite this repository** 버튼이 APA나 BibTeX로 바꿔 줍니다. 버전은 `cellenv --version`으로 확인합니다.
+  거기 적힌 DOI [10.5281/zenodo.25771076](https://doi.org/10.5281/zenodo.25771076)은 모든 버전을 대표하며 최신 버전으로 연결됩니다. 1.0.0부터는 릴리스마다
+  따로 DOI가 있고 그 페이지에 나옵니다. 학술지가 정확한 버전을 요구하면 그 DOI를 써 주세요.
 - **연구 방법**에는 정책 다이제스트와 envelope 버전도 적어 주세요. 다이제스트는 `cellenv show <run>`이 보여 줍니다.
   예: "자극은 cellenv-envelope/1의 정책 다이제스트 `9f2c…`로 검사했다 (Cellenv 0.4.0)."
 - **제품, 서비스, 저장소**에서는 소개 화면이나 문서, README에 한 줄이면 됩니다.

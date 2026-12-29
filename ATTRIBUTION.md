@@ -34,6 +34,8 @@ None of this is a condition of use.
 
 - **In a paper, a thesis or a preprint**, cite the version you ran. [CITATION.cff](CITATION.cff) has the details, and
   GitHub's **Cite this repository** button turns it into APA or BibTeX. `cellenv --version` prints the version.
+  The DOI there, [10.5281/zenodo.25771076](https://doi.org/10.5281/zenodo.25771076), stands for every version and opens the newest. From 1.0.0 each release also
+  has a DOI of its own, listed on that page; use it when a journal wants the exact version.
 - **In a methods section**, give the policy digest and the envelope version as well; `cellenv show <run>` prints the
   digest. For example: "Stimulation was checked against policy digest `9f2c…` under cellenv-envelope/1 (Cellenv 0.4.0)."
 - **In a product, a service or a repository**, one line in the about page, the documentation or the README:

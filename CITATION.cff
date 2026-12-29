@@ -8,6 +8,7 @@ authors:
     email: mjinttt@gmail.com
 version: 1.0.0
 date-released: 2026-12-30
+doi: 10.5281/zenodo.25771076   # every version; each release has its own on Zenodo
 license: Apache-2.0
 repository-code: "https://github.com/cellenv/cellenv"
 url: "https://cellenv.github.io/cellenv/"

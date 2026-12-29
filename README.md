@@ -13,6 +13,7 @@
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/v/cellenv.svg" alt="PyPI"></a>
   <a href="https://pypi.org/project/cellenv/"><img src="https://img.shields.io/pypi/pyversions/cellenv.svg" alt="Python versions"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+  <a href="https://doi.org/10.5281/zenodo.25771076"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25771076.svg" alt="DOI: 10.5281/zenodo.25771076"></a>
   <a href="https://huggingface.co/spaces/cellenv/envelope-playground"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Space-envelope%20playground-yellow.svg" alt="Hugging Face Space"></a>
   <a href="https://huggingface.co/datasets/cellenv/sim-runs"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-sim--runs-yellow.svg" alt="Hugging Face dataset"></a>
 </p>
@@ -234,6 +235,6 @@ Device adapters are separate packages under their vendor's own terms; none is re
 
 If you pass on Cellenv or something built from its code, the licence asks you to keep the copyright notice and the text
 of [NOTICE](NOTICE). Beyond that, credit is a request and not a condition: in research, please cite the version you ran
-([CITATION.cff](CITATION.cff), or **Cite this repository** on GitHub), and in a product or a project, a line such as
+([CITATION.cff](CITATION.cff), or **Cite this repository** on GitHub; DOI [10.5281/zenodo.25771076](https://doi.org/10.5281/zenodo.25771076)), and in a product or a project, a line such as
 "Built with Cellenv" is welcome. [ATTRIBUTION.md](ATTRIBUTION.md) has the wording for each case, and which licence covers
 the specification, the datasets and the model.
