@@ -15,6 +15,12 @@ checked rather than only stated: `make contracts` compares the code against
 | Public Python API | the modules listed in `scripts/check_contracts.py` | Names, classes, methods and parameter lists |
 | HTTP API | `/api/v1` | Paths, request and response fields |
 
+One thing the table does not freeze is the set of error codes the lab server returns with a refusal. The
+eight reason codes above are the envelope's, the ones a caller may switch on; the server's own `code` on an
+HTTP error (`DECLARATION_REQUIRED`, `STUDY_MISMATCH`, `VALIDATION_REQUIRED` and the rest) names why a
+request was turned away, and a minor release may add one. **A client handles a code it does not know by the
+HTTP status**, and shows the server's message; it must not treat an unknown code as a failure of its own.
+
 Anything else is internal, whatever it looks like from outside: a module not on that list, a name starting
 with `_`, the SQLite schema, the console's internals, `research/`, and the exact wording of a decision's
 human-readable reason. Depend on those and a patch release may move them.

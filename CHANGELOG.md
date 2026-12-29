@@ -14,6 +14,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - What is *not* frozen: the console's screens, the contents of `scripts/`, and anything a release note
   marks as provisional.
 
+### What 1.0.0 does not include
+
+- **Adapter setup from the console is v1.1.** An adapter is still configured from a file; the console shows
+  what a device says and what the lab declared, and that is as far as it goes. The film over the array --
+  registering its holes and recording the distance from each hole to the nearest electrode -- comes with it,
+  which is why a validation's placement item reads "not run" for every run in this release.
+- **No real hardware has been validated yet.** Every number in this repository comes from the simulator or a
+  replay. The hardware items stay in [ROADMAP.md](ROADMAP.md) under v1.x, where they wait on a vendor.
+- **Known limit: the console draws an 8x8 array.** The array picture places 64 sites on a square grid
+  whatever the device's layout is, so on `mea-60`, `hex-61` or a lab's own spec two sites can look like
+  neighbours when they are not. The coordinates in the result package and in `cellenv backend spec` are the
+  device's own and are unaffected; v1.1 draws the picture from them.
+- The v1.1 work is added as optional fields and new screens, so nothing frozen here moves
+  ([docs/compatibility.md](docs/compatibility.md)).
+
 ### Upgrading from 0.5.0
 
 - **Back up the server's data folder first.** The database moves to schema 8 when the server starts (schema 8
