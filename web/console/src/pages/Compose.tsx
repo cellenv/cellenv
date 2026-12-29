@@ -58,7 +58,9 @@ export function Compose() {
     loadedFrom.current = from
     api.job(from).then((j) => {
       setTplId(j.template); setDevice(j.device_name ?? 'sim-01'); setCulture(j.culture_label ?? ''); setProject(j.project ?? '')
-      setParams(j.params)
+      // `declared` is the lab's own registration, which the server fills in: carrying a copy of it into a
+      // new submission is not the operator saying anything about the device.
+      setParams(Object.fromEntries(Object.entries(j.params).filter(([k]) => k !== 'declared')))
       if (Array.isArray(j.params.inputs)) setInputsText(JSON.stringify(j.params.inputs))
     })
   }, [q])
@@ -170,7 +172,7 @@ export function Compose() {
             <section className="card stack">
               <h2 style={{ margin: 0 }}>{sp ? t('자극 값과 허용 범위', 'Values and what is allowed') : t('설정 값', 'Values')}</h2>
               {sp && at && <AllowedSpace s={sp} at={at} onMove={move} runs={past} active={active} />}
-              <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []} skip={['channels', 'input_channels', 'inputs']} />
+              <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []} skip={['channels', 'input_channels', 'inputs', 'declared']} />
               {tpl.params.properties.inputs && (
                 <label className="field">{t('입력 벡터 (JSON, 벡터마다 입력 채널 수만큼 0–1 사이 값)', 'Input vectors (JSON, values 0–1, one per input channel)')}
                   <textarea rows={3} className="mono" value={inputsText} onChange={(e) => {

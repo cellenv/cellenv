@@ -54,6 +54,19 @@ FIXABLE = {"AMPLITUDE": "amplitude_ua", "WIDTH": "width_us", "RATE": "iti_s", "C
            "RUN_BUDGET": "trials"}
 
 
+def _same_declaration(a, b) -> bool:
+    """Whether two declarations say the same thing, whatever order their keys came in.
+
+    Nothing declared on both sides is the same as nothing declared: a lab that has declared no spec for a
+    device gets records that agreed with no spec, and those are not stale.
+    """
+    def canon(d):
+        return json.dumps(d, sort_keys=True, separators=(",", ":")) if isinstance(d, dict) else None
+    if not a and not b:
+        return True
+    return canon(a) is not None and canon(a) == canon(b)
+
+
 def _same_answer(was, now) -> bool:
     """Whether a device is still answering what it answered when it was validated.
 
@@ -180,6 +193,7 @@ class Jobs:
         return tpl, cfg, device, culture, errors
 
     def validate(self, req: dict) -> dict:
+        req = self._declared_for(req)       # so a preflight answers what a submission would
         tpl, cfg, device, culture, errors = self._resolve(req)
         project = req.get("project") or None
         try:
@@ -337,11 +351,15 @@ class Jobs:
             return req
         params = dict(req.get("params") or {})
         device = self.inv.device(req.get("device") or "sim-01") or {}
-        if params.get("declared") is not None:
+        declared = device.get("declared")
+        came = params.get("declared")
+        # The console fills a new submission from the parameters of an earlier run, so a validation run
+        # again carries the declaration the server itself put in. That is the lab's own declaration coming
+        # back, not a submitter writing one: what is refused is a declaration that differs from it.
+        if came is not None and not _same_declaration(came, declared):
             raise JobError(400, "a validation is measured against the spec the lab declared for the device, "
                                 "not against one a submission carries; register it with PUT "
                                 f"/api/v1/devices/{device.get('name') or req.get('device')}/declaration")
-        declared = device.get("declared")
         if declared:
             params["declared"] = declared
         else:
@@ -368,6 +386,8 @@ class Jobs:
             if not self._same_policy(row, device):
                 continue
             was = record.get("device") or {}
+            if not _same_declaration(record.get("declared"), device.get("declared")):
+                continue                     # the lab declared something else since; nobody checked that
             for field, now_value in (("layout", info.get("layout")),
                                      ("adapter_version", info.get("adapter_version")),
                                      ("firmware", info.get("firmware")),
@@ -378,17 +398,23 @@ class Jobs:
                 # This record was taken against the device as it is now, so it is the one that counts. A
                 # check that failed is the newest thing anybody measured on this device: reading past it to
                 # an older pass is how a device that has just failed its limits keeps running. A record
-                # that measured nothing conclusive (`incomplete`) decides nothing either way, so the search
-                # goes on past it.
-                if record.get("verdict") == "fail":
+                # that measured nothing conclusive decides nothing either way, so the search goes on past
+                # it. The round trip is left out of that: it is a time, measured against whatever interval
+                # the person who ran the check happened to ask for, and a run that closes no loop does not
+                # care. A slow round trip refuses the loops it is too slow for (`LOOP_TOO_SLOW`), not every
+                # run on the device, or one strict check would take a whole rig out of service.
+                gated = {i["id"]: i.get("verdict") for i in (record.get("items") or []) if i.get("gate")}
+                device_side = {k: v for k, v in gated.items() if k != "round_trip"}
+                if any(v == "fail" for v in device_side.values()):
                     return None
-                if record.get("verdict") != "pass":
+                if not device_side or any(v != "pass" for v in device_side.values()):
                     continue
                 files = ((row["manifest"] if isinstance(row["manifest"], dict) else {}).get("files")) or []
                 digest = next((f.get("sha256") for f in files if f.get("name") == "validation.json"), None)
                 trip = next((i for i in (record.get("items") or []) if i.get("id") == "round_trip"), {})
-                return {"job_id": row["id"], "verdict": "pass", "measured_at": row["ended_at"],
-                        "digest": digest, "round_trip_p99_ms": trip.get("p99"),
+                return {"job_id": row["id"], "verdict": record.get("verdict") or "pass",
+                        "measured_at": row["ended_at"], "digest": digest,
+                        "round_trip_p99_ms": trip.get("p99"),
                         "items": [i["id"] for i in (record.get("items") or []) if i.get("gate")]}
         return None
 

@@ -63,7 +63,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   that device (`PUT /api/v1/devices/{id}/declaration`) and refuses a submission that carries one of its
   own, because a researcher who writes the spec their own check is graded on has checked nothing. A
   declaration names the array, the channel count and the calls at the least, and nothing outside a device
-  spec. Item 3 asks for each pulse on a channel the policy allows and expects the refusal to name the limit
+  spec, and its values are checked where a person writes them rather than failing the next validation on a
+  device that is fine. Declaring something else afterwards retires the records taken against the old
+  declaration. A round trip that failed refuses only the loops it is too slow for, because it is a time
+  measured against whatever interval the person who ran the check asked for: one strict check would
+  otherwise have taken a whole rig out of service for runs that close no loop. Item 3 asks for each pulse on a channel the policy allows and expects the refusal to name the limit
   it asked about, so a lab that had blocked the channel the check was given no longer passes it on three
   refusals that were all about the channel. A check that failed is the newest thing anybody measured on a
   device, so an older pass is not read past it. Item 5 reports an interval wholly below zero as the

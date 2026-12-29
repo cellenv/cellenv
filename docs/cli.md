@@ -189,7 +189,16 @@ curl -X PUT $CELLENV_URL/api/v1/devices/rig-1/declaration -H "$AUTH" \
 ```
 
 A declaration names the array, the channel count and the calls at the least, and nothing outside a device
-spec; a device the lab has declared nothing for leaves item 1 unmeasured, which is the truth about it.
+spec; a device the lab has declared nothing for leaves item 1 unmeasured, which is the truth about it. The
+file `cellenv backend spec <name> --save` writes is a device spec as the adapter reports it, which does not
+include `layout` -- the array is what the lab wired, not what the device knows -- so add that line before
+registering it. The values are checked where they are written: a channel count that is not a whole number
+is refused there rather than failing the next validation on a device that is fine.
+
+Declaring something else afterwards retires the records taken against the old declaration, the same way a
+rewired array does. A round trip that failed is the one exception to a failed check stopping a device: it
+is a time, measured against whatever decision interval the person who ran the check asked for, so it
+refuses the loops it is too slow for (`LOOP_TOO_SLOW`) and leaves the runs that close no loop alone.
 Running the template yourself with `cellenv run validation -p '{"declared": ...}'` is still the bench case,
 where you are the lab.
 

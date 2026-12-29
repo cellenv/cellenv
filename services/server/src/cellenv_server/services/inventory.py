@@ -63,6 +63,26 @@ class InventoryError(ValueError):
         self.status = status
 
 
+def _declaration_faults(declared: dict) -> list[str]:
+    """What a lab wrote that a validation could not measure a device against."""
+    out = []
+    layout = declared.get("layout")
+    if not isinstance(layout, str) or not layout.strip():
+        out.append("layout is the name of the array the device is wired as, such as mea-60")
+    count = declared.get("channel_count")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        out.append("channel_count is how many channels the array has, as a whole number of one or more")
+    calls = declared.get("calls")
+    if (not isinstance(calls, list) or not calls
+            or not all(isinstance(c, str) and c.strip() for c in calls)):
+        out.append("calls is the list of operations the adapter has to offer, such as [\"stim\", \"observe\"]")
+    for key in ("round_trip_ms", "settle_ms", "pitch_um"):
+        value = declared.get(key)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0):
+            out.append(f"{key} is a time or a distance greater than zero, or nothing at all")
+    return out
+
+
 def _description(given: dict | None) -> dict | None:
     try:
         return describe_culture(**(given or {}))
@@ -137,6 +157,11 @@ class Inventory:
             if missing:
                 raise InventoryError(400, f"a declaration has to name {', '.join(missing)}: a validation "
                                           "cannot check what the lab did not say")
+            # Checked here, where a person is typing it, and not at the next validation: a declaration that
+            # cannot be compared with a device fails the check of a device that may be perfectly fine, and
+            # `channel_count: "sixty"` failed it with a ValueError nobody could read.
+            for why in _declaration_faults(declared):
+                raise InventoryError(400, why)
         self.db.update("devices", "id", d["id"], declared=declared)
         self.audit.append("device", "record",
                           f"device {d['name']}: the lab "

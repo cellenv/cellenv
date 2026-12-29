@@ -348,6 +348,9 @@ class Validation(Template[ValidationConfig]):
                        "adapter_version": info.get("adapter_version") or info.get("version"),
                        "firmware": info.get("firmware")},
             "policy": {"id": ctx.ledger.policy.id, "version": ctx.ledger.policy.version},
+            # What it was measured against, so a lab that declares something else afterwards does not keep
+            # a record that agreed with the old declaration.
+            "declared": cfg.declared,
             "thresholds": {"position_um": cfg.position_um, "round_trip_n": cfg.round_trip_n,
                            "trials": cfg.trials, "decide_every_ms": cfg.decide_every_ms,
                            "confirmed_by": cfg.confirmed_by},

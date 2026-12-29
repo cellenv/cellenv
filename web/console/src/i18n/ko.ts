@@ -93,7 +93,6 @@ export const TEMPLATE_ABOUT: Record<string, string> = {
   validation: '장비가 선언한 사양대로인지, 한도를 넘는 펄스를 거절하는지, 한 번의 왕복에 얼마나 걸리는지를 재고 기록으로 남깁니다. 실제 장비는 이 기록이 있어야 실험을 돌릴 수 있습니다.',
 }
 export const PARAM_ABOUT: Record<string, string> = {
-  declared: '이 장비는 이러이러해야 한다고 연구실이 적어 둔 사양 (cellenv backend spec으로 만든 파일)',
   channel: '한도 확인과 자극-가짜 자극 비교에 쓸 채널 하나', round_trip_n: '한 번의 관찰이 돌아오는 데 걸리는 시간을 재는 횟수',
   decide_every_ms: '폐루프 한 바퀴에 허용되는 시간. 적으면 왕복 시간을 이 값과 견주어 판정합니다',
   position_um: '필름 구멍과 전극 사이에 허용되는 거리', confirmed_by: '검증을 지켜본 사람의 이름',
