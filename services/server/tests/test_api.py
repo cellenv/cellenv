@@ -975,6 +975,52 @@ def test_a_limit_the_device_did_not_refuse_is_not_buried_by_a_policy_that_change
     assert r.status_code == 409 and r.json()["detail"]["code"] == "VALIDATION_REQUIRED"
 
 
+def test_a_limit_the_device_did_not_refuse_is_not_buried_by_a_field_that_went_stale(client):
+    """An array rewired, or a firmware stepped up, on a rig whose handshake has not been read yet leaves
+    the old answer on the server. A record taken on the other answer is not the device the server
+    describes, but the limit it failed to refuse is still a fault of that rig."""
+    dev = _hardware(client, "rig-stale")
+    lab = client.app.state.lab
+    passed = _passing_validation(client, dev["id"])
+    lab.db.update("jobs", "id", passed, ended_at=time.time() - 600)
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"]))["job_id"] == passed
+
+    failed = _passing_validation(client, dev["id"], tag="_b", layout="hd-16x16")   # the device says mea-60
+    record = lab.db.one("SELECT summary FROM jobs WHERE id=?", (failed,))["summary"]
+    record["verdict"] = "fail"
+    for i in record["items"]:
+        if i["id"] == "limits":
+            i["verdict"] = "fail"
+    lab.db.update("jobs", "id", failed, summary=record, ended_at=time.time())
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is None
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "VALIDATION_REQUIRED"
+
+
+def test_a_validation_with_nothing_to_compare_does_not_stimulate_a_culture(client):
+    """Item 1 is unmeasured without a declaration, so the verdict is `incomplete` whatever comes back. A
+    culture stimulated for that answer has spent its charge on nothing."""
+    dev = _hardware(client, "rig-undeclared")
+    run = {"template": "validation", "device": dev["id"], "params": {"trials": 2, "channel": 27}}
+    r = submit(client, run)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "DECLARATION_REQUIRED"
+    assert "PUT /api/v1/devices" in r.json()["detail"]["message"]
+    # A preflight says the same thing, so a console can keep the button from starting it.
+    assert client.post("/api/v1/jobs:validate", json=run).status_code == 409
+
+    url = f"/api/v1/devices/{dev['id']}/declaration"
+    declared = {"layout": "mea-60", "channel_count": 64, "calls": ["stim", "observe"]}
+    assert client.put(url, json={"declared": declared}).status_code == 200
+    assert submit(client, run).status_code == 202
+
+    # A simulator is wired by definition: a bench check on one is not held behind a declaration.
+    sim = client.post("/api/v1/devices", json={"name": "sim-undeclared", "kind": "sim"}).json()
+    sim = sim.get("device", sim)
+    client.app.state.lab.inventory.add_culture("sim-undeclared-A", sim["id"], None, None, None)
+    assert submit(client, {**run, "device": sim["id"]}).status_code == 202
+
+
 def test_a_preflight_says_what_a_submission_would_about_the_device(client):
     """A screen that only learns of a missing validation from the button has told the researcher their run
     was fine right up until it was not."""
@@ -1021,9 +1067,13 @@ def test_a_real_device_with_no_validation_is_refused(client):
     r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
     assert r.status_code == 409
     assert (r.json().get("detail") or {}).get("code") == "VALIDATION_REQUIRED"
-    # the check itself is the one thing that may run on an unchecked device
-    assert submit(client, {"template": "validation", "params": {"round_trip_n": 5, "trials": 0},
-                           "device": dev["id"]}).status_code == 202
+    # The check itself is the one thing that may run on an unchecked device -- once the lab has declared
+    # what the check measures it against, without which there is nothing to compare.
+    check = {"template": "validation", "params": {"round_trip_n": 5, "trials": 0}, "device": dev["id"]}
+    assert submit(client, check).status_code == 409
+    client.put(f"/api/v1/devices/{dev['id']}/declaration",
+               json={"declared": {"layout": "mea-60", "channel_count": 64, "calls": ["stim", "observe"]}})
+    assert submit(client, check).status_code == 202
 
 
 def test_a_passing_validation_lets_a_run_through_and_is_named_in_its_provenance(client):

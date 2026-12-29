@@ -149,9 +149,13 @@ class Validation(Template[ValidationConfig]):
         items.append(self._round_trip(ctx, cfg))
         gated = {i["id"]: i["verdict"] for i in items if i["gate"]}
         failed = sorted(k for k, v in gated.items() if v == "fail")
-        if failed or not cfg.trials:
+        # A check with nothing to compare the device against cannot end in a verdict about the device, so
+        # stimulating a culture for it spends charge on a run that was going to be `incomplete` whatever
+        # came back. The lab declares a spec first; until then the check reads the device and stops there.
+        if failed or not cfg.declared or not cfg.trials:
             why = (f"{', '.join(failed)} did not pass, so nothing was delivered to the culture" if failed
-                   else "no trials were asked for")
+                   else "the lab declared no spec for this device, so nothing was delivered to the culture"
+                   if not cfg.declared else "no trials were asked for")
             items.append(_item("evoked", "not_run", n=0, n_sham=0, note=why))
             items.append(_item("activity", "not_run", note=why))
         else:

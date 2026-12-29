@@ -144,6 +144,15 @@ def test_without_a_declaration_there_is_nothing_to_compare(tmp_path):
     assert item["verdict"] == "not_run" and "nothing to compare" in item["note"]
 
 
+def test_a_check_with_nothing_to_compare_does_not_stimulate_the_culture(tmp_path):
+    """The verdict is `incomplete` whatever the trials came back with, so asking for them spends a
+    culture's charge on an answer nobody can use."""
+    items = _items(_run(tmp_path, declared=None, trials=4))
+    assert items["evoked"]["verdict"] == "not_run" and items["evoked"]["n"] == 0
+    assert "declared no spec" in items["evoked"]["note"]
+    assert items["activity"]["verdict"] == "not_run"
+
+
 def test_the_film_item_cannot_gate_a_submission_while_no_run_carries_a_film(tmp_path):
     """Otherwise a lab whose runs name channels is left with a validation that can never pass."""
     item = _items(_run(tmp_path, trials=0))["placement"]

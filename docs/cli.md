@@ -189,14 +189,21 @@ curl -X PUT $CELLENV_URL/api/v1/devices/rig-1/declaration -H "$AUTH" \
 ```
 
 A declaration names the array, the channel count and the calls at the least, and nothing outside a device
-spec; a device the lab has declared nothing for leaves item 1 unmeasured, which is the truth about it. The
+spec. A lab server refuses a validation on a real device it has no declaration for
+(`DECLARATION_REQUIRED`): item 1 would be unmeasured, the verdict `incomplete` whatever came back, and a
+culture stimulated for an answer nobody can use. The console's device page is where an operator writes
+the three fields; it shows what the device says beside them and never into them, because a declaration
+filled in from the device compares the device with itself. On the bench, where you are the lab, the
+template still runs without one and leaves item 1 unmeasured -- and stimulates nothing, for the same
+reason. The
 file `cellenv backend spec <name> --save` writes is a device spec as the adapter reports it, which does not
 include `layout` -- the array is what the lab wired, not what the device knows -- so add that line before
 registering it. The values are checked where they are written: a channel count that is not a whole number
 is refused there rather than failing the next validation on a device that is fine.
 
 Declaring something else afterwards retires the records taken against the old declaration, the same way a
-rewired array does -- and so does withdrawing one: until the lab registers a declaration again, a
+rewired array does, and a device whose own answers changed retires one too -- but never the limit it
+failed to refuse, which no field going stale can bury. Withdrawing a declaration retires records as well: until the lab registers a declaration again, a
 validation can only end `incomplete`, so a device whose declaration was taken away has no record that
 stands and no runs until it is declared again. What a retired record measured on the device itself is not
 retired with it: a limit the device failed to refuse is a fault of the wiring and not of the sentence the

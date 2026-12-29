@@ -20,6 +20,9 @@ export interface Device {
   status: 'online' | 'unreachable' | 'never_connected' | 'disabled'; last_seen: number | null
   agent_version: string | null; templates: Record<string, string> | null; running_job: string | null
   queue?: { position: number; ahead: number; wait_s: number; score?: number | null }
+  /** What the device said it is at its last handshake, and what the lab declared it is. */
+  info?: Record<string, unknown> | null
+  declared?: { layout?: string; channel_count?: number; calls?: string[] } & Record<string, unknown> | null
 }
 export interface Term { name: string | null; id: string | null }
 export interface CultureDescription { species?: Term; cell_line?: Term; cell_type?: Term }

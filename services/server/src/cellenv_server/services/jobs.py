@@ -359,7 +359,9 @@ class Jobs:
 
         A researcher who writes the spec their own check is graded on has checked nothing, so the server
         puts the device's declaration in and refuses a submission that brought one of its own. A lab that
-        declared nothing leaves item 1 unmeasured, which is the truth about that device.
+        has declared nothing has nothing for the check to compare the device against: on a real device the
+        run is refused before it starts (`DECLARATION_REQUIRED`), because item 1 would be unmeasured, the
+        verdict `incomplete` whatever came back, and a culture stimulated for an answer nobody can use.
         """
         if purpose_of(req.get("template") or "") != "validation":
             return req
@@ -378,7 +380,22 @@ class Jobs:
             params["declared"] = declared
         else:
             params.pop("declared", None)
+            if self._needs_declaration(device):
+                raise JobError(409, f"device {device.get('name') or req.get('device')} has no spec declared, "
+                                    "so a validation would measure nothing; register one with PUT "
+                                    f"/api/v1/devices/{device.get('name') or req.get('device')}/declaration",
+                               {"code": "DECLARATION_REQUIRED"})
         return {**req, "params": params}
+
+    def _needs_declaration(self, device: dict) -> bool:
+        """Whether a validation on this device is worth running without a declaration.
+
+        A simulator is wired by definition and a replay delivers nothing, so a check on either is a check
+        of this software; a lab that has turned the requirement off has said it decides for itself.
+        """
+        if device.get("kind") == "sim" or (device.get("info") or {}).get("backend") == "replay":
+            return False
+        return bool(self.s.require_validation)
 
     def validation_for(self, device: dict) -> dict | None:
         """The newest validation record that still stands for this device, or None.
@@ -413,6 +430,12 @@ class Jobs:
                                      ("firmware", info.get("firmware")),
                                      ("model", info.get("model"))):
                 if was.get(field) and now_value and not _same_answer(was[field], now_value):
+                    # A device that answers differently than it did is not the one this record describes,
+                    # so the record is retired -- except, again, for the limit it failed to refuse. A
+                    # firmware stepped up on a rig whose handshake has not been read yet leaves the old
+                    # answer on the server, and a failure must not be buried by a field going stale.
+                    if limits_failed:
+                        return None
                     break
             else:
                 # This record was taken against the device as it is now, so it is the one that counts. A
