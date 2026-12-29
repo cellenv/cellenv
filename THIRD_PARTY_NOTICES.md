@@ -2,8 +2,8 @@
 
 Components that the Cellenv packages use, and their licenses. No third-party code is copied into this repository; the
 packages declare dependencies that pip or npm install. The definitions it quotes are under Quoted text below. Checked on
-2026-12-19 against the versions in `uv.lock` and `package-lock.json`. Re-check with `make license-report` before each
-release.
+2026-12-30 for 1.0.0, against the versions in `uv.lock` and `package-lock.json`; nothing changed since 0.5.0 but the
+version of the four packages in this repository. Re-check with `make license-report` before each release.
 
 ## Python runtime dependencies
 
@@ -37,6 +37,7 @@ cellenv-server wheel and the container image and is served at `/THIRD_PARTY_LICE
 
 | Component | How it gets installed | License | Note |
 |---|---|---|---|
+| pyarrow | `pip install cellenv[lake]`, for Parquet exports | `Apache-2.0` | Installed on request, never copied into a wheel built here. |
 | A device vendor's SDK | Only by the adapter package you install, never by anything in this repository | The vendor's own terms | Some are non-commercial or otherwise restricted. Nothing here depends on one, imports one, or redistributes one. |
 
 ## Quoted text
