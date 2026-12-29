@@ -41,6 +41,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   INTERNAL: { text: 'Internal server error.', fix: 'Check the logs.' },
   REAL_ACCESS: { text: 'Real devices are not available to you yet.', fix: 'Run on the simulator first, or check your access request.' },
   QUOTA_EXCEEDED: { text: 'The monthly quota has been reached.', fix: 'Ask your organization admin to raise it.', wide: true },
+  DECLARATION_REQUIRED: { text: 'This device has no declared spec, so a validation would have nothing to compare it against.', fix: 'Register the array, channel count and calls on the device page, then run the validation.' },
   VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands, or the record did not measure the round trip.', fix: 'Run the device validation template once from the Workbench, then submit again.' },
   LOOP_TOO_SLOW: { text: 'This device answers more slowly than this run decides.', fix: 'Lengthen the window, or run it on a faster device. Validating it again will not make it faster.', wide: true },
   REPLAY_DEVICE: { text: 'A device that replays a recording cannot fill a study arm.', fix: 'Run the replay on its own, and fill the arm from a real device or the simulator.' },

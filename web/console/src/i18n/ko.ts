@@ -41,6 +41,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   INTERNAL: { text: '서버 내부 오류가 발생했습니다.', fix: '서버 로그를 확인하세요.' },
   REAL_ACCESS: { text: '아직 실제 장비를 사용할 수 없습니다.', fix: '시뮬레이터로 먼저 실행하거나 접근 신청 상태를 확인하세요.' },
   QUOTA_EXCEEDED: { text: '이번 달 사용 한도에 도달했습니다.', fix: '조직 관리자에게 한도 조정을 요청하세요.', wide: true },
+  DECLARATION_REQUIRED: { text: '이 장비에는 등록된 명세가 없어서, 검증해도 비교할 것이 없습니다.', fix: '장비 화면에서 배열·채널 수·호출을 등록한 뒤 검증을 실행하세요.' },
   VALIDATION_REQUIRED: { text: '이 장비에는 지금 쓸 수 있는 검증 기록이 없거나, 기록이 왕복 시간을 재지 않았습니다.', fix: '작업대에서 장비 검증 템플릿을 한 번 실행한 뒤 다시 제출하세요.' },
   LOOP_TOO_SLOW: { text: '이 장비의 왕복 시간이 이 실행의 판단 간격보다 깁니다.', fix: '관찰 시간을 늘리거나 더 빠른 장비에서 실행하세요. 다시 검증해도 빨라지지는 않습니다.', wide: true },
   REPLAY_DEVICE: { text: '기록을 되돌리는 장비는 연구의 군에 넣을 수 없습니다.', fix: '재생은 독립 실행으로 수행하고, 군은 실제 장비나 시뮬레이터로 채우세요.' },

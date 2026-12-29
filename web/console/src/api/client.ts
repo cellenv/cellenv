@@ -88,6 +88,9 @@ export const api = {
   devices: () => request<Device[]>('/devices'),
   addDevice: (name: string, kind: string) => post<Device & { token: string }>('/devices', { name, kind }),
   setDevice: (id: string, enabled: boolean) => request<Device>(`/devices/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }),
+  /** What the lab says a device is; `null` withdraws it. A validation is measured against this. */
+  declareDevice: (id: string, declared: Record<string, unknown> | null) =>
+    request<Device>(`/devices/${id}/declaration`, { method: 'PUT', body: JSON.stringify({ declared }) }),
   cultures: (device?: string, include_retired = false) => request<Culture[]>(`/cultures${qs({ device, include_retired: include_retired ? 'true' : '' })}`),
   timeline: (culture: string, days = 14) => request<CultureTimeline>(`/cultures/${encodeURIComponent(culture)}/timeline${qs({ days })}`),
   addCulture: (label: string, device: string, notes?: string) => post<Culture>('/cultures', { label, device, notes }),

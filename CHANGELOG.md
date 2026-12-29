@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Devices
 
+- **A check with nothing to compare does not stimulate a culture.** A lab server refuses a validation on a
+  real device it has declared no spec for (`DECLARATION_REQUIRED`, with where to register one), and the
+  template delivers nothing when it is run without a declaration anyway: item 1 is unmeasured either way,
+  so the verdict was `incomplete` whatever the trials came back with and the charge was spent for nothing.
+  The console's device page is where the lab writes the array, the channel count and the calls; it shows
+  what the device said beside the fields and never into them, warns once when the two differ or when a
+  call is one no adapter has, and leaves the choice with the operator; a declaration the server would not
+  take is left in the fields rather than thrown away. A simulator and a replay are told they need none. A limit the device failed to refuse now also survives the device's own
+  answers changing -- a firmware stepped up on a rig whose handshake has not been read leaves the old
+  answer on the server, and a failure must not be buried by a field going stale.
 - **The simulator wears other arrays.** `cellenv.layout` holds the shapes in common use -- `grid-8x8` (the
   default, unchanged), `mea-60`, `hd-16x16`, `hex-61`, `probe-32` -- and `-O layout=<name>`, on `cellenv run`
   and `cellenv backend`, opens the simulator on any of them, or on the geometry of a lab's own rig read from
