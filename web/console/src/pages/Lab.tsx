@@ -207,7 +207,7 @@ export function Lab() {
           <div className="scroll"><table>
             <thead><tr><th>{t('장비', 'Device')}</th><th>{t('연결', 'Connection')}</th><th>{t('버전', 'Version')}</th><th>{t('대기열', 'Queue')}</th><th></th></tr></thead>
             <tbody>{devices.data?.map((d) => (
-              <Fragment key={d.id}><tr><td><b className="nowrap">{d.name}</b><div className="small muted nowrap">{d.kind} · {d.driver === 'inproc' ? t('서버 내장', 'built in') : t('에이전트', 'agent')}</div></td>
+              <Fragment key={d.id}><tr className="kept"><td><b className="nowrap">{d.name}</b><div className="small muted nowrap">{d.kind} · {d.driver === 'inproc' ? t('서버 내장', 'built in') : t('에이전트', 'agent')}</div></td>
                 <td><StatusBadge s={d.status} /><div className="small muted">{d.driver === 'agent' && d.last_seen ? ago(d.last_seen) : ''}</div></td>
                 <td className="small">{d.agent_version ?? '—'}{d.templates && <div className="muted">{Object.entries(d.templates).map(([k, v]) => `${k}@${v}`).join(', ')}</div>}</td>
                 <td className="small">{d.queue?.ahead ?? 0}</td>
@@ -215,7 +215,7 @@ export function Lab() {
                 {/* What the lab said about this device and what was measured on it are sentences, not columns:
                     they read across the card rather than in the width of the device's name. */}
                 <tr><td colSpan={5} style={{ paddingTop: 0 }}>
-                  <div className="row" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'baseline' }}>
+                  <div className="row" style={{ gap: '2px 16px', flexWrap: 'wrap', alignItems: 'baseline' }}>
                     <ValidationLine d={d} />
                     <DeclarationLine d={d} canManage={!!can('device.manage')} open={declaring === d.id}
                       onOpen={() => setDeclaring(declaring === d.id ? null : d.id)} />
@@ -230,7 +230,7 @@ export function Lab() {
           </table></div>
           {can('device.manage') && (
             <div className="row">
-              <input placeholder={t('장비 이름 (예: CL1-A)', 'Device name (e.g. CL1-A)')} value={newDev.name} onChange={(e) => setNewDev({ ...newDev, name: e.target.value })} />
+              <input style={{ flex: '1 1 150px' }} placeholder={t('장비 이름 (예: CL1-A)', 'Device name (e.g. CL1-A)')} value={newDev.name} onChange={(e) => setNewDev({ ...newDev, name: e.target.value })} />
               <select value={newDev.kind} onChange={(e) => setNewDev({ ...newDev, kind: e.target.value })}><option value="cl1">CL1</option><option value="sim">{t('시뮬레이터', 'Simulator')}</option></select>
               <button className="btn" disabled={!newDev.name} onClick={() => api.addDevice(newDev.name, newDev.kind).then((d) => {
                 setSecret({ label: `${d.name} ${t('에이전트 토큰', 'agent token')} (CELLENV_AGENT_TOKEN)`, value: d.token }); setNewDev({ ...newDev, name: '' }); devices.reload()

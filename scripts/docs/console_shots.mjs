@@ -11,8 +11,8 @@ const last = jobs.find((j) => j.template !== 'validation') ?? jobs[0]
 // A validation is a run like any other, so its record is read on its own result page.
 const check = jobs.find((j) => j.template === 'validation' && j.state === 'COMPLETED')
 const shots = [[`/compose?from=${last.id}`, 'console-workbench', 1230], [`/jobs/${last.id}/share`, 'console-share', 1080],
-  ['/lab', 'console-devices', 1180]]
-if (check) shots.push([`/jobs/${check.id}/results`, 'console-validation', 1080])
+  ['/lab', 'console-devices', 880]]
+if (check) shots.push([`/jobs/${check.id}/results`, 'console-validation', 1120])
 for (const [route, name, height] of shots) {
   await p.setViewportSize({ width: 1280, height })
   await p.goto(base + route); await p.waitForTimeout(2500)

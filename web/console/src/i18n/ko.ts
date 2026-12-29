@@ -73,7 +73,7 @@ export const ITEM: Record<string, string> = {
   max_charge_per_culture_day_nc: '배양체 일일 전하', width_step_us: '펄스 폭 간격', channel_count: '채널 수',
 }
 export const VALIDATION_ITEM: Record<string, string> = {
-  device_spec: '장비 사양', placement: '필름 위치', limits: '한도 거부', round_trip: '왕복 시간',
+  device_spec: '등록한 명세', placement: '필름 위치', limits: '한도 거부', round_trip: '왕복 시간',
   evoked: '유발 반응', activity: '자발 활동',
 }
 export const VERDICT: Record<string, string> = { unclear: '판단 보류', pass: '합격', fail: '불합격', incomplete: '확인 불가', not_run: '측정 안 함' }

@@ -22,7 +22,7 @@ function itemDetail(i: Record<string, unknown>): string {
     if (diffs.length > 0) return diffs.join(' · ')
     const found = (i.found ?? {}) as Record<string, unknown>
     // Nothing differed, so what the item measured is the device the declaration was checked against.
-    return found.layout ? t(`${found.layout} · ${found.channel_count}채널 · 선언과 같음`,
+    return found.layout ? t(`${found.layout} · ${found.channel_count}채널 · 등록한 명세와 같음`,
       `${found.layout} · ${found.channel_count} channels · as declared`) : ''
   }
   if (i.id === 'limits' && Array.isArray(i.asked)) {
@@ -40,6 +40,11 @@ function itemDetail(i: Record<string, unknown>): string {
   }
   if (i.id === 'activity' && typeof i.post_hz === 'number') {
     return t(`전 ${num(i.pre_hz)} Hz → 후 ${num(i.post_hz)} Hz`, `${num(i.pre_hz)} Hz before, ${num(i.post_hz)} Hz after`)
+  }
+  if (i.id === 'placement' && i.verdict === 'not_run') {
+    // The record's own note is English, as the result file is read everywhere; the screen is not.
+    return t('이 실행에는 필름이 없어 전극까지의 거리를 재지 않았습니다. 필름을 등록한 실행은 구멍마다 거리를 기록합니다.',
+      typeof i.note === 'string' ? i.note : '')
   }
   return typeof i.note === 'string' ? i.note : ''
 }
@@ -61,7 +66,7 @@ function ValidationRecord({ summary }: { summary: Record<string, unknown> }) {
           return (
             <tr key={String(i.id)}>
               <td className="nowrap">{VALIDATION_ITEM[String(i.id)] ?? String(i.id)}</td>
-              <td><span className={`badge ${v === 'pass' ? 'b-ok' : v === 'fail' ? 'b-bad' : ''}`}>{VERDICT[v] ?? v}</span></td>
+              <td><span className={`badge ${v === 'pass' ? 'b-ok' : v === 'fail' ? 'b-bad' : 'b-idle'}`}>{VERDICT[v] ?? v}</span></td>
               <td className="small">{itemDetail(i)}</td>
               <td className="small muted">{i.gate ? t('예', 'yes') : t('아니요', 'no')}</td>
             </tr>)
