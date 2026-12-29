@@ -184,7 +184,7 @@ export function Compose() {
                 <div className="stack" style={{ gap: 6 }}>
                   <div className="row between"><b>{chanKey === 'channels' ? t('자극 채널', 'Stimulation channels') : t('입력 채널', 'Input channels')} ({t(`${chosen.length}개 선택`, `${chosen.length} selected`)})</b>
                     <span className="small muted">{t('회색: 정책상 금지 채널. 클릭하거나 방향키와 스페이스 키로 선택하세요.', 'Grey channels are blocked by policy. Click, or use the arrow keys and space.')}</span></div>
-                  <ChannelGrid selected={chosen} blocked={blocked}
+                  <ChannelGrid selected={chosen} blocked={blocked} array={dev?.array}
                                max={tpl.channels?.max ?? undefined} onChange={(c) => setParams({ ...params, [chanKey]: c })} />
                 </div>
               )}

@@ -1,6 +1,7 @@
 import { type CSSProperties, memo, useEffect, useMemo, useState } from 'react'
 import type { Job, PulseLog, Vocabulary } from '../../api/types'
 import { CELL, CHIP, LABEL, LIMITS, ROW, VIEW, type Lipid, arc, branch, dots, edge, line, link, lipids, shareOf, strip, times, upTo, usage } from '../../app/cell'
+import { placed } from '../../app/array'
 import { LIMIT_UNIT, num } from '../../app/format'
 import { type Count, relationsOf, valueOf } from '../../app/terms'
 import { LOCALE, reason, t } from '../../i18n'
@@ -62,6 +63,17 @@ export function CellPicture({ v, job, counts, log, picked, onPick }: {
   const shares = LIMITS.map((l, i) => shareOf(values?.[i] ?? null, log?.limits?.[l.key]))
   // At the end the chip shows every electrode that stimulated; on the way, the ones of the latest admitted pulses.
   const recent = at === null ? 0 : upTo(ts, at - Math.max(0.1, speed * 0.2))
+  // The sites as this run met them: the array written with the run, and a square of 64 only when there is
+  // nothing to go by. A rig that is rewired later must not move the electrodes of a finished run.
+  const chip = useMemo(() => {
+    const geom = placed(job?.provenance?.device?.array, { turn: true })
+    const span = CHIP.gap * 7
+    if (!geom) {
+      return { w: span, h: span, sites: Array.from({ length: 64 }, (_, i) => ({ channel: i, x: (i % 8) * CHIP.gap, y: Math.floor(i / 8) * CHIP.gap })) }
+    }
+    const w = geom.aspect >= 1 ? span : span * geom.aspect, h = geom.aspect >= 1 ? span / geom.aspect : span
+    return { w, h, sites: geom.sites.map((s) => ({ channel: s.channel, x: s.x * w, y: s.y * h })) }
+  }, [job])
   const lit = useMemo(() => new Set(ps.slice(recent, k).filter((p) => p.outcome !== 'denied').flatMap((p) => p.channels)), [ps, recent, k])
   const health = (job?.manifest?.safety as { health?: number } | undefined)?.health
   const on = (...ids: string[]) => (ids.includes(picked) ? 'on' : '')
@@ -81,8 +93,9 @@ export function CellPicture({ v, job, counts, log, picked, onPick }: {
             {typeof health === 'number' && <path className={`cp-health ${on('health')}`} d={arc(health, -19)} />}
             <Membrane shares={shares.map((s) => s ?? 0).join(' ')} on={on('policy')} />
             <path className={`cp-stream ${on('request', 'template')}`} d={`M${from.x + 4} ${from.y}H${edge(180).x + 14}`} />
-            <g className={`cp-chip ${on('device')}`}><rect x={CHIP.x - 8} y={CHIP.y - 8} width={CHIP.gap * 7 + 16} height={CHIP.gap * 7 + 16} rx="7" />
-              {Array.from({ length: 64 }, (_, i) => <circle key={i} className={lit.has(i) ? 'lit' : ''} cx={CHIP.x + (i % 8) * CHIP.gap} cy={CHIP.y + Math.floor(i / 8) * CHIP.gap} r={lit.has(i) ? 3.2 : 1.9} />)}</g>
+            <g className={`cp-chip ${on('device')}`}><rect x={CHIP.x - 8} y={CHIP.y - 8} width={chip.w + 16} height={chip.h + 16} rx="7" />
+              {chip.sites.map((s) => <circle key={s.channel} className={lit.has(s.channel) ? 'lit' : ''}
+                                             cx={CHIP.x + s.x} cy={CHIP.y + s.y} r={lit.has(s.channel) ? 3.2 : 1.9} />)}</g>
             <path className="cp-lead" d={`M330 ${ROW}L${edge(-126, 12).x} ${edge(-126, 12).y}`} />
             {DISH.map((id) => { const known = job && valueOf(id, job); return (
               <g key={id} className={`cp-branch ${job && !known ? 'broken' : ''} ${on(id, 'culture')}`}><path d={branch(id)} /><circle cx={LABEL[id].x - 9} cy={LABEL[id].y + ROW / 2} r="6" /></g>) })}

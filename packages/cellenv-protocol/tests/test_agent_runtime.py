@@ -223,7 +223,22 @@ def test_hello_carries_what_the_device_says_it_is(tmp_path):
     said = a.hello()["device"]
 
     assert said["channel_count"] == 64 and said["model"]
-    assert set(said) == {"layout", "firmware", "adapter_version", "model", "channel_count"}
+    assert set(said) == {"layout", "firmware", "adapter_version", "model", "channel_count",
+                         "electrodes", "pitch_um", "calls", "round_trip_ms", "settle_ms", "measured"}
+
+
+def test_hello_says_where_the_electrodes_are(tmp_path):
+    """A console draws the array from these and from nothing else: a lab's own rig has no name to draw by."""
+    a, _ = make_agent(tmp_path)
+
+    said = a.hello()["device"]
+
+    assert len(said["electrodes"]) == 64
+    assert said["electrodes"][0] == {"channel": 0, "x_um": 0.0, "y_um": 0.0}
+    assert said["pitch_um"] == 200.0, "the simulator's default array is 200 um apart"
+    assert "stim" in said["calls"]
+    assert all(isinstance(e[k], float) for e in said["electrodes"] for k in ("x_um", "y_um")), \
+        "numbers on the wire, so that an adapter built on arrays does not break json.dumps"
 
 
 def test_hello_leaves_the_device_out_while_a_run_is_on(tmp_path):

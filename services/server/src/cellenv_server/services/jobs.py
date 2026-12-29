@@ -28,6 +28,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from cellenv import JobState, LocalRunner, load_backend, recover_run
+from cellenv import layout as layouts
 from cellenv.crate import PackageError, export_crate
 from cellenv.templates import REGISTRY
 from cellenv_envelope import CultureStore, Policy, evaluate, unknown_key, verify_chain
@@ -65,6 +66,41 @@ def _same_declaration(a, b) -> bool:
     if not a and not b:
         return True
     return canon(a) is not None and canon(a) == canon(b)
+
+
+def array_at(device: dict, sim=None) -> dict | None:
+    """The geometry of a device's array, as it stands for this device right now.
+
+    Where the sites sit comes from the device itself when an agent has read it, and otherwise from the name
+    of the array the lab declared or the device reported, which is enough for any of the shapes `cellenv`
+    knows. A device nobody can place is answered with nothing: a console draws a list of channel numbers for
+    it rather than guessing a grid, and an earlier run keeps whatever was written with it.
+    """
+    info = device.get("info") or {}
+    declared = device.get("declared") or {}
+    name = info.get("layout") or declared.get("layout")
+    sites = info.get("electrodes")
+    if not sites and not name and sim is not None and device.get("driver") == "inproc":
+        # The simulator this server runs in its own process: its geometry is not something the server has to
+        # be told, it is the array it is about to open.
+        got = getattr(sim, "layout", None)
+        name = getattr(got, "name", None) or layouts.DEFAULT
+    if not sites and isinstance(name, str) and name:
+        try:
+            found = layouts.get(name)
+        except LookupError:
+            found = None
+        if found is not None:
+            sites = [{"channel": e.channel, "x_um": e.x_um, "y_um": e.y_um} for e in found.electrodes]
+    if not sites:
+        return None
+    out = {"electrodes": sites}
+    if name:
+        out["name"] = name
+    pitch = info.get("pitch_um")
+    if pitch is not None:
+        out["pitch_um"] = pitch
+    return out
 
 
 def _same_answer(was, now) -> bool:
@@ -762,7 +798,11 @@ class Jobs:
             "stimulation_before_nc": {"today": round(self.store.charge_on(cul["id"], now), 3),
                                       "yesterday": round(self.store.charge_on(cul["id"], now - 86400), 3)},
             "device": {"id": dev["id"], "name": dev["name"], "kind": dev.get("kind"), "driver": dev.get("driver"),
-                       "backend": info.get("backend"), "agent_version": dev.get("agent_version")},
+                       "backend": info.get("backend"), "agent_version": dev.get("agent_version"),
+                       # Where the sites sat when this run was assigned. A rig that is rewired, or a lab that
+                       # edits its own spec file, moves the geometry under every earlier run; a finished run
+                       # is drawn from what is written here, and never from the device as it is today.
+                       **({"array": array} if (array := array_at(dev, self.sim)) else {})},
             "template": {"id": job["template"], "version": job["template_version"]},
             "policy_digest": (job.get("policy") or {}).get("digest"),
             "purpose": purpose_of(job["template"]),

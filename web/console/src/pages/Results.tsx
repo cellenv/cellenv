@@ -111,7 +111,8 @@ export function Results() {
       <div className="cols">
         <section className="card stack">
           <h2 style={{ margin: 0 }}>{t('채널 지도', 'Channel map')}</h2>
-          {r.heat.values ? <Heatmap values={r.heat.values} stim={r.heat.stim_channels} label={t('채널별 활동', 'Activity per channel')} /> : <div className="muted small">{t('채널별로 표시할 값이 없습니다.', 'There are no values per channel.')}</div>}
+          {r.heat.values ? <Heatmap values={r.heat.values} stim={r.heat.stim_channels} array={j.provenance?.device?.array}
+                                     label={t('채널별 활동', 'Activity per channel')} /> : <div className="muted small">{t('채널별로 표시할 값이 없습니다.', 'There are no values per channel.')}</div>}
           <div className="small muted">{r.heat.kind === 'evoked_spikes_per_trial' ? t('반복당 유발 스파이크', 'Evoked spikes per trial') : t('초당 스파이크', 'Spikes per second')}{r.heat.stim_channels.length > 0 && ` · ${t('주황 테두리: 자극 채널', 'orange border: stimulated channels')}`}</div>
         </section>
         {r.trials.length > 0 && <section className="card stack">

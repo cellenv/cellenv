@@ -178,7 +178,9 @@ class Inventory:
         # with. An agent that could not read it, or one from before it was sent, leaves the last answer in
         # place: what nobody has read is not a change.
         said = msg.get("device") or {}
-        for field in ("layout", "firmware", "adapter_version", "model"):
+        # `electrodes` and `pitch_um` are kept the same way: an agent that cannot read the geometry leaves the
+        # last answer standing, and a device nobody has ever read is drawn as a list of channel numbers.
+        for field in ("layout", "firmware", "adapter_version", "model", "electrodes", "pitch_um", "calls"):
             value = said.get(field) if said.get(field) else known.get(field)
             if value:
                 kept[field] = value

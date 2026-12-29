@@ -13,7 +13,7 @@ from ...schemas import (
     UserCreate,
 )
 from ...services.inventory import InventoryError
-from ...services.jobs import JobError
+from ...services.jobs import JobError, array_at
 from ..deps import LabDep, User, require
 
 router = APIRouter(tags=["devices", "cultures"])
@@ -33,11 +33,15 @@ def overview(lab: LabDep, user: User) -> dict:
 def devices(lab: LabDep, user: User) -> list[dict]:
     """Every device, with its queue and the validation record that still stands for it.
 
+    `array` is where the sites sit, so a console can draw the array rather than assume an 8x8 grid; a device
+    whose geometry nobody can place is answered with null and drawn as a list of channel numbers.
+
     A record is what lets a run onto a real device, so an operator should not have to search the run list
     to find out whether there is one, how old it is, or what it measured. A simulator is not gated on one
     and is answered with whatever record it has, which is none unless somebody validated it on purpose.
     """
-    return [{**d, "queue": lab.jobs.queue_estimate(d["id"]), "validation": lab.jobs.validation_for(d)}
+    return [{**d, "queue": lab.jobs.queue_estimate(d["id"]), "validation": lab.jobs.validation_for(d),
+             "array": array_at(d, lab.jobs.sim)}
             for d in lab.inventory.devices()]
 
 

@@ -1242,3 +1242,42 @@ def test_a_simulator_is_answered_with_the_record_it_has(client):
     lab.db.update("jobs", "id", jid, summary={**row, "device": {}, "declared": lab.inventory.device(sim["id"])["declared"]})
     stands = {d["id"]: d for d in client.get("/api/v1/devices").json()}[sim["id"]]["validation"]
     assert stands["job_id"] == jid and stands["verdict"] == "pass"
+
+
+def test_the_device_list_says_where_the_electrodes_are(client):
+    """A console draws the array the lab is wired to, so the server answers with where the sites sit."""
+    dev = _hardware(client, "rig-placed")                   # its handshake said layout mea-60, nothing more
+    listed = {d["name"]: d for d in client.get("/api/v1/devices").json()}["rig-placed"]
+    assert listed["array"]["name"] == "mea-60"
+    assert len(listed["array"]["electrodes"]) == 60         # the four corners are not there to be drawn
+    assert {"channel", "x_um", "y_um"} == set(listed["array"]["electrodes"][0])
+
+    lab = client.app.state.lab
+    # An agent that read the geometry off the device wins over the name: this is a lab's own rig.
+    own = [{"channel": i, "x_um": i * 30.0, "y_um": 0.0} for i in range(4)]
+    lab.db.update("devices", "id", dev["id"], info={**dev["info"], "electrodes": own, "pitch_um": 30.0})
+    listed = {d["name"]: d for d in client.get("/api/v1/devices").json()}["rig-placed"]
+    assert listed["array"]["electrodes"] == own and listed["array"]["pitch_um"] == 30.0
+
+
+def test_a_device_nobody_can_place_is_not_drawn_as_a_grid(client):
+    """Guessing an 8x8 grid would put electrodes where the lab has none; the answer is nothing instead."""
+    dev = _hardware(client, "rig-unplaced")
+    lab = client.app.state.lab
+    lab.db.update("devices", "id", dev["id"], info={"backend": "rig", "device_kind": "mea", "channel_count": 64})
+    listed = {d["name"]: d for d in client.get("/api/v1/devices").json()}["rig-unplaced"]
+    assert listed["array"] is None
+
+
+def test_a_run_keeps_the_array_it_was_assigned_against(client):
+    """A rig that is rewired must not move the electrodes of a run that has already finished."""
+    lab = client.app.state.lab
+    sim = lab.inventory.devices()[0]
+    jid = wait(client, submit(client, SR).json()["id"])["id"]
+    array = (lab.db.one("SELECT provenance FROM jobs WHERE id=?", (jid,))["provenance"] or {})["device"]["array"]
+    assert len(array["electrodes"]) == 64 and array["electrodes"][0] == {"channel": 0, "x_um": 0.0, "y_um": 0.0}
+
+    moved = [{"channel": i, "x_um": i * 17.5, "y_um": 0.0} for i in range(64)]
+    lab.db.update("devices", "id", sim["id"], info={**(sim["info"] or {}), "electrodes": moved})
+    after = (lab.db.one("SELECT provenance FROM jobs WHERE id=?", (jid,))["provenance"] or {})["device"]["array"]
+    assert after["electrodes"] == array["electrodes"]        # the finished run is drawn as it was run
