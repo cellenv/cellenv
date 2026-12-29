@@ -46,55 +46,70 @@ function HeldTemplate({ h, label, onRelease }: { h: Hold; label: string; onRelea
  * The device's own answers are shown beside the fields and never into them. A declaration filled in from
  * what the device reports compares the device with itself, and item 1 of every validation then passes
  * without anybody having checked anything -- which is the whole reason the lab writes this down. */
-function Declaration({ d, canManage, onSave }: { d: Device; canManage: boolean; onSave: (v: Record<string, unknown> | null) => void }) {
+function Declaration({ d, canManage, onSave }: { d: Device; canManage: boolean; onSave: (v: Record<string, unknown> | null) => Promise<unknown> }) {
   const said = (d.info ?? {}) as Record<string, unknown>
   const saidLayout = typeof said.layout === 'string' ? said.layout : null
   const saidCount = typeof said.device_channel_count === 'number' ? said.device_channel_count
     : typeof said.channel_count === 'number' ? said.channel_count : null
-  const has = d.declared && Object.keys(d.declared).length > 0
+  const has = !!d.declared && Object.keys(d.declared).length > 0
   const [form, setForm] = useState({ layout: '', channel_count: '', calls: '' })
   const [warn, setWarn] = useState<string | null>(null)
-  const calls = (form.calls.split(',').map((c) => c.trim()).filter(Boolean))
+  const edit = (f: Partial<typeof form>) => { setForm({ ...form, ...f }); setWarn(null) }
+  const calls = form.calls.split(',').map((c) => c.trim()).filter(Boolean)
   const count = Number(form.channel_count)
   const ready = form.layout.trim().length > 0 && Number.isInteger(count) && count >= 1 && calls.length > 0
   const value = { layout: form.layout.trim(), channel_count: count, calls }
 
+  // A validation reads the calls an adapter implements, and an adapter implements these. A name outside
+  // them can only fail item 1, so it is named here -- and still saved if the operator means it.
+  const KNOWN = ['stim', 'observe', 'record', 'close']
   const differences = () => {
     const out: string[] = []
     if (saidLayout && saidLayout !== value.layout) out.push(t(`배열: 장비는 ${saidLayout}이라고 합니다`, `array: the device says ${saidLayout}`))
     if (saidCount !== null && saidCount !== value.channel_count) out.push(t(`채널 수: 장비는 ${saidCount}개라고 합니다`, `channel count: the device says ${saidCount}`))
+    const odd = calls.filter((c) => !KNOWN.includes(c))
+    if (odd.length > 0) out.push(t(`호출: 어댑터에 없는 이름입니다 (${odd.join(', ')})`, `calls: not operations an adapter has (${odd.join(', ')})`))
     return out
   }
   const save = () => {
     const diff = differences()
     if (diff.length > 0 && warn === null) { setWarn(diff.join(' · ')); return }
-    setWarn(null); setForm({ layout: '', channel_count: '', calls: '' }); onSave(value)
+    // The fields are emptied once the server has it: a declaration thrown away on a failed save is one an
+    // operator has to type again.
+    onSave(value).then(() => { setWarn(null); setForm({ layout: '', channel_count: '', calls: '' }) })
   }
 
+  // A simulator is wired by definition and a replay delivers nothing, so neither is held behind a
+  // declaration -- and the console reads the backend, not only the kind, or a replay registered as a rig
+  // is told it cannot run a validation that the server lets through.
+  if (d.kind === 'sim' || said.backend === 'replay') {
+    return <div className="small muted">{said.backend === 'replay' ? t('재생 장비는 필요 없습니다', 'A replay needs none')
+      : t('시뮬레이터는 필요 없습니다', 'A simulator needs none')}</div>
+  }
   if (!canManage) {
     return (
       <div className="small">
-        {has ? <span>{t('등록됨', 'Declared')}: {d.declared?.layout} · {d.declared?.channel_count}{t('채널', ' channels')}</span>
+        {has ? <span>{t('명세', 'Spec')}: {d.declared?.layout} · {d.declared?.channel_count}{t('채널', ' channels')}</span>
           : <span className="muted">{t('명세 없음. 운영자에게 등록을 요청하세요.', 'No declared spec. Ask an operator to register one.')}</span>}
       </div>
     )
   }
   return (
-    <div className="small stack" style={{ gap: 4 }}>
-      {has ? <span>{t('등록됨', 'Declared')}: {d.declared?.layout} · {d.declared?.channel_count}{t('채널', ' channels')} · {(d.declared?.calls ?? []).join(', ')}</span>
-        : <span className="bad">{t('명세가 없어 검증을 실행할 수 없습니다.', 'No declared spec, so a validation cannot run.')}</span>}
+    <div className="small stack" style={{ gap: 4, marginTop: 4 }}>
+      {has ? <span>{t('명세', 'Spec')}: {d.declared?.layout} · {d.declared?.channel_count}{t('채널', ' channels')} · {(d.declared?.calls ?? []).join(', ')}</span>
+        : <span style={{ color: 'var(--bad)' }}>{t('명세가 없어 검증을 실행할 수 없습니다.', 'No declared spec, so a validation cannot run.')}</span>}
       <details>
         <summary className="muted">{has ? t('명세 다시 등록', 'Declare again') : t('명세 등록', 'Declare the spec')}</summary>
-        <div className="stack" style={{ gap: 4, marginTop: 4 }}>
-          <input value={form.layout} onChange={(e) => { setForm({ ...form, layout: e.target.value }); setWarn(null) }}
+        <div className="stack" style={{ gap: 4, marginTop: 4, maxWidth: 260 }}>
+          <input value={form.layout} onChange={(e) => edit({ layout: e.target.value })}
             placeholder={t('배열 (예: mea-60)', 'Array (e.g. mea-60)')} aria-label={`${d.name} ${t('배열', 'array')}`} />
-          <input value={form.channel_count} inputMode="numeric" onChange={(e) => { setForm({ ...form, channel_count: e.target.value }); setWarn(null) }}
+          <input value={form.channel_count} inputMode="numeric" onChange={(e) => edit({ channel_count: e.target.value })}
             placeholder={t('채널 수', 'Channel count')} aria-label={`${d.name} ${t('채널 수', 'channel count')}`} />
-          <input value={form.calls} onChange={(e) => { setForm({ ...form, calls: e.target.value }); setWarn(null) }}
+          <input value={form.calls} onChange={(e) => edit({ calls: e.target.value })}
             placeholder={t('호출 (예: stim, observe)', 'Calls (e.g. stim, observe)')} aria-label={`${d.name} ${t('호출', 'calls')}`} />
           <span className="muted">{t('장비가 알려 준 값', 'What the device says')}: {saidLayout ?? '—'} · {saidCount ?? '—'}
             {t('채널. 칸은 연구실이 배선한 대로 직접 적습니다.', ' channels. Write the fields from how the lab wired it.')}</span>
-          {warn && <span className="bad">{t('장비가 알려 준 값과 다릅니다', 'This differs from what the device says')}: {warn}. {t('그대로 등록하려면 다시 누르세요.', 'Press again to declare it anyway.')}</span>}
+          {warn && <span style={{ color: 'var(--bad)' }}>{t('장비가 알려 준 값과 다릅니다', 'This differs from what the device says')}: {warn}. {t('그대로 등록하려면 다시 누르세요.', 'Press again to declare it anyway.')}</span>}
           <div className="row">
             <button className="btn sm" disabled={!ready} onClick={save}>{warn ? t('그대로 등록', 'Declare anyway') : t('등록', 'Declare')}</button>
             {has && <button className="btn sm ghost" onClick={() => onSave(null)}>{t('철회', 'Withdraw')}</button>}
@@ -159,13 +174,12 @@ export function Lab() {
         <section className="card stack">
           <h2 style={{ margin: 0 }}>{t('장비', 'Devices')}</h2>
           <div className="scroll"><table>
-            <thead><tr><th>{t('장비', 'Device')}</th><th>{t('연결', 'Connection')}</th><th>{t('버전', 'Version')}</th><th>{t('연구실이 밝힌 명세', 'Declared spec')}</th><th>{t('대기열', 'Queue')}</th><th></th></tr></thead>
+            <thead><tr><th>{t('장비', 'Device')}</th><th>{t('연결', 'Connection')}</th><th>{t('버전', 'Version')}</th><th>{t('대기열', 'Queue')}</th><th></th></tr></thead>
             <tbody>{devices.data?.map((d) => (
-              <tr key={d.id}><td className="nowrap"><b>{d.name}</b><div className="small muted">{d.kind} · {d.driver === 'inproc' ? t('서버에 내장', 'built in') : t('에이전트', 'agent')}</div></td>
+              <tr key={d.id}><td><b className="nowrap">{d.name}</b><div className="small muted">{d.kind} · {d.driver === 'inproc' ? t('서버에 내장', 'built in') : t('에이전트', 'agent')}</div>
+                <Declaration d={d} canManage={!!can('device.manage')} onSave={(v) => api.declareDevice(d.id, v).then(() => { setErr(null); devices.reload() })} /></td>
                 <td><StatusBadge s={d.status} /><div className="small muted">{d.driver === 'agent' && d.last_seen ? ago(d.last_seen) : ''}</div></td>
                 <td className="small">{d.agent_version ?? '—'}{d.templates && <div className="muted">{Object.entries(d.templates).map(([k, v]) => `${k}@${v}`).join(', ')}</div>}</td>
-                <td style={{ minWidth: 220 }}>{d.kind === 'sim' ? <span className="small muted">{t('시뮬레이터는 필요 없습니다', 'A simulator needs none')}</span>
-                  : <Declaration d={d} canManage={!!can('device.manage')} onSave={(v) => run(api.declareDevice(d.id, v))} />}</td>
                 <td className="small">{d.queue?.ahead ?? 0}</td>
                 <td>{can('device.manage') && d.driver === 'agent' && <button className="btn sm ghost" onClick={() => run(api.setDevice(d.id, !d.enabled))}>{d.enabled ? t('사용 중지', 'Disable') : t('다시 사용', 'Enable')}</button>}</td></tr>))}</tbody>
           </table></div>
