@@ -69,10 +69,13 @@ export function CellPicture({ v, job, counts, log, picked, onPick }: {
     const geom = placed(job?.provenance?.device?.array, { turn: true })
     const span = CHIP.gap * 7
     if (!geom) {
-      return { w: span, h: span, sites: Array.from({ length: 64 }, (_, i) => ({ channel: i, x: (i % 8) * CHIP.gap, y: Math.floor(i / 8) * CHIP.gap })) }
+      return { w: span, h: span, r: 1.9, sites: Array.from({ length: 64 }, (_, i) => ({ channel: i, x: (i % 8) * CHIP.gap, y: Math.floor(i / 8) * CHIP.gap })) }
     }
     const w = geom.aspect >= 1 ? span : span * geom.aspect, h = geom.aspect >= 1 ? span / geom.aspect : span
-    return { w, h, sites: geom.sites.map((s) => ({ channel: s.channel, x: s.x * w, y: s.y * h })) }
+    // A dot has to fit the room the array leaves it: 32 sites along one line sit closer together than the
+    // dot of an 8x8 grid is wide, and a chip of overlapping dots reads as a single bar.
+    const r = Math.max(0.5, Math.min(1.9, (geom.dot * w) / 2))
+    return { w, h, r, sites: geom.sites.map((s) => ({ channel: s.channel, x: s.x * w, y: s.y * h })) }
   }, [job])
   const lit = useMemo(() => new Set(ps.slice(recent, k).filter((p) => p.outcome !== 'denied').flatMap((p) => p.channels)), [ps, recent, k])
   const health = (job?.manifest?.safety as { health?: number } | undefined)?.health
@@ -95,7 +98,7 @@ export function CellPicture({ v, job, counts, log, picked, onPick }: {
             <path className={`cp-stream ${on('request', 'template')}`} d={`M${from.x + 4} ${from.y}H${edge(180).x + 14}`} />
             <g className={`cp-chip ${on('device')}`}><rect x={CHIP.x - 8} y={CHIP.y - 8} width={chip.w + 16} height={chip.h + 16} rx="7" />
               {chip.sites.map((s) => <circle key={s.channel} className={lit.has(s.channel) ? 'lit' : ''}
-                                             cx={CHIP.x + s.x} cy={CHIP.y + s.y} r={lit.has(s.channel) ? 3.2 : 1.9} />)}</g>
+                                             cx={CHIP.x + s.x} cy={CHIP.y + s.y} r={lit.has(s.channel) ? chip.r * 1.7 : chip.r} />)}</g>
             <path className="cp-lead" d={`M330 ${ROW}L${edge(-126, 12).x} ${edge(-126, 12).y}`} />
             {DISH.map((id) => { const known = job && valueOf(id, job); return (
               <g key={id} className={`cp-branch ${job && !known ? 'broken' : ''} ${on(id, 'culture')}`}><path d={branch(id)} /><circle cx={LABEL[id].x - 9} cy={LABEL[id].y + ROW / 2} r="6" /></g>) })}

@@ -31,10 +31,11 @@ export function Heatmap({ values, stim = [], label, array }: {
       </div>
     )
   }
-  const bar = scaleBar(Math.max(geom.width_um, geom.height_um) || 1)
+  // Measured against the box's own width, in a wrapper the box's width, or the bar reads as the card's.
+  const bar = scaleBar(geom.box_um || 1)
   const by = new Map(geom.sites.map((s) => [s.channel, s]))
   return (
-    <div>
+    <div className="arraybox heat-box">
       <div className="heatarray" role="img" aria-label={label} style={{ aspectRatio: String(geom.aspect) }}>
         {values.map((v, i) => {
           const s = by.get(i)
@@ -45,7 +46,7 @@ export function Heatmap({ values, stim = [], label, array }: {
         })}
       </div>
       <p className="muted small" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span className="scalebar" style={{ width: `${(bar / (Math.max(geom.width_um, geom.height_um) || 1)) * 100}%` }} />
+        <span className="scalebar" style={{ width: `${(bar / (geom.box_um || 1)) * 100}%` }} />
         <span>{bar} µm</span>
         {geom.turned && <span>{t('가로로 눕혀 그렸습니다.', 'Drawn on its side.')}</span>}
       </p>

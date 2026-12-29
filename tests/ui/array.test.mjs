@@ -1,7 +1,7 @@
 // Where the console puts the sites of an array: node --test tests/ui/array.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pitchOf, placed, scaleBar, toward } from '../../web/console/src/app/array.ts'
+import { heading, pitchOf, placed, scaleBar, toward } from '../../web/console/src/app/array.ts'
 
 const grid = (rows, cols, pitch = 200) => {
   const electrodes = []
@@ -92,4 +92,31 @@ test('the scale bar is a round number that fits inside the picture', () => {
   assert.equal(scaleBar(1400), 250)
   assert.equal(scaleBar(262.5), 50)
   assert.equal(scaleBar(1), 10)
+})
+
+test('the box is wider than the sites, and the scale bar is measured against the box', () => {
+  const g = placed(grid(8, 8))                       // 1400 um of sites, half a pitch of margin each side
+  assert.equal(g.width_um, 1400)
+  assert.equal(g.box_um, 1600)
+  // The bar is drawn as a fraction of the box, so a quarter of the box is what a reader measures against.
+  const bar = scaleBar(g.box_um)
+  assert.equal(bar, 250)
+  assert.ok(bar / g.box_um < 0.2)
+})
+
+test('a probe laid on its side turns the arrow keys with it', () => {
+  const probe = { name: 'probe-32', pitch_um: 50, electrodes: Array.from({ length: 32 }, (_, i) => ({ channel: i, x_um: 0, y_um: i * 50 })) }
+  const g = placed(probe, { turn: true })
+  assert.equal(g.turned, true)
+  // Drawn on its side, the array's y runs across the screen: a key to the right is a step towards channel 0.
+  assert.deepEqual(heading(1, 0, true), [0, -1])
+  assert.deepEqual(heading(0, 1, true), [1, 0])
+  assert.deepEqual(heading(1, 0, false), [1, 0])
+  const right = heading(1, 0, g.turned)
+  assert.equal(toward(probe.electrodes, 5, right[0], right[1]), 4)
+  const left = heading(-1, 0, g.turned)
+  assert.equal(toward(probe.electrodes, 5, left[0], left[1]), 6)
+  // and the site drawn to the right of channel 5 really is channel 4
+  const at = (c) => g.sites.find((s) => s.channel === c)
+  assert.ok(at(4).x > at(5).x && Math.abs(at(4).y - at(5).y) < 1e-9)
 })

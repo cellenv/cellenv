@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { type ArrayGeom, placed, scaleBar, toward } from '../../app/array'
+import { type ArrayGeom, heading, placed, scaleBar, toward } from '../../app/array'
 import { t } from '../../i18n'
 
 const DIRS: Record<string, [number, number]> = {
@@ -27,7 +27,8 @@ export function ChannelGrid({ selected, blocked, onChange, count = 64, max, arra
     const d = DIRS[e.key]
     if (d === undefined) return
     e.preventDefault()
-    const next = array?.electrodes ? toward(array.electrodes, i, d[0], d[1])
+    const way = heading(d[0], d[1], geom?.turned ?? false)
+    const next = array?.electrodes ? toward(array.electrodes, i, way[0], way[1])
       : Math.min(count - 1, Math.max(0, i + (d[0] + d[1] * 8)))
     if (next !== null && next !== undefined) refs.current[next]?.focus()
   }
@@ -40,7 +41,7 @@ export function ChannelGrid({ selected, blocked, onChange, count = 64, max, arra
               style={{ ...style, ...(lk && on ? { background: 'var(--warn)', borderColor: 'var(--warn)' } : {}) }}
               aria-pressed={on} aria-label={label(channel, lk)} title={label(channel, lk)}
               onClick={() => toggle(channel)} onKeyDown={(e) => move(channel, e)}>
-        {geom?.dense ? '' : channel}
+        {geom?.dense ? <span className="chnum">{channel}</span> : channel}
       </button>
     )
   }
@@ -56,9 +57,11 @@ export function ChannelGrid({ selected, blocked, onChange, count = 64, max, arra
       </div>
     )
   }
-  const bar = scaleBar(Math.max(geom.width_um, geom.height_um) || 1)
+  // The bar is a fraction of the box, so it is measured against the box's own width in micrometres --
+  // the sites' extent plus the margin that is drawn around them -- and sits in a wrapper the box's width.
+  const bar = scaleBar(geom.box_um || 1)
   return (
-    <div>
+    <div className="arraybox">
       <div className="charray" role="group" aria-label={t('자극 채널 선택', 'Select stimulation channels')}
            style={{ aspectRatio: String(geom.aspect) }}>
         {geom.sites.map((s) => button(s.channel, {
@@ -67,7 +70,7 @@ export function ChannelGrid({ selected, blocked, onChange, count = 64, max, arra
         }))}
       </div>
       <p className="muted small" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span className="scalebar" style={{ width: `${(bar / (Math.max(geom.width_um, geom.height_um) || 1)) * 100}%` }} />
+        <span className="scalebar" style={{ width: `${(bar / (geom.box_um || 1)) * 100}%` }} />
         <span>{bar} µm{geom.pitch_um ? ` · ${t('전극 간격', 'pitch')} ${geom.pitch_um} µm` : ''}</span>
         {geom.turned && <span>{t('가로로 눕혀 그렸습니다.', 'Drawn on its side.')}</span>}
         {geom.dense && <span>{t('번호는 가리키거나 초점이 갈 때 보입니다.', 'Numbers appear on hover or focus.')}</span>}

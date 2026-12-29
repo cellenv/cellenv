@@ -21,6 +21,8 @@ export interface Placed {
   pitch_um: number | null
   width_um: number
   height_um: number
+  /** How many micrometres the box itself is wide, margins included: what a scale bar is a fraction of. */
+  box_um: number
   /** Laid on its side, because the array is far taller than it is wide and a row reads better than a column. */
   turned: boolean
   /** Numbers are drawn only on demand: a dense array has no room for 256 of them. */
@@ -53,6 +55,7 @@ export function placed(array: ArrayGeom | null | undefined, { turn = false } = {
     aspect: w / h,
     dot: dotOf(pitch, w, sites.length),
     pitch_um: pitch, width_um: x1 - x0, height_um: y1 - y0,
+    box_um: w,
     turned,
     // Numbers are dropped when a site would be drawn too small to hold one: a 16x16 array, or a probe laid
     // across the box, puts more than twenty sites in a row and a two-digit number in each is a smear.
@@ -93,6 +96,16 @@ export function toward(sites: Site[], from: number, dx: number, dy: number): num
     if (best === null || d < best.d) best = { channel: s.channel, d }
   }
   return best ? best.channel : null
+}
+
+/** The way an arrow key points, in the array's own coordinates.
+ *
+ *  A box drawn on its side puts the array's y across the screen and its x down it, so the key a hand pressed
+ *  is not the direction a site lies in. The screen's own step is translated here, once, so that the picture
+ *  and the keyboard agree about which site is to the right.
+ */
+export function heading(dx: number, dy: number, turned: boolean): [number, number] {
+  return turned ? [dy, dx === 0 ? 0 : -dx] : [dx, dy]
 }
 
 /** A round number of micrometres that fits inside the box, for the scale bar under a picture. */
