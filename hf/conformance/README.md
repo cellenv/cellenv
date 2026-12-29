@@ -63,4 +63,6 @@ cellenv-envelope conformance
 
 Built by `hf/conformance/generate.py` in the [Cellenv repository](https://github.com/cellenv/cellenv), which stops if
 the reference implementation fails a case. Cellenv is a research project validated on its simulator only, and is not
-for clinical use: [DISCLAIMER.md](https://github.com/cellenv/cellenv/blob/main/DISCLAIMER.md). Apache-2.0.
+for clinical use: [DISCLAIMER.md](https://github.com/cellenv/cellenv/blob/main/DISCLAIMER.md).
+
+Apache-2.0: [LICENSE](https://huggingface.co/datasets/cellenv/envelope-conformance/blob/main/LICENSE), [NOTICE](https://huggingface.co/datasets/cellenv/envelope-conformance/blob/main/NOTICE).
