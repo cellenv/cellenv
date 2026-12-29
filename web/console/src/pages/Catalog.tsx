@@ -8,7 +8,7 @@ export function Catalog() {
   const { data } = useApi(api.templates, [])
   return (
     <>
-      <div className="head"><div><h1>{tr('템플릿', 'Templates')}</h1><p className="muted">{tr('검토를 마친 실험 절차입니다. 값만 바꾸어 쓰면 되고, 어떤 버전을 썼는지는 결과에 함께 남습니다.', 'Reviewed experiment procedures. Change only the values; the version is recorded with every result.')}</p></div></div>
+      <div className="head"><div><h1>{tr('템플릿', 'Templates')}</h1><p className="muted">{tr('검토를 마친 실험 절차입니다. 값만 변경해 사용하며, 사용한 버전은 결과에 기록됩니다.', 'Reviewed experiment procedures. Change only the values; the version is recorded with every result.')}</p></div></div>
       <div className="cols">
         {data?.map((t) => (
           <section key={t.id} className="card stack">

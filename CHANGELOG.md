@@ -133,6 +133,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   service error carries beside its message, so five were still English on a Korean screen -- a study with
   too few runs to compare its arms, one with no finished run, an export that could not be gathered, and
   the two about an ethics approval. They have words now, and the test reads both ways a code travels.
+- **One wording across the console.** The Korean and English text was read end to end: the same thing now has the
+  same name on every screen (a policy or protocol fingerprint, charge used, charge left, unfinished runs, export
+  checks), labels are short, and instructions say what to do. Two mistakes went with it: the English study page
+  called the fingerprint a "digest", and the Korean ontology page called the amplitude limit "strength".
 
 ### Fixed
 

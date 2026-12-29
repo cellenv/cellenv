@@ -55,8 +55,8 @@ export function Terms() {
     <>
       <div className="head">
         <div><h1>{t('온톨로지', 'Ontology')}</h1>
-          <p className="muted">{rings ? t('배양체가 거친 실행을 나이테처럼 쌓았습니다. 가운데가 가장 오래된 실행입니다. 고리를 누르면 그 실행의 세포가 열립니다.', 'The runs a culture has been through, laid down like the rings of a tree with the oldest in the middle. Select a ring to open its run as a cell.')
-            : t('실행 하나를 세포로 그렸습니다. 세포막은 안전 한도이고, 점은 템플릿이 요청한 펄스입니다. 이름을 누르면 뜻과 관계가 나옵니다.', 'One run, drawn as a cell. The membrane is the safety limits and the dots are the pulses the template asked for. Select a name for its meaning and relations.')}</p></div>
+          <p className="muted">{rings ? t('배양체의 실행 이력을 나이테 형태로 표시합니다. 안쪽일수록 오래된 실행입니다. 고리를 선택하면 해당 실행이 열립니다.', 'The runs of a culture, drawn like tree rings with the oldest in the middle. Select a ring to open that run.')
+            : t('실행 1건을 세포 형태로 표시합니다. 세포막은 안전 한도, 점은 템플릿이 요청한 펄스입니다. 이름을 선택하면 정의와 관계를 확인할 수 있습니다.', 'One run, drawn as a cell. The membrane is the safety limits and the dots are the pulses the template asked for. Select a name for its meaning and relations.')}</p></div>
         {rings ? <label className="field" style={{ minWidth: 0, maxWidth: '100%' }}>{t('배양체', 'Culture')}
           <select style={{ maxWidth: '100%' }} value={dish ?? ''} onChange={(e) => set('culture', e.target.value)}>
             {cultures.data?.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -64,11 +64,11 @@ export function Terms() {
         : <label className="field" style={{ minWidth: 0, maxWidth: '100%' }}>{t('값을 표시할 실행', 'Show the values of')}
           <select style={{ maxWidth: '100%' }} value={id ?? 'none'} onChange={(e) => set('job', e.target.value)}>
             {options.map((j) => <option key={j.id} value={j.id}>{time(j.started_at ?? j.created_at)} · {TEMPLATE_TITLE[j.template] ?? j.template} · {j.culture_label}</option>)}
-            <option value="none">{t('실행 없이 뜻만 보기', 'No run, meanings only')}</option>
+            <option value="none">{t('실행 없이 정의만 보기', 'No run, meanings only')}</option>
           </select></label>}
       </div>
       <div className="tabs" role="group" aria-label={t('보기', 'View')}>
-        <button type="button" className={rings ? '' : 'on'} aria-pressed={!rings} onClick={() => show('run')}>{t('실행 하나', 'One run')}</button>
+        <button type="button" className={rings ? '' : 'on'} aria-pressed={!rings} onClick={() => show('run')}>{t('단일 실행', 'One run')}</button>
         <button type="button" className={rings ? 'on' : ''} aria-pressed={rings} onClick={() => show('culture')}>{t('배양체의 이력', "A culture's history")}</button>
       </div>
       {rings ? <section className="card stack">
@@ -77,8 +77,8 @@ export function Terms() {
         {past.data && <CultureRings data={past.data} onRun={(job) => show('run', job)} />}
       </section> : <>
       {run.error && id && <div className="alert">{run.error}</div>}
-      {now && !now.job.manifest && <div className="note">{t('아직 끝나지 않은 실행이라 결과에 적힌 값이 없습니다.', 'This run has not finished, so it has no results to show yet.')}</div>}
-      {!!now?.review?.problems.length && <div className="alert">{t('이 결과는 자기 기록과 맞지 않습니다. 아래 값을 믿기 전에 공유 화면에서 확인하세요.', 'This result does not match its own records. Check the share page before relying on these values.')} <Link to={`/jobs/${now.job.id}/share`}>{t('확인하기', 'Check')}</Link></div>}
+      {now && !now.job.manifest && <div className="note">{t('완료되지 않은 실행으로 결과 값이 없습니다.', 'This run has not finished, so it has no results to show yet.')}</div>}
+      {!!now?.review?.problems.length && <div className="alert">{t('결과가 원본 기록과 일치하지 않습니다. 아래 값을 사용하기 전에 공유 화면에서 확인하세요.', 'This result does not match its own records. Check the share page before relying on these values.')} <Link to={`/jobs/${now.job.id}/share`}>{t('확인하기', 'Check')}</Link></div>}
       <section className="card stack">
         <div className="row between" style={{ alignItems: 'flex-start' }}>
           <div className="cp-said" aria-live="polite"><b>{title(nameOf(v, picked))}</b> {meaningOf(v, picked)}</div>
@@ -99,8 +99,8 @@ function Outside({ v, id }: { v: Vocabulary; id: string }) {
   return (
     <details className="tm-said"><summary className="mono">{id}</summary>
       <div className="note"><div lang="en">{said}</div>
-        <div className="small muted">{own ? t('Cellenv의 정의입니다. ', 'As Cellenv defines it. ') : t('공개 온톨로지의 정의를 그대로 옮긴 것입니다. ', 'As the public ontology words it. ')}
-          {url && <a href={url} target="_blank" rel="noreferrer">{t('원래 사이트에서 열기', 'Open at its source')}</a>}</div></div>
+        <div className="small muted">{own ? t('Cellenv 정의입니다. ', 'As Cellenv defines it. ') : t('공개 온톨로지의 정의입니다. ', 'As defined by the public ontology. ')}
+          {url && <a href={url} target="_blank" rel="noreferrer">{t('원문 사이트에서 열기', 'Open at its source')}</a>}</div></div>
     </details>
   )
 }
@@ -117,18 +117,18 @@ function Detail({ v, id, job, counts, onPick }: { v: Vocabulary; id: ConceptId; 
       <h2 style={{ margin: 0 }}>{title(nameOf(v, id))}</h2>
       <dl className="tm-facts">
         {job && <><dt>{t('이 실행에서', 'In this run')}</dt><dd>
-          {value ? <b>{value}</b> : <span className="muted">{id === 'charge' ? t('펄스마다 감사 기록에 있음', 'per pulse, in the audit log') : t('적혀 있지 않음', 'not stated')}</span>}
+          {value ? <b>{value}</b> : <span className="muted">{id === 'charge' ? t('펄스별 값은 감사 기록에 있음', 'per pulse, in the audit log') : t('미입력', 'not stated')}</span>}
           {stated && <div><Outside v={v} id={stated} /></div>}
-          {n && <div><Link className="small" to={`/jobs/${job.id}/share`}>{t('근거 기록 보기', 'See the records behind it')}</Link></div>}
-          {(id === 'species' || id === 'cell_line' || id === 'cell_type') && !value && <div className="small"><Link to="/lab">{t('배양체 설명 적기', 'Describe the culture')}</Link></div>}
+          {n && <div><Link className="small" to={`/jobs/${job.id}/share`}>{t('근거 기록 보기', 'See the source records')}</Link></div>}
+          {(id === 'species' || id === 'cell_line' || id === 'cell_type') && !value && <div className="small"><Link to="/lab">{t('배양체 설명 입력', 'Describe the culture')}</Link></div>}
         </dd></>}
         {c.term && <><dt>{t('용어', 'Term')}</dt><dd><Outside v={v} id={c.term.id} />
-          <div className="small muted">{c.term.match === 'close' ? t(`${c.term.name}: 거의 같은 뜻입니다`, `${c.term.name}: means nearly the same`)
-            : c.term.match === 'related' ? t(`${c.term.name}: 관련은 있지만 같은 뜻은 아닙니다`, `${c.term.name}: related, not the same`)
-            : t('알맞은 공개 용어가 없어 Cellenv가 정의했습니다', 'Defined by Cellenv, because no ontology it uses has it')}</div></dd></>}
+          <div className="small muted">{c.term.match === 'close' ? t(`${c.term.name}: 의미가 거의 같습니다`, `${c.term.name}: means nearly the same`)
+            : c.term.match === 'related' ? t(`${c.term.name}: 관련이 있지만 의미가 다릅니다`, `${c.term.name}: related, not the same`)
+            : t('해당하는 공개 용어가 없어 Cellenv에서 정의했습니다', 'Defined by Cellenv; no public term fits')}</div></dd></>}
         {c.vocabulary && <><dt>{t('식별자', 'Identifiers')}</dt><dd>{VOCABULARY[c.vocabulary] ?? c.vocabulary}</dd></>}
         {(c.one_of || parent) && <><dt>{t('구분', 'Kinds')}</dt><dd>
-          {parent && <div>{to(parent)}{t('의 한 가지', ' (one of its kinds)')}</div>}
+          {parent && <div>{to(parent)}{t('의 하위 유형', ' (one of its kinds)')}</div>}
           {c.one_of && <div>{t('다음 중 하나: ', 'each is one of: ')}{c.one_of.map((k, i) => <span key={k}>{i > 0 && ', '}{to(k)}</span>)}</div>}</dd></>}
         {relationsOf(v, id).length > 0 && <><dt>{t('관계', 'Relations')}</dt><dd><ul>{relationsOf(v, id).map((r) => (
           <li key={`${r.from}>${r.to}`}>{r.from === id ? nameOf(v, id) : to(r.from)} {ko ? '→' : relationName(r)} {r.to === id ? nameOf(v, id) : to(r.to)}{ko && <span className="muted"> ({relationName(r)})</span>}
@@ -156,15 +156,15 @@ function Everything({ v, onPick }: { v: Vocabulary; onPick: (k: string) => void 
   return (
     <section className="card stack">
       <div className="row between"><h2 style={{ margin: 0 }}>{t('모든 용어', 'All terms')}</h2>
-        <input type="search" value={text} onChange={(e) => setText(e.target.value)} aria-label={t('용어 찾기', 'Find a term')} placeholder={t('이름, 식별자, 결과 항목으로 찾기', 'Find by name, identifier or field')} style={{ width: 280, maxWidth: '100%' }} /></div>
-      {nothing && <div className="muted">{t('찾는 용어가 없습니다.', 'No term matches.')}</div>}
-      {concepts.length > 0 && <div><h3>{t('실행을 설명하는 말', 'Words a run is described with')}</h3>
+        <input type="search" value={text} onChange={(e) => setText(e.target.value)} aria-label={t('용어 검색', 'Find a term')} placeholder={t('이름, 식별자, 결과 항목 검색', 'Find by name, identifier or field')} style={{ width: 280, maxWidth: '100%' }} /></div>
+      {nothing && <div className="muted">{t('검색 결과가 없습니다.', 'No term matches.')}</div>}
+      {concepts.length > 0 && <div><h3>{t('실행 관련 용어', 'Terms that describe a run')}</h3>
         <ul className="tm-list">{concepts.map(([k]) => <li key={k}><span><button type="button" className="tm-link" onClick={() => onPick(k)}>{title(nameOf(v, k))}</button></span><span>{meaningOf(v, k)}</span></li>)}</ul></div>}
-      {types.length > 0 && <div><h3>{t('이름으로 적을 수 있는 세포 종류', 'Cell types known by name')}</h3>
+      {types.length > 0 && <div><h3>{t('이름으로 입력할 수 있는 세포 종류', 'Cell types known by name')}</h3>
         <ul className="tm-list">{types.map((r) => entry(r.item, undefined, r.depth, r.hit))}</ul></div>}
-      {species.length > 0 && <div><h3>{t('이름으로 적을 수 있는 종', 'Species known by name')}</h3><ul className="tm-list">{species.map((x) => entry(x))}</ul></div>}
-      {lines.length > 0 && <div><h3>{t('종을 확인할 수 있는 세포주', 'Cell lines whose species is checked')}</h3><ul className="tm-list">{lines.map((x) => entry(x, from(x.species)))}</ul>
-        <p className="small muted" style={{ margin: '8px 0 0' }}>{t('식별자를 함께 적었을 때 이 세포주와 맞지 않는 종은 저장되지 않습니다. 다른 세포주는 적은 그대로 남습니다.', 'With its identifier given, a species that disagrees with one of these lines is refused. Any other line is kept as typed.')}</p></div>}
+      {species.length > 0 && <div><h3>{t('이름으로 입력할 수 있는 종', 'Species known by name')}</h3><ul className="tm-list">{species.map((x) => entry(x))}</ul></div>}
+      {lines.length > 0 && <div><h3>{t('종이 확인된 세포주', 'Cell lines whose species is checked')}</h3><ul className="tm-list">{lines.map((x) => entry(x, from(x.species)))}</ul>
+        <p className="small muted" style={{ margin: '8px 0 0' }}>{t('식별자를 함께 입력하면 이 세포주와 일치하지 않는 종은 저장되지 않습니다. 다른 세포주는 입력한 그대로 저장됩니다.', 'With its identifier given, a species that disagrees with one of these lines is refused. Any other line is kept as typed.')}</p></div>}
     </section>
   )
 }

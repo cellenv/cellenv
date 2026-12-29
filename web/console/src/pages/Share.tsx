@@ -9,29 +9,29 @@ import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { LANG, LOCALE, TEMPLATE_TITLE, t, templateName, problem } from '../i18n'
 
 const NAME: Record<string, string> = {
-  total_charge_nc: t('허용한 전하', 'Charge admitted'), delivered_charge_nc: t('장비가 확인한 전하', 'Charge the device confirmed'),
+  total_charge_nc: t('허용 전하', 'Charge admitted'), delivered_charge_nc: t('장비가 확인한 전하', 'Charge the device confirmed'),
   unconfirmed: t('확인되지 않은 펄스', 'Unconfirmed pulses'), failed: t('실패한 펄스', 'Failed pulses'), denied: t('거부한 펄스', 'Denied pulses'),
   health: t('시작할 때의 건강 점수', 'Health score at the start'), policy_digest: t('적용한 정책', 'Policy in force'),
   mean_evoked_spikes_per_trial: t('반복당 유발 스파이크', 'Evoked spikes per trial'), response_probability: t('반응 확률', 'Response probability'),
 }
 const HOW: Record<string, string> = {
-  total_charge_nc: t('감사 기록의 허용된 펄스마다 전하를 더한 값입니다.', 'The charge of every admitted pulse in the audit log, added up.'),
-  delivered_charge_nc: t('허용된 펄스 가운데 장비가 전달했다고 보고한 것만 더한 값입니다.', 'Only the admitted pulses that the device reported delivering.'),
+  total_charge_nc: t('감사 기록에서 허용된 모든 펄스의 전하를 합한 값입니다.', 'The charge of every admitted pulse in the audit log, added up.'),
+  delivered_charge_nc: t('허용된 펄스 중 장비가 전달했다고 보고한 펄스의 전하를 합한 값입니다.', 'Only the admitted pulses that the device reported delivering.'),
   unconfirmed: t('허용했지만 전달도 실패도 보고되지 않은 펄스 수입니다.', 'Pulses that were admitted and never reported as delivered or failed.'),
   failed: t('장비가 전달하지 못했다고 보고한 펄스 수입니다.', 'Pulses the device reported it could not deliver.'),
-  denied: t('안전 검사가 막은 펄스 수입니다.', 'Pulses the safety check stopped.'),
-  health: t('감사 기록의 첫 줄에 남은 값입니다. 이 값에 따라 한도를 줄일지 정했습니다.', 'From the first entry of the audit log. It decided whether the limits were lowered.'),
-  policy_digest: t('저장된 한도(policy.json)로 다시 계산한 지문입니다.', 'The fingerprint worked out again from the stored limits (policy.json).'),
+  denied: t('안전 검사에서 거부된 펄스 수입니다.', 'Pulses the safety check denied.'),
+  health: t('감사 기록의 첫 항목에 저장된 값으로, 한도 축소 여부를 결정합니다.', 'From the first entry of the audit log. It decided whether the limits were lowered.'),
+  policy_digest: t('저장된 한도(policy.json)로 다시 계산한 해시입니다.', 'The fingerprint recalculated from the stored limits (policy.json).'),
   mean_evoked_spikes_per_trial: t('반복마다 기록된 스파이크 수의 평균입니다.', 'The mean of the spike counts recorded for each trial.'),
-  response_probability: t('스파이크가 하나라도 나온 반복의 비율입니다.', 'The share of trials with at least one spike.'),
+  response_probability: t('스파이크가 1개 이상 발생한 반복의 비율입니다.', 'The share of trials with at least one spike.'),
 }
 /** The word of the ontology page that a number belongs to. */
 const CONCEPT: Record<string, string> = {
   total_charge_nc: 'admitted', delivered_charge_nc: 'delivered', unconfirmed: 'unconfirmed', failed: 'failed', denied: 'denied', health: 'health', policy_digest: 'policy',
 }
 const LICENCES: [string, string][] = [
-  ['', t('아직 정하지 않음', 'Not decided yet')], ['https://spdx.org/licenses/CC-BY-4.0', 'CC BY 4.0'], ['https://spdx.org/licenses/CC0-1.0', 'CC0 1.0'],
-  ['https://spdx.org/licenses/CC-BY-NC-4.0', 'CC BY-NC 4.0'], ['other', t('다른 라이선스 (주소 입력)', 'Another licence (give its address)')],
+  ['', t('미지정', 'Not specified')], ['https://spdx.org/licenses/CC-BY-4.0', 'CC BY 4.0'], ['https://spdx.org/licenses/CC0-1.0', 'CC0 1.0'],
+  ['https://spdx.org/licenses/CC-BY-NC-4.0', 'CC BY-NC 4.0'], ['other', t('기타 라이선스 (URL 입력)', 'Another licence (enter its URL)')],
 ]
 const MISSING: Record<string, string> = { species: t('종', 'species'), cell_line: t('세포주', 'cell line'), cell_type: t('세포 종류', 'cell type') }
 
@@ -52,13 +52,13 @@ export function Share() {
       <div className="crumb"><Link to="/jobs">{t('실행 기록', 'Runs')}</Link> / <Link to={`/jobs/${id}`}>{id}</Link> / <Link to={`/jobs/${id}/results`}>{t('결과', 'Results')}</Link> / {t('공유', 'Share')}</div>
       <div className="head">
         <div><h1 className="row">{t('공유·내보내기', 'Share or export')} · {templateName(j.template)} <StatusBadge s={j.state} /> <SimulatedTag on={r.simulated} /></h1>
-          <p className="muted">{t('숫자를 누르면 어떤 기록에서 나온 값인지 볼 수 있습니다.', 'Select a number to see the records it comes from.')}</p></div>
+          <p className="muted">{t('숫자를 선택하면 근거 기록을 확인할 수 있습니다.', 'Select a number to see the records it comes from.')}</p></div>
       </div>
-      {r.problems.length > 0 && <div className="alert" style={{ display: 'block' }}><b>{t('결과가 원본 기록과 맞지 않아 내보낼 수 없습니다.', 'This result does not match its own records, so it cannot be exported.')}</b>
+      {r.problems.length > 0 && <div className="alert" style={{ display: 'block' }}><b>{t('결과가 원본 기록과 일치하지 않아 내보낼 수 없습니다.', 'This result does not match its own records, so it cannot be exported.')}</b>
         <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{r.problems.map((p) => <li key={p} className="mono">{p}</li>)}</ul></div>}
       <div className="grid2">
         <section className="card stack">
-          <div className="row between"><h2 style={{ margin: 0 }}>{t('실행 요약', 'This run in words')}</h2><Copy text={plain(j, r)} label={t('요약 복사', 'Copy text')} /></div>
+          <div className="row between"><h2 style={{ margin: 0 }}>{t('실행 요약', 'Run summary')}</h2><Copy text={plain(j, r)} label={t('요약 복사', 'Copy text')} /></div>
           <Story j={j} r={r} open={picked?.key} onOpen={setOpen} />
         </section>
         {picked ? <Evidence f={picked} id={id} chain={r.chain} /> : <aside className="card muted">{t('감사 기록이 없어 숫자를 확인할 수 없습니다.', 'There is no audit log to check the numbers against.')}</aside>}
@@ -91,9 +91,9 @@ function sentences(j: Job, r: ShareReview): Part[][] {
     with_(t('확인되지 않은 펄스 ', 'Unconfirmed pulses: '), f('unconfirmed'), t('개, 실패한 펄스 ', '. Failed pulses: '), f('failed'), t('개, 안전 검사가 거부한 펄스 ', '. Pulses denied by the safety check: '), f('denied'), t('개입니다.', '.'))
   }
   with_(t('시작할 때 건강 점수는 ', 'The health score at the start was '), f('health'), t('였습니다.', '.'))
-  with_(t('적용한 정책의 지문은 ', 'The policy in force has the fingerprint '), f('policy_digest'), t('입니다.', '.'))
+  with_(t('적용한 정책의 해시는 ', 'The policy in force has the fingerprint '), f('policy_digest'), t('입니다.', '.'))
   with_(t('반복당 평균 ', 'A mean of '), f('mean_evoked_spikes_per_trial'), t('개의 스파이크가 나왔고, 반응 확률은 ', ' spikes followed each trial, and the response probability was '), f('response_probability'), t('입니다.', '.'))
-  if (j.state !== 'COMPLETED') out.push([t(`이 실행은 도중에 끝났습니다: ${j.error ?? j.state}`, `This run did not finish: ${j.error ?? j.state}`)])
+  if (j.state !== 'COMPLETED') out.push([t(`이 실행은 완료되지 않았습니다: ${j.error ?? j.state}`, `This run did not finish: ${j.error ?? j.state}`)])
   return out
 }
 const plain = (j: Job, r: ShareReview) => `${sentences(j, r).map((s) => s.map((x) => (typeof x === 'string' ? x : x.key === 'policy_digest' ? String(x.stated) : shown(x))).join('')).join(' ')} (${j.id})`
@@ -111,16 +111,16 @@ function Evidence({ f, id, chain }: { f: ShareFigure; id: string; chain: ShareRe
       <div style={{ fontSize: 24, fontWeight: 800, overflowWrap: 'anywhere' }}>{shown(f)}</div>
       <p style={{ margin: 0 }}>{HOW[f.key]}{CONCEPT[f.key] && <> <Link to={`/ontology?job=${id}&term=${CONCEPT[f.key]}`}>{t('온톨로지에서 보기', 'See it in the ontology')}</Link></>}</p>
       <ol className="trace">
-        <li><b>{t('결과에 적힌 값', 'Stated in the result')}</b><span className="mono">{f.stated_in}</span><span>{shown(f)}</span></li>
-        <li><b>{t('기록에서 다시 계산한 값', 'Counted again from the records')}</b><span className="mono">{f.counted_from}</span><span className={f.ok ? '' : 'tl-low'}>{f.counted === null ? '—' : shown(f, f.counted)}</span></li>
+        <li><b>{t('결과에 기록된 값', 'Stated in the result')}</b><span className="mono">{f.stated_in}</span><span>{shown(f)}</span></li>
+        <li><b>{t('기록에서 다시 계산한 값', 'Recalculated from the records')}</b><span className="mono">{f.counted_from}</span><span className={f.ok ? '' : 'tl-low'}>{f.counted === null ? '—' : shown(f, f.counted)}</span></li>
         <li><b>{t(`근거 기록 ${f.entries.toLocaleString(LOCALE)}줄`, `${f.entries.toLocaleString(LOCALE)} entries behind it`)}</b>
-          {f.sample.length === 0 && <span className="small muted">{t('해당하는 기록이 없으므로 0입니다.', 'There are none, so it is 0.')}</span>}
+          {f.sample.length === 0 && <span className="small muted">{t('해당하는 기록이 없어 0입니다.', 'There are none, so it is 0.')}</span>}
           {f.sample.map((e, i) => <span key={i} style={{ display: 'contents' }}>
             {i === f.sample.length - 1 && f.entries > f.sample.length && <span className="small muted">⋮</span>}
             <code>{line(e)}</code></span>)}</li>
-        {chain && f.counted_from === 'audit.jsonl' && <li><b>{chain.ok ? t('감사 기록이 온전함', 'Audit log intact') : t('감사 기록이 끊김', 'Audit log broken')}</b><span className="small muted">{t(`${chain.entries.toLocaleString(LOCALE)}줄, 마지막 해시`, `${chain.entries.toLocaleString(LOCALE)} entries, ending in`)} <span className="mono">{short(chain.head, 12)}</span></span></li>}
+        {chain && f.counted_from === 'audit.jsonl' && <li><b>{chain.ok ? t('감사 기록 이상 없음', 'Audit log intact') : t('감사 기록 끊김', 'Audit log broken')}</b><span className="small muted">{t(`${chain.entries.toLocaleString(LOCALE)}줄, 마지막 해시`, `${chain.entries.toLocaleString(LOCALE)} entries, ending in`)} <span className="mono">{short(chain.head, 12)}</span></span></li>}
       </ol>
-      <a className="small" href={api.fileUrl(id, f.counted_from)} onClick={(e) => { e.preventDefault(); download(api.fileUrl(id, f.counted_from), f.counted_from) }}>{t(`${f.counted_from} 전체 내려받기`, `Download all of ${f.counted_from}`)}</a>
+      <a className="small" href={api.fileUrl(id, f.counted_from)} onClick={(e) => { e.preventDefault(); download(api.fileUrl(id, f.counted_from), f.counted_from) }}>{t(`${f.counted_from} 전체 다운로드`, `Download all of ${f.counted_from}`)}</a>
     </aside>
   )
 }
@@ -149,28 +149,28 @@ function Export({ j, r }: { j: Job; r: ShareReview }) {
   }
   return (
     <section className="card stack">
-      <h2 style={{ margin: 0 }}>{t('내보내기 전 점검', 'Before it leaves the lab')}</h2>
+      <h2 style={{ margin: 0 }}>{t('내보내기 점검', 'Export checks')}</h2>
       <div className="cols">
         <ul className="ready">
-          {item(good === r.files.length, t(`파일 ${good}/${r.files.length}개가 체크섬과 일치`, `${good} of ${r.files.length} files match their checksum`))}
-          {r.chain && item(r.chain.ok, r.chain.ok ? t('펄스 감사 기록이 온전함', 'The pulse audit log is intact') : t('펄스 감사 기록이 끊김', 'The pulse audit log is broken'))}
-          {r.figures.length > 0 && item(same === r.figures.length, t(`숫자 ${same}/${r.figures.length}개가 원본 기록과 일치`, `${same} of ${r.figures.length} numbers counted again from the records`))}
+          {item(good === r.files.length, t(`파일 ${good}/${r.files.length}개 체크섬 일치`, `${good} of ${r.files.length} files match their checksum`))}
+          {r.chain && item(r.chain.ok, r.chain.ok ? t('펄스 감사 기록 이상 없음', 'The pulse audit log is intact') : t('펄스 감사 기록 끊김', 'The pulse audit log is broken'))}
+          {r.figures.length > 0 && item(same === r.figures.length, t(`숫자 ${same}/${r.figures.length}개 원본 기록 일치`, `${same} of ${r.figures.length} numbers match the records`))}
           {r.missing.length > 0
-            ? item(null, t(`배양체 설명: ${r.missing.map((m) => MISSING[m]).join(', ')}`, `About the culture: ${r.missing.map((m) => MISSING[m]).join(', ')}`), <>{t('끝난 실행에는 추가할 수 없습니다. 다음 실행부터 남기려면', 'It cannot be added to a finished run. For the next ones,')} <Link to="/lab">{t('배양체·장비 화면에서 입력하세요', 'describe it under Cultures and devices')}</Link>.</>)
-            : item(true, t('배양체의 종, 세포주, 세포 종류가 입력됨', 'Species, cell line and cell type are stated'))}
-          {item(licence ? true : null, licence ? t('라이선스를 정함', 'A licence is given') : t('라이선스', 'Licence'), !licence && t('정하지 않으면 라이선스가 없다고 표시되어, 받은 사람이 데이터를 재사용할 수 없습니다.', 'Without one the export says so, and nobody may reuse the data.'))}
+            ? item(null, t(`배양체 설명: ${r.missing.map((m) => MISSING[m]).join(', ')}`, `About the culture: ${r.missing.map((m) => MISSING[m]).join(', ')}`), <>{t('완료된 실행에는 추가할 수 없습니다. 다음 실행부터 기록하려면', 'It cannot be added to a finished run. For the next ones,')} <Link to="/lab">{t('배양체·장비 화면에서 입력하세요', 'describe it under Cultures and devices')}</Link>.</>)
+            : item(true, t('배양체의 종, 세포주, 세포 종류 입력됨', 'Species, cell line and cell type are stated'))}
+          {item(licence ? true : null, licence ? t('라이선스 지정됨', 'Licence specified') : t('라이선스', 'Licence'), !licence && t('지정하지 않으면 라이선스 없음으로 표시되어, 받은 사람이 데이터를 재사용할 수 없습니다.', 'Without one the export says so, and nobody may reuse the data.'))}
           {item(people.length ? true : null, people.length ? t(`저자 ${people.length}명`, `${people.length} author(s)`) : t('저자', 'Authors'))}
         </ul>
         <div className="stack">
           <label className="field">{t('라이선스', 'Licence')}
             <select value={choice} onChange={(e) => setChoice(e.target.value)}>{LICENCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          {choice === 'other' && <label className="field">{t('라이선스 주소', 'Address of the licence')}<input type="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} /></label>}
+          {choice === 'other' && <label className="field">{t('라이선스 URL', 'Licence URL')}<input type="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} /></label>}
           <label className="field">{t('저자 (한 줄에 한 명, ORCID는 괄호 안에)', 'Authors (one per line, ORCID iD in brackets)')}
             <textarea rows={3} placeholder="Ada Lovelace (0000-0002-1825-0097)" value={authors} onChange={(e) => setAuthors(e.target.value)} /></label>
           {err && <div className="alert">{err}</div>}
-          <div className="row"><button type="button" className="btn" disabled={busy || r.problems.length > 0 || (choice === 'other' && !licence)} onClick={save}>{t('RO-Crate 내려받기', 'Download RO-Crate')}</button></div>
-          <div className="small muted">{t('RO-Crate는 연구 데이터 저장소에서 널리 읽는 형식으로, 모든 결과 파일과 설명을 zip 하나에 담습니다. 이 컴퓨터로 내려받을 뿐 외부에 올리지 않습니다.', 'RO-Crate is a format research data repositories read: all result files and a description of them in one zip. This only downloads it; nothing is uploaded anywhere.')}
-            {r.simulated && ` ${t('시뮬레이터 데이터라는 표시가 함께 들어갑니다.', 'It is marked as simulator data.')}`}</div>
+          <div className="row"><button type="button" className="btn" disabled={busy || r.problems.length > 0 || (choice === 'other' && !licence)} onClick={save}>{t('RO-Crate 다운로드', 'Download RO-Crate')}</button></div>
+          <div className="small muted">{t('RO-Crate는 연구 데이터 저장소에서 널리 쓰는 형식으로, 모든 결과 파일과 설명을 zip 파일 하나에 담습니다. 이 컴퓨터에만 저장되며 외부에 업로드되지 않습니다.', 'RO-Crate is a format research data repositories read: all result files and a description of them in one zip. This only downloads it; nothing is uploaded anywhere.')}
+            {r.simulated && ` ${t('시뮬레이터 데이터 표시가 포함됩니다.', 'It is marked as simulator data.')}`}</div>
         </div>
       </div>
     </section>

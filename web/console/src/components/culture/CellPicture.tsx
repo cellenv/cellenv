@@ -10,7 +10,7 @@ const count = (n: number) => n.toLocaleString(LOCALE)
 const LIPIDS = lipids()
 const BODY = line(Array.from({ length: 180 }, (_, i) => edge(i * 2))) + 'Z'
 const DISH = ['species', 'cell_line', 'cell_type']
-const LIMIT_NAME = [t('세기', 'Amplitude'), t('펄스 폭', 'Pulse width'), t('동시 채널', 'Channels at once'), t('하루 전하', 'Charge that day'), t('실행 전하', 'Charge of the run'), t('빈도', 'Rate')]
+const LIMIT_NAME = [t('진폭', 'Amplitude'), t('펄스 폭', 'Pulse width'), t('동시 채널', 'Channels at once'), t('일일 전하', 'Charge that day'), t('실행 전하', 'Charge of the run'), t('빈도', 'Rate')]
 const CLOSE = 0.9
 
 /** Each outcome has a shape of its own, not only a colour. */
@@ -111,7 +111,7 @@ export function CellPicture({ v, job, counts, log, picked, onPick }: {
             return (
               <button key={id} type="button" className={`cp-name ${id}`} aria-pressed={id === picked} style={{ left: l.x, top: l.y, width: l.w, height: ROW }} title={value ?? undefined} onClick={() => onPick(id)}>
                 <span className="n">{title(nameOf(v, id))}</span>
-                {job && (value ? <span className="v">{value}</span> : <span className="none">{t('적혀 있지 않음', 'not stated')}</span>)}
+                {job && (value ? <span className="v">{value}</span> : <span className="none">{t('미입력', 'not stated')}</span>)}
               </button>)
           })}
         </div>
@@ -120,14 +120,14 @@ export function CellPicture({ v, job, counts, log, picked, onPick }: {
         onAt={(x) => { setPlaying(false); setAt(x >= end ? null : x) }} onPlay={() => { if (!playing && at === null) setAt(start); setPlaying(!playing) }} />}
       <Sum v={v} job={job} counts={counts} picked={picked} onPick={onPick} />
       <div className="small muted">
-        {!job ? t('실행을 고르면 그 실행의 값과 펄스가 그림에 나타납니다.', 'Choose a run to see its values and pulses in the picture.')
-          : counts.request.n === null || !log ? t('이 실행에는 펄스를 셀 감사 기록이 없습니다.', 'This run has no audit log to count its pulses from.')
+        {!job ? t('실행을 선택하면 해당 실행의 값과 펄스가 표시됩니다.', 'Choose a run to see its values and pulses in the picture.')
+          : counts.request.n === null || !log ? t('이 실행에는 펄스 수를 확인할 감사 기록이 없습니다.', 'This run has no audit log to count its pulses from.')
           : counts.request.n === 0 ? t('이 실행은 자극을 요청하지 않았습니다.', 'This run asked for no stimulation.')
-          : <>{t('막의 구간은 한도 하나씩이고, 허용된 펄스가 한도에 가까이 간 만큼 색이 찹니다. ', 'Each stretch of the membrane is one limit, coloured as far as the admitted pulses came towards it. ')}
-            {drawn.per > 1 ? t(`점 하나는 펄스 ${count(drawn.per)}개까지이고, `, `One dot is up to ${count(drawn.per)} pulses, `) : t('점 하나는 펄스 1개이고, ', 'One dot is one pulse, ')}
-            {t('안쪽일수록 먼저 들어온 것입니다.', 'and the ones in the middle came first.')}
+          : <>{t('막의 각 구간은 한도 1개를 나타내며, 색이 채워진 정도는 한도 사용률입니다. ', 'Each stretch of the membrane is one limit, filled by how close the admitted pulses came to it. ')}
+            {drawn.per > 1 ? t(`점 1개는 최대 펄스 ${count(drawn.per)}개이며, `, `One dot is up to ${count(drawn.per)} pulses, `) : t('점 1개는 펄스 1개이며, ', 'One dot is one pulse, ')}
+            {t('안쪽일수록 먼저 요청된 펄스입니다.', 'and the ones in the middle came first.')}
             {!log.limits && ` ${t('이 실행에 적용된 정책을 확인할 수 없어 한도를 표시하지 않습니다.', 'The policy this run was held to cannot be told, so no limit is shown.')}`}
-            {log.day_before_nc === null && ` ${t('그날 앞선 실행 중 전하를 알 수 없는 것이 있거나 실행이 자정(UTC)을 넘겨, 하루 전하를 표시하지 않습니다.', 'The charge that day is not shown: an earlier run did not record its own, or this one went past midnight UTC.')}`}
+            {log.day_before_nc === null && ` ${t('당일 이전 실행 중 전하 기록이 없는 실행이 있거나 이 실행이 자정(UTC)을 넘겨 일일 전하를 표시하지 않습니다.', 'The charge that day is not shown: an earlier run did not record its own, or this one went past midnight UTC.')}`}
             {log.total > ps.length && ` ${t(`펄스 ${count(log.total)}개 중 처음 ${count(ps.length)}개만 그렸습니다.`, `Only the first ${count(ps.length)} of ${count(log.total)} pulses are drawn.`)}`}</>}
       </div>
     </div>
@@ -144,7 +144,7 @@ function Clock({ log, ts, at, k, speed, playing, onAt, onPlay }: {
   const denied = log.pulses.slice(0, k).filter((p) => p.outcome === 'denied').length
   return (
     <div className="cp-clock">
-      <button type="button" className="btn sm ghost" onClick={onPlay}>{playing ? t('멈춤', 'Pause') : t('재생', 'Play')}</button>
+      <button type="button" className="btn sm ghost" onClick={onPlay}>{playing ? t('일시 정지', 'Pause') : t('재생', 'Play')}</button>
       <div className="cp-time">
         <svg viewBox={`0 0 ${n} 40`} preserveAspectRatio="none" aria-hidden="true">
           {s.ok.map((c, i) => c > 0 && <rect key={i} className={i < x ? 'ok' : 'ok later'} x={i + 0.2} y={26 - (c / s.top) * 26} width="0.6" height={(c / s.top) * 26} />)}
@@ -172,7 +172,7 @@ function Sum({ v, job, counts, picked, onPick }: { v: Vocabulary; job: Job | nul
     const parts = v.concepts[k].one_of ?? [], ns = parts.map((x) => counts[x].n), whole = counts[k].n
     const holds = whole === null || ns.some((n) => n === null) || ns.reduce<number>((a, n) => a + n!, 0) === whole
     return <div className="cp-line">{cell(k)}<span className={holds ? '' : 'tl-low'}>{holds ? '=' : '≠'}</span>{parts.map((x, i) => <span key={x} className="cp-part">{i > 0 && <span>+</span>}{cell(x)}</span>)}
-      {!holds && <span className="small tl-low">{t('더한 값이 맞지 않습니다. 감사 기록을 확인하세요.', 'These do not add up. Check the audit log.')}</span>}</div>
+      {!holds && <span className="small tl-low">{t('합계가 일치하지 않습니다. 감사 기록을 확인하세요.', 'These do not add up. Check the audit log.')}</span>}</div>
   }
   return <div className="cp-sums">{sum('request')}{sum('admitted')}</div>
 }

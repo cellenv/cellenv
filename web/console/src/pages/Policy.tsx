@@ -24,18 +24,18 @@ function Pending({ id, onDone }: { id: string; onDone: () => void }) {
   return (
     <section className="card stack" style={{ borderColor: '#B9CBEF' }}>
       <div className="row between"><h2 style={{ margin: 0 }}>{scopeName(d.policy.scope)} {d.policy.version}</h2><StatusBadge s="pending" /></div>
-      <div className="small">{t(`${d.policy.proposer_name} 님이 제안`, `Proposed by ${d.policy.proposer_name}`)} · {time(d.policy.created_at)} · {t('이유', 'reason')}: {d.policy.reason}</div>
-      <table><thead><tr><th>{t('항목', 'Limit')}</th><th>{t('지금', 'Now')}</th><th>{t('바꿀 값', 'Proposed')}</th></tr></thead>
+      <div className="small">{t(`${d.policy.proposer_name} 님이 제안`, `Proposed by ${d.policy.proposer_name}`)} · {time(d.policy.created_at)} · {t('사유', 'reason')}: {d.policy.reason}</div>
+      <table><thead><tr><th>{t('항목', 'Limit')}</th><th>{t('현재', 'Current')}</th><th>{t('변경 값', 'Proposed')}</th></tr></thead>
         <tbody>{d.changes.map((c) => <tr key={c.field}><td>{ITEM[c.field] ?? c.field} {LIMIT_UNIT[c.field] && <span className="small muted">({LIMIT_UNIT[c.field]})</span>}</td><td>{num(c.before)}</td><td><b>{num(c.after)}</b></td></tr>)}</tbody></table>
-      <div className="small muted">{t(`승인하면 그 뒤에 제출하는 실험부터 적용됩니다. 대기 중인 실행 ${d.queued_jobs}건은 제출 당시의 정책을 따릅니다.`, `Runs already queued (${d.queued_jobs}) keep the policy they were submitted with. The new policy applies to submissions after approval.`)}</div>
+      <div className="small muted">{t(`승인 이후 제출하는 실험부터 적용됩니다. 대기 중인 실행 ${d.queued_jobs}건에는 제출 시점의 정책이 적용됩니다.`, `Runs already queued (${d.queued_jobs}) keep the policy they were submitted with. The new policy applies to submissions after approval.`)}</div>
       {err && <div className="alert">{err}</div>}
-      {own && <div className="note">{t('본인이 제안한 변경은 다른 사람이 승인해야 합니다.', 'You cannot approve your own proposal (two-person rule).')}</div>}
+      {own && <div className="note">{t('본인이 제안한 변경은 직접 승인할 수 없습니다.', 'You cannot approve your own proposal (two-person rule).')}</div>}
       {mayApprove ? (
         <div className="row">
           <input placeholder={t('메모 (선택)', 'Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1 }} />
           <button className="btn danger" onClick={() => act(api.reject)}>{t('반려', 'Reject')}</button>
           <button className="btn" onClick={() => act(api.approve)}>{t('승인', 'Approve')}</button>
-        </div>) : !own && <div className="small muted">{t('승인자나 관리자가 결정합니다.', 'An approver or admin decides.')}</div>}
+        </div>) : !own && <div className="small muted">{t('승인자 또는 관리자가 결정합니다.', 'An approver or admin decides.')}</div>}
     </section>
   )
 }
@@ -68,7 +68,7 @@ export function Policy() {
   return (
     <>
       <div className="head"><div><h1>{t('안전 정책', 'Safety policy')}</h1>
-        <p className="muted">{t('장비, 연구실, 프로젝트, 템플릿의 한도 가운데 가장 엄격한 값이 적용됩니다. 한도를 바꾸려면 변경을 제안하고 다른 사람의 승인을 받아야 합니다.', 'Device, lab, project and template limits stack and the strictest value wins. To change one, propose it; it applies once someone else approves it.')}</p></div></div>
+        <p className="muted">{t('장비, 연구실, 프로젝트, 템플릿의 한도 중 가장 엄격한 값을 적용합니다. 한도를 변경하려면 제안 후 다른 사용자의 승인이 필요합니다.', 'Device, lab, project and template limits stack and the strictest value wins. To change one, propose it; it applies once someone else approves it.')}</p></div></div>
       {pending.map((p) => <Pending key={p.id} id={p.id} onDone={pol.reload} />)}
       <section className="card stack">
         <div className="row between">
@@ -88,7 +88,7 @@ export function Policy() {
           <h2 style={{ margin: 0 }}>{t('변경 제안', 'Propose a change')}</h2>
           {!me?.can.includes('policy.propose') ? <div className="small muted">{t('정책 변경을 제안할 권한이 없습니다.', 'You cannot propose changes.')}</div> : !draft ? (
             <div className="row">
-              <select aria-label={t('바꿀 정책', 'Policy to change')} value={adding ? 'new' : scope} onChange={(e) => { setAdding(e.target.value === 'new'); setScope(e.target.value === 'new' ? 'project:' : e.target.value) }}>
+              <select aria-label={t('변경할 정책', 'Policy to change')} value={adding ? 'new' : scope} onChange={(e) => { setAdding(e.target.value === 'new'); setScope(e.target.value === 'new' ? 'project:' : e.target.value) }}>
                 <option value="lab">{t('연구실 정책', 'Lab policy')}</option>
                 {pol.data?.projects.map((p) => <option key={p} value={`project:${p}`}>{scopeName(`project:${p}`)}</option>)}
                 <option value="new">{t('새 프로젝트 정책…', 'New project policy…')}</option>
@@ -104,7 +104,7 @@ export function Policy() {
                          onChange={(e) => setDraft({ ...draft, [k]: k === 'blocked_channels'
                            ? e.target.value.split(',').map((x) => x.trim()).filter(Boolean).map(Number)
                            : e.target.value === '' ? null : Number(e.target.value) })} /></label>))}</div>
-              <label className="field">{t('이유', 'Reason')}<input value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t('바꾸는 이유 (승인자에게 보입니다)', 'Why (the approver sees this)')} /></label>
+              <label className="field">{t('사유', 'Reason')}<input value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t('변경 사유 (승인자에게 표시)', 'Why (the approver sees this)')} /></label>
               {err && <div className="alert">{err}</div>}
               <div className="row"><button className="btn ghost" onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</button>
                 <button className="btn" disabled={!why} onClick={propose}>{t('승인 요청', 'Request approval')}</button></div>
@@ -112,7 +112,7 @@ export function Policy() {
         </section>
         <section className="card">
           <h2>{t('변경 기록', 'History')}</h2>
-          <div className="scroll"><table><thead><tr><th>{t('범위', 'Scope')}</th><th>{t('버전', 'Version')}</th><th>{t('상태', 'Status')}</th><th>{t('제안한 사람', 'Proposed by')}</th><th>{t('결정한 사람', 'Decided by')}</th><th>{t('이유', 'Reason')}</th><th>{t('지문', 'Fingerprint')}</th></tr></thead>
+          <div className="scroll"><table><thead><tr><th>{t('범위', 'Scope')}</th><th>{t('버전', 'Version')}</th><th>{t('상태', 'Status')}</th><th>{t('제안자', 'Proposed by')}</th><th>{t('결정자', 'Decided by')}</th><th>{t('사유', 'Reason')}</th><th>{t('해시', 'Fingerprint')}</th></tr></thead>
             <tbody>{pol.data?.items.map((p) => (
               <tr key={p.id}><td className="nowrap">{scopeName(p.scope)}</td><td className="nowrap">{p.version}</td><td><StatusBadge s={p.status} /></td>
                 <td className="small nowrap">{p.proposer_name}</td><td className="small nowrap">{p.decider_name ?? '—'}</td><td className="small" style={{ minWidth: 110 }}>{p.reason}</td>
