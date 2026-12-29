@@ -62,7 +62,7 @@ function DeclarationLine({ d, canManage, open, onOpen }: { d: Device; canManage:
         : <span style={{ color: 'var(--bad)' }}>{canManage ? t('명세가 없어 검증을 실행할 수 없습니다.', 'No declared spec, so a validation cannot run.')
           : t('명세 없음. 운영자에게 등록을 요청하세요.', 'No declared spec. Ask an operator to register one.')}</span>}
       {canManage && <button className="btn sm ghost" style={{ alignSelf: 'start' }} aria-expanded={open} onClick={onOpen}>
-        {open ? t('닫기', 'Close') : has ? t('명세 다시 등록', 'Declare again') : t('명세 등록', 'Declare the spec')}</button>}
+        {open ? t('닫기', 'Close') : has ? t('명세 다시 등록', 'Redeclare') : t('명세 등록', 'Declare')}</button>}
     </div>
   )
 }
