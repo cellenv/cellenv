@@ -55,13 +55,14 @@ multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophy
 
 ## Screenshots
 
-Every image is real output, regenerated with `scripts/docs/screenshots.py`.
+Every image is real output. The terminal and playground images are regenerated with `scripts/docs/screenshots.py`,
+the console images below with `scripts/docs/console_shots.mjs`.
 
 | Run an experiment on the simulator | Rejected before anything runs |
 |---|---|
 | ![cellenv run stim_response prints the summary, then cellenv show lists the template, device, policy digest, charge and an intact audit chain](docs/assets/quickstart.png) | ![an out-of-range amplitude and an unknown parameter are refused with the field names, a blocked channel and a health-reduced amplitude limit are rejected with reason codes](docs/assets/safety.png) |
 | **See templates and check your install** | **Try the envelope in your browser** |
-| ![cellenv templates lists baseline, reservoir_features and stim_response, cellenv doctor checks Python, packages, backends and the simulator](docs/assets/templates.png) | [![the envelope playground on Hugging Face: three stacked policies, a plan, every check with the layer that set it, and the hash chain](docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): stack policies, plan a stimulation and tamper with the audit log, all in your browser |
+| ![cellenv templates lists activity_clamp, baseline, reservoir_features, stim_response and validation, cellenv doctor checks Python, packages, backends and the simulator](docs/assets/templates.png) | [![the envelope playground on Hugging Face: three stacked policies, a plan, every check with the layer that set it, and the hash chain](docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): stack policies, plan a stimulation and tamper with the audit log, all in your browser |
 
 ## Quickstart (simulator, about a minute)
 
@@ -159,6 +160,19 @@ stated yet, such as a licence. A run that does not match its own records is not 
 [RO-Crate](https://www.researchobject.org/ro-crate/), which research data repositories read.
 
 ![the share page: the run in sentences with its numbers highlighted, the charge opened to the value stated, the value counted again and the audit entries behind it, and below it the checklist before export](docs/assets/console-share.png)
+
+**Devices** is where a lab says what it has. A device is declared before it is run on: the array it is wired as, how
+many channels, and the calls its adapter offers. What the device itself reports is shown beside the fields and never
+written into them, because a declaration filled in from the device would only compare the device with itself. Each
+real device also carries the validation that stands for it, or says plainly that experiments on it are refused.
+
+![the devices page: the simulator with the validation that stands for it -- pass, how long ago, the round trip -- and a rig declared as mea-60 with 60 channels whose runs are refused because no validation stands](docs/assets/console-devices.png)
+
+**A validation** is a run like any other, so what it found is read on its own result page: the verdict, and for each of
+the six items what was measured and whether a failure refuses a run. Checking a device is itself an experiment on a
+culture, so it is planned, limited and recorded like one.
+
+![a validation record: pass, and the six items with what each measured -- the declared spec, film placement (not run), three limits refused as asked, the round trip, the evoked response with its interval, and the activity before and after -- and which of them refuse a run](docs/assets/console-validation.png)
 
 The console is in English and Korean (switch at the bottom of the sidebar, or add `?lang=ko`).
 

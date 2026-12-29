@@ -53,9 +53,10 @@ function needsDeclaration(d: Device): boolean {
  * Whether a real device may be run on at all is this one line, so it sits on the device's own row rather
  * than in the run list, where an operator would have to know to look for it. */
 function ValidationLine({ d }: { d: Device }) {
-  if (!needsDeclaration(d)) return null
   const v = d.validation
   if (!v) {
+    // A device that is gated on a validation says so; one that is not has simply never been validated.
+    if (!needsDeclaration(d)) return null
     return <div className="small" style={{ color: 'var(--bad)' }}>{t('검증 기록 없음 — 실제 실험은 거부됩니다.', 'No validation that stands -- runs are refused.')}</div>
   }
   return (
@@ -74,8 +75,11 @@ function DeclarationLine({ d, canManage, open, onOpen }: { d: Device; canManage:
   const said = (d.info ?? {}) as Record<string, unknown>
   const has = !!d.declared && Object.keys(d.declared).length > 0
   if (!needsDeclaration(d)) {
-    return <div className="small muted">{said.backend === 'replay' ? t('재생 장비는 명세가 필요 없습니다', 'A replay needs no declared spec')
-      : t('시뮬레이터는 명세가 필요 없습니다', 'A simulator needs no declared spec')}</div>
+    // A declaration is not required here, but a lab that wrote one anyway is shown it: a validation on
+    // this device was measured against it.
+    return <div className="small muted">{has ? <>{t('명세', 'Spec')}: {d.declared?.layout} · {d.declared?.channel_count}{t('채널', ' channels')}</>
+      : said.backend === 'replay' ? t('재생 장비는 명세가 필요 없습니다', 'A replay needs no declared spec')
+        : t('시뮬레이터는 명세가 필요 없습니다', 'A simulator needs no declared spec')}</div>
   }
   return (
     <div className="small stack" style={{ gap: 2, marginTop: 4 }}>
@@ -203,14 +207,19 @@ export function Lab() {
           <div className="scroll"><table>
             <thead><tr><th>{t('장비', 'Device')}</th><th>{t('연결', 'Connection')}</th><th>{t('버전', 'Version')}</th><th>{t('대기열', 'Queue')}</th><th></th></tr></thead>
             <tbody>{devices.data?.map((d) => (
-              <Fragment key={d.id}><tr><td><b className="nowrap">{d.name}</b><div className="small muted">{d.kind} · {d.driver === 'inproc' ? t('서버 내장', 'built in') : t('에이전트', 'agent')}</div>
-                <ValidationLine d={d} />
-                <DeclarationLine d={d} canManage={!!can('device.manage')} open={declaring === d.id}
-                  onOpen={() => setDeclaring(declaring === d.id ? null : d.id)} /></td>
+              <Fragment key={d.id}><tr><td><b className="nowrap">{d.name}</b><div className="small muted nowrap">{d.kind} · {d.driver === 'inproc' ? t('서버 내장', 'built in') : t('에이전트', 'agent')}</div></td>
                 <td><StatusBadge s={d.status} /><div className="small muted">{d.driver === 'agent' && d.last_seen ? ago(d.last_seen) : ''}</div></td>
                 <td className="small">{d.agent_version ?? '—'}{d.templates && <div className="muted">{Object.entries(d.templates).map(([k, v]) => `${k}@${v}`).join(', ')}</div>}</td>
                 <td className="small">{d.queue?.ahead ?? 0}</td>
                 <td>{can('device.manage') && d.driver === 'agent' && <button className="btn sm ghost" onClick={() => run(api.setDevice(d.id, !d.enabled))}>{d.enabled ? t('사용 중지', 'Disable') : t('다시 사용', 'Enable')}</button>}</td></tr>
+                {/* What the lab said about this device and what was measured on it are sentences, not columns:
+                    they read across the card rather than in the width of the device's name. */}
+                <tr><td colSpan={5} style={{ paddingTop: 0 }}>
+                  <div className="row" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'baseline' }}>
+                    <ValidationLine d={d} />
+                    <DeclarationLine d={d} canManage={!!can('device.manage')} open={declaring === d.id}
+                      onOpen={() => setDeclaring(declaring === d.id ? null : d.id)} />
+                  </div></td></tr>
                 {declaring === d.id && needsDeclaration(d) && can('device.manage') && (
                   <tr><td colSpan={5}>
                     <DeclarationForm d={d} onDone={() => setDeclaring(null)}

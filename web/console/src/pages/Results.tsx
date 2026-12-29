@@ -18,7 +18,13 @@ const KPI: Record<string, string> = {
 /** One line about what a validation item measured, from the numbers it recorded. */
 function itemDetail(i: Record<string, unknown>): string {
   const diffs = Array.isArray(i.differences) ? (i.differences as string[]) : []
-  if (i.id === 'device_spec' && diffs.length > 0) return diffs.join(' · ')
+  if (i.id === 'device_spec') {
+    if (diffs.length > 0) return diffs.join(' · ')
+    const found = (i.found ?? {}) as Record<string, unknown>
+    // Nothing differed, so what the item measured is the device the declaration was checked against.
+    return found.layout ? t(`${found.layout} · ${found.channel_count}채널 · 선언과 같음`,
+      `${found.layout} · ${found.channel_count} channels · as declared`) : ''
+  }
   if (i.id === 'limits' && Array.isArray(i.asked)) {
     const asked = i.asked as Record<string, unknown>[]
     const kept = asked.filter((a) => a.as_expected).length

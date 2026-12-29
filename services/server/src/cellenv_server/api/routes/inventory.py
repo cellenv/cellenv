@@ -34,10 +34,10 @@ def devices(lab: LabDep, user: User) -> list[dict]:
     """Every device, with its queue and the validation record that still stands for it.
 
     A record is what lets a run onto a real device, so an operator should not have to search the run list
-    to find out whether there is one, how old it is, or what it measured.
+    to find out whether there is one, how old it is, or what it measured. A simulator is not gated on one
+    and is answered with whatever record it has, which is none unless somebody validated it on purpose.
     """
-    return [{**d, "queue": lab.jobs.queue_estimate(d["id"]),
-             "validation": None if d["kind"] == "sim" else lab.jobs.validation_for(d)}
+    return [{**d, "queue": lab.jobs.queue_estimate(d["id"]), "validation": lab.jobs.validation_for(d)}
             for d in lab.inventory.devices()]
 
 
