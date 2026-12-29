@@ -17,7 +17,7 @@ export function Dashboard() {
   return (
     <>
       <div className="head">
-        <div><h1>{t('대시보드', 'Dashboard')}</h1><p className="muted">{t('실행 중인 실험과 대기열, 오늘 거부된 요청, 배양체마다 남은 전하를 봅니다.', 'Experiments running now, the queue, requests rejected today and the charge left for each culture.')}</p></div>
+        <div><h1>{t('대시보드', 'Dashboard')}</h1><p className="muted">{t('실행 중인 실험, 대기열, 오늘 거부된 요청, 배양체별 잔여 전하를 확인합니다.', 'Running experiments, the queue, requests rejected today and the charge left for each culture.')}</p></div>
         <Link className="btn" to="/compose">{t('새 실험', 'New experiment')}</Link>
       </div>
       <div className="kpis">
@@ -33,7 +33,7 @@ export function Dashboard() {
         <div className="alert">
           <div><b>{t(`${templateName(r.template)} 요청이 거부되었습니다`, `${templateName(r.template)} was rejected`)}</b> ({ago(r.created_at)}) · {reason(r.code)?.text}
             <Denied job={r} /></div>
-          <Link className="btn sm" to={`/compose?from=${r.id}`}>{t('고쳐서 다시 제출', 'Fix and resubmit')}</Link>
+          <Link className="btn sm" to={`/compose?from=${r.id}`}>{t('수정 후 다시 제출', 'Fix and resubmit')}</Link>
         </div>
       )}
       <div className="grid2">
@@ -48,7 +48,7 @@ export function Dashboard() {
                 <td><StatusBadge s={j.state} />{j.state === 'RUNNING' && j.progress && <span className="small muted"> {j.progress.done}/{j.progress.total}</span>}</td>
                 <td className="small muted nowrap">{ago(j.created_at)}</td>
               </tr>))}
-              {o.recent.length === 0 && <tr><td colSpan={4} className="muted">{t('아직 실행한 실험이 없습니다. 시뮬레이터로 첫 실험을 해 보세요.', 'Nothing has been run yet. Run your first experiment on the simulator.')}</td></tr>}
+              {o.recent.length === 0 && <tr><td colSpan={4} className="muted">{t('실행한 실험이 없습니다. 시뮬레이터로 첫 실험을 시작하세요.', 'No runs yet. Run your first experiment on the simulator.')}</td></tr>}
             </tbody>
           </table></div>
         </section>
@@ -62,7 +62,7 @@ export function Dashboard() {
               </div>))}
           </section>
           <section className="card stack">
-            <h2 style={{ margin: 0 }}>{t('배양체별 오늘 준 전하', 'Charge per culture today')}</h2>
+            <h2 style={{ margin: 0 }}>{t('배양체별 오늘 사용 전하', 'Charge per culture today')}</h2>
             {o.cultures.map((c) => (
               <div key={c.id} className="stack" style={{ gap: 4 }}>
                 <div className="row"><b>{c.label}</b><StatusBadge s={c.status} /><SimulatedTag on={c.simulated} />

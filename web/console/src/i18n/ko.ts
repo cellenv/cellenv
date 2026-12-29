@@ -1,7 +1,7 @@
 // One sentence and one fix per reason code.
 export const CHECK_LABEL: Record<string, string> = {
   HEALTH: '배양체 건강', CHANNELS: '채널', AMPLITUDE: '진폭', WIDTH: '펄스 폭', RATE: '자극 빈도',
-  RUN_BUDGET: '실행 한 번의 전하', CULTURE_BUDGET: '배양체 하루 전하', CULTURE_UNAVAILABLE: '배양체', CULTURE_DEGRADED: '배양체 건강', TEMPLATE_HELD: '활동 급감 보류', SPEC_INVALID: '입력값',
+  RUN_BUDGET: '실행당 전하', CULTURE_BUDGET: '배양체 일일 전하', CULTURE_UNAVAILABLE: '배양체', CULTURE_DEGRADED: '배양체 건강', TEMPLATE_HELD: '활동 급감 보류', SPEC_INVALID: '입력값',
   REAL_ACCESS: '실제 장비 접근', QUOTA_EXCEEDED: '월 사용 한도',
   VALIDATION_REQUIRED: '장비 검증', LOOP_TOO_SLOW: '왕복 시간',
 }
@@ -69,9 +69,15 @@ export const LAYER: Record<string, string> = { device: '장비', lab: '연구실
   organization: '조직', billing: '사용량' }
 export const ITEM: Record<string, string> = {
   max_amplitude_ua: '최대 진폭', max_width_us: '최대 펄스 폭', max_pulses_per_channel_per_s: '채널당 최대 자극 빈도',
-  max_channels_per_stim: '한 번에 쓰는 채널 수', blocked_channels: '금지 채널', max_charge_per_run_nc: '실행 한 번의 전하',
-  max_charge_per_culture_day_nc: '배양체 하루 전하', width_step_us: '펄스 폭 간격', channel_count: '채널 수',
+  max_channels_per_stim: '동시 자극 채널 수', blocked_channels: '금지 채널', max_charge_per_run_nc: '실행당 전하',
+  max_charge_per_culture_day_nc: '배양체 일일 전하', width_step_us: '펄스 폭 간격', channel_count: '채널 수',
 }
+export const VALIDATION_ITEM: Record<string, string> = {
+  device_spec: '등록한 명세', placement: '필름 위치', limits: '한도 거부', round_trip: '왕복 시간',
+  evoked: '유발 반응', activity: '자발 활동',
+}
+export const VERDICT: Record<string, string> = { unclear: '판단 보류', pass: '합격', fail: '불합격', incomplete: '확인 불가', not_run: '측정 안 함' }
+
 export const TEMPLATE_TITLE: Record<string, string> = {
   baseline: '자발 활동 기록', stim_response: '자극-반응', reservoir_features: '리저버 특징 추출',
   activity_clamp: '활동 유지 (폐루프)', validation: '장비 검증',
@@ -82,23 +88,23 @@ export const PARAM: Record<string, string> = {
   window_ms: '반응 관찰 시간', record: '원본 기록 저장', baseline_s: '전후 자발 활동 기록', duration_s: '기록 시간', inputs: '입력 벡터', input_channels: '입력 채널',
   encoding: '입력 변환 방식', threshold: '임계값', max_pulses: '최대 펄스 수', stim_window_ms: '자극 시간', bins: '시간 구간 수', rest_ms: '입력 사이 휴식',
   sense_channels: '감지 채널', target_spikes: '목표 스파이크 수',
-  channel: '검증에 쓸 채널', declared: '선언한 장비 사양', round_trip_n: '왕복 측정 횟수', observe_ms: '한 번 관찰하는 시간',
-  decide_every_ms: '판단 간격', position_um: '필름 구멍 허용 거리', confirmed_by: '확인한 사람', seed: '난수 씨앗',
+  channel: '검증 채널', declared: '등록한 장비 명세', round_trip_n: '왕복 측정 횟수', observe_ms: '1회 관찰 시간',
+  decide_every_ms: '판단 간격', position_um: '필름 구멍–전극 허용 거리', confirmed_by: '확인자', seed: '난수 시드',
 }
 
 /** The server describes templates and parameters in English; these replace that text. */
 export const TEMPLATE_ABOUT: Record<string, string> = {
   baseline: '자극 없이 자발 활동만 기록합니다.',
-  stim_response: '같은 채널을 반복해서 자극하고, 펄스마다 일정 시간 안에 나온 스파이크를 셉니다.',
-  reservoir_features: '입력 벡터를 자극 패턴으로 바꾸어 주고, 입력마다 채널 × 시간 구간의 특징 행렬을 기록합니다.',
-  activity_clamp: '감지 채널의 활동이 목표보다 낮아질 때마다 자극해 활동을 일정하게 유지합니다.',
-  validation: '장비가 선언한 사양대로인지, 한도를 넘는 펄스를 거절하는지, 한 번의 왕복에 얼마나 걸리는지를 재고 기록으로 남깁니다. 실제 장비는 이 기록이 있어야 실험을 돌릴 수 있습니다.',
+  stim_response: '같은 채널을 반복 자극하고 펄스별 유발 스파이크 수를 측정합니다.',
+  reservoir_features: '입력 벡터를 자극 패턴으로 변환해 전달하고, 입력마다 채널 × 시간 구간의 특징 행렬을 기록합니다.',
+  activity_clamp: '감지 채널의 활동이 목표보다 낮으면 자극하여 활동을 유지합니다.',
+  validation: '장비가 등록한 명세와 일치하는지, 한도를 초과한 펄스를 거부하는지, 왕복 시간이 얼마인지 측정해 기록합니다. 실제 장비에서 실험하려면 이 기록이 필요합니다.',
 }
 export const PARAM_ABOUT: Record<string, string> = {
-  channel: '한도 확인과 자극-가짜 자극 비교에 쓸 채널 하나', round_trip_n: '한 번의 관찰이 돌아오는 데 걸리는 시간을 재는 횟수',
-  decide_every_ms: '폐루프 한 바퀴에 허용되는 시간. 적으면 왕복 시간을 이 값과 견주어 판정합니다',
-  position_um: '필름 구멍과 전극 사이에 허용되는 거리', confirmed_by: '검증을 지켜본 사람의 이름',
-  record: '스파이크와 자극을 파일로 저장', baseline_s: '실행 앞뒤로 기록하는 시간', sense_channels: '스파이크를 셀 채널',
-  target_spikes: '관찰 시간마다 유지할 스파이크 수', max_pulses: '실행 한 번에 줄 수 있는 펄스 수',
+  channel: '한도 확인과 자극·가짜 자극 비교에 사용할 채널 1개', round_trip_n: '관찰 1회의 왕복 시간을 측정하는 횟수',
+  decide_every_ms: '폐루프 1회에 허용되는 시간. 입력하면 왕복 시간을 이 값과 비교해 판정합니다',
+  position_um: '필름 구멍과 전극 사이에 허용되는 거리', confirmed_by: '검증을 확인한 사람의 이름',
+  record: '스파이크와 자극을 파일로 저장', baseline_s: '실행 전후 기록 시간', sense_channels: '스파이크를 측정할 채널',
+  target_spikes: '관찰 시간마다 유지할 스파이크 수', max_pulses: '실행당 최대 펄스 수',
 }
 export const CHOICE: Record<string, string> = { spatial: '공간 (채널 위치)', rate: '빈도 (펄스 수)', temporal: '시간 (펄스 시점)' }

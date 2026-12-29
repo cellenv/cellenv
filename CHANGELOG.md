@@ -2,10 +2,35 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages share one version ([GOVERNANCE.md](GOVERNANCE.md)).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-30
+
+### What 1.0.0 means
+
+- The public surface of the four packages is frozen: the names recorded in `scripts/check_contracts.py`
+  (9 schemas, 17 modules, 118 names, 8 reason codes) keep their meaning for the whole 1.x line, and CI
+  refuses a change to them. A template, an adapter or a policy written against 1.0.0 keeps working.
+- Result packages, the audit chain, the agent protocol and the policy format stay readable by later 1.x
+  releases; a reason code is added, never repurposed.
+- What is *not* frozen: the console's screens, the contents of `scripts/`, and anything a release note
+  marks as provisional.
+
+### Upgrading from 0.5.0
+
+- **Back up the server's data folder first.** The database moves to schema 8 when the server starts (schema 8
+  adds `devices.declared`, the spec the lab declares for a device), and 0.5.0 refuses a folder that has
+  been opened by 1.0.0.
+- **A real device now needs a declaration before it can be validated or run on.** Register the array, the
+  channel count and the calls on the device's page in the console, or with
+  `PUT /api/v1/devices/{id}/declaration`, before the first run after the upgrade. Simulators and replays
+  need none.
 
 ### Devices
 
+- **A device says whether it has been validated.** The record that stands for a device -- its verdict, how
+  old it is and the round trip measured -- is on the device page, with "runs are refused" where there is
+  none, so an operator does not have to search the run list for it; `GET /devices` answers with it. A
+  validation's own result page reads the record: the verdict, and for each of the six items what it
+  measured and whether a failure refuses a run. The README shows both screens.
 - **A check with nothing to compare does not stimulate a culture.** A lab server refuses a validation on a
   real device it has declared no spec for (`DECLARATION_REQUIRED`, with where to register one), and the
   template delivers nothing when it is run without a declaration anyway: item 1 is unmeasured either way,
@@ -133,6 +158,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   service error carries beside its message, so five were still English on a Korean screen -- a study with
   too few runs to compare its arms, one with no finished run, an export that could not be gathered, and
   the two about an ethics approval. They have words now, and the test reads both ways a code travels.
+- **One wording across the console.** The Korean and English text was read end to end: the same thing now has the
+  same name on every screen (a policy or protocol fingerprint, charge used, charge left, unfinished runs, export
+  checks), labels are short, and instructions say what to do. Two mistakes went with it: the English study page
+  called the fingerprint a "digest", and the Korean ontology page called the amplitude limit "strength".
 
 ### Fixed
 

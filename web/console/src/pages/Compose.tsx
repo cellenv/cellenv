@@ -131,9 +131,9 @@ export function Compose() {
     <>
       <div className="head">
         <div><h1 className="row">{t('작업대', 'Workbench')}{shown && ` · ${shown}`} {tl.data && <SimulatedTag on={!!tl.data.culture.simulated} />}</h1>
-          <p className="muted">{t('이 배양체가 지금까지 받은 자극을 보면서, 허용 범위 안에서 다음 실험의 값을 정합니다.', 'See what this culture has already received, and pick the values of the next experiment within what is allowed.')}</p></div>
+          <p className="muted">{t('배양체의 자극 이력을 확인하고, 허용 범위 안에서 다음 실험의 값을 설정합니다.', 'Check what this culture has already received and set the next experiment within the allowed range.')}</p></div>
         {left !== null && <div className="left"><b>{Math.max(0, Math.round(left)).toLocaleString(LOCALE)} nC</b>
-          <span className="small muted">{t('오늘 더 줄 수 있는 전하', 'still allowed today')}{fits !== null && ` · ${t(`지금 설정으로 ${num(fits)}번 더 실행 가능`, `${num(fits)} more runs like this`)}`}</span></div>}
+          <span className="small muted">{t('오늘 잔여 전하', 'left today')}{fits !== null && ` · ${t(`현재 설정으로 ${num(fits)}회 실행 가능`, `${num(fits)} more runs like this`)}`}</span></div>}
       </div>
       {tl.data && <section className="card stack">
         <h2 style={{ margin: 0 }}>{t('배양체 자극 이력', 'Culture timeline')}</h2>
@@ -156,7 +156,7 @@ export function Compose() {
                 </select></label>
               <label className="field">{t('배양체', 'Culture')}
                 <select value={culture} onChange={(e) => setCulture(e.target.value)}>
-                  <option value="">{t('자동으로 고르기', 'Pick automatically')}</option>
+                  <option value="">{t('자동 선택', 'Pick automatically')}</option>
                   {devCultures.map((c) => <option key={c.id} value={c.label} disabled={c.status !== 'active'}>
                     {c.label} · {c.status !== 'active' ? STATUS[c.status] : t(`오늘 한도의 ${c.budget?.pct ?? 0}% 사용`, `${c.budget?.pct ?? 0}% used today`)}</option>)}
                 </select></label>
@@ -170,7 +170,7 @@ export function Compose() {
           </section>
           {tpl && (
             <section className="card stack">
-              <h2 style={{ margin: 0 }}>{sp ? t('자극 값과 허용 범위', 'Values and what is allowed') : t('설정 값', 'Values')}</h2>
+              <h2 style={{ margin: 0 }}>{sp ? t('자극 값과 허용 범위', 'Values and allowed range') : t('설정 값', 'Values')}</h2>
               {sp && at && <AllowedSpace s={sp} at={at} onMove={move} runs={past} active={active} />}
               <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []} skip={['channels', 'input_channels', 'inputs', 'declared']} />
               {tpl.params.properties.inputs && (
@@ -183,7 +183,7 @@ export function Compose() {
               {chanKey && (
                 <div className="stack" style={{ gap: 6 }}>
                   <div className="row between"><b>{chanKey === 'channels' ? t('자극 채널', 'Stimulation channels') : t('입력 채널', 'Input channels')} ({t(`${chosen.length}개 선택`, `${chosen.length} selected`)})</b>
-                    <span className="small muted">{t('회색은 정책으로 금지된 채널입니다. 클릭하거나, 방향키로 옮겨 스페이스로 고르세요.', 'Grey channels are blocked by policy. Click, or use the arrow keys and space.')}</span></div>
+                    <span className="small muted">{t('회색: 정책상 금지 채널. 클릭하거나 방향키와 스페이스 키로 선택하세요.', 'Grey channels are blocked by policy. Click, or use the arrow keys and space.')}</span></div>
                   <ChannelGrid selected={chosen} blocked={blocked}
                                max={tpl.channels?.max ?? undefined} onChange={(c) => setParams({ ...params, [chanKey]: c })} />
                 </div>
@@ -195,13 +195,13 @@ export function Compose() {
           <SafetyPanel v={v} busy={busy} error={verr} onFix={fix} />
           <section className="card stack">
             <div className="small">
-              {v && !v.allowed ? t('안전 패널에 표시된 항목을 고치면 제출할 수 있습니다.', 'Fix what the safety panel lists, then you can submit.') : v?.queue && dev ? <>{t(`제출하면 ${dev.name} 대기열의 ${v.queue.position}번째가 됩니다`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)}{v.queue.score != null && v.queue.ahead > 0 ? ` (${t(`배양체 점수 ${v.queue.score.toFixed(2)}`, `culture score ${v.queue.score.toFixed(2)}`)})` : ''} · {offline ? t('장비가 연결되면 시작', 'starts once the device is connected') : v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 뒤 시작`, `starts in about ${dur(v.queue.wait_s)}`) : t('곧 시작', 'starts soon')} · {t('소요 시간', 'takes')} {dur(v.estimate?.duration_s)}</>
-                : t('안전 검사 결과를 기다리고 있습니다.', 'Waiting for the safety check.')}
+              {v && !v.allowed ? t('안전 패널에 표시된 항목을 수정하면 제출할 수 있습니다.', 'Fix the items in the safety panel to submit.') : v?.queue && dev ? <>{t(`제출 시 ${dev.name} 대기 순서 ${v.queue.position}번`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)}{v.queue.score != null && v.queue.ahead > 0 ? ` (${t(`배양체 점수 ${v.queue.score.toFixed(2)}`, `culture score ${v.queue.score.toFixed(2)}`)})` : ''} · {offline ? t('장비가 연결되면 시작', 'starts once the device is connected') : v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 후 시작`, `starts in about ${dur(v.queue.wait_s)}`) : t('곧 시작', 'starts soon')} · {t('소요 시간', 'takes')} {dur(v.estimate?.duration_s)}</>
+                : t('안전 검사 중입니다.', 'Waiting for the safety check.')}
             </div>
             <div className="row">
               {sim && dev?.id !== sim.id && <button className="btn ghost" disabled={busy || submitting} onClick={() => submit(sim.name)}>{t('시뮬레이터에서 먼저 실행', 'Run on the simulator first')}</button>}
               <button className="btn" disabled={!canSubmit} onClick={() => submit(device)}>
-                {v && !v.allowed ? t('제출할 수 없음', 'Cannot submit') : t(`${device}에 제출`, `Submit to ${device}`)}</button>
+                {v && !v.allowed ? t('제출 불가', 'Cannot submit') : t(`${device}에 제출`, `Submit to ${device}`)}</button>
             </div>
           </section>
         </div>

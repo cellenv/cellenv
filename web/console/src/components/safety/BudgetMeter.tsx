@@ -3,7 +3,7 @@ import { t } from '../../i18n'
 
 /** Culture-day charge: used so far, plus what this job would add, against the cap. */
 export function BudgetMeter({ used, add = 0, cap, label }: { used: number; add?: number; cap: number | null; label?: string }) {
-  if (!cap) return <div className="small muted">{label} {t('하루 한도 없음', 'no daily limit')} · {t('사용', 'used')} {num(used, 0)} nC</div>
+  if (!cap) return <div className="small muted">{label} {t('일일 한도 없음', 'no daily limit')} · {t('사용', 'used')} {num(used, 0)} nC</div>
   const pu = Math.min(100, (100 * used) / cap)
   const pa = Math.min(100 - pu, (100 * add) / cap)
   const share = (100 * add) / cap

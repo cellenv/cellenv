@@ -20,11 +20,11 @@ export function say(c: Check): string {
   const score = typeof c.value === 'number' ? c.value.toFixed(2) : num(c.value)
   switch (c.code) {
     case 'CHANNELS': return c.ok ? t(`${c.selected?.length ?? 0}개, 금지 채널 없음`, `${c.selected?.length ?? 0} channels, none blocked`) : c.blocked?.length ? t(`금지 채널 포함: ${c.blocked.join(', ')}`, `Blocked channels included: ${c.blocked.join(', ')}`) : t(`한 번에 ${vl}, 한도 ${lm}`, `${num(c.value)} channels, limit ${num(c.limit)}`)
-    case 'HEALTH': return (c.scale ?? 1) >= 1 ? t(`건강 점수 ${score}, 한도 조정 없음`, `score ${score}, limits unchanged`) : t(`건강 점수 ${score}, 진폭과 전하 한도를 ${num(c.scale)}배로 줄임`, `score ${score}, amplitude and charge limits ×${num(c.scale)}`)
-    case 'CULTURE_BUDGET': return c.ok ? t(`이번 실행까지 ${vl} (한도 ${lm})`, `${vl} with this run (limit ${lm})`) : t(`이번 실행까지 ${vl}, 한도 ${lm}를 넘습니다`, `${vl} today would exceed the limit ${lm}`)
+    case 'HEALTH': return (c.scale ?? 1) >= 1 ? t(`건강 점수 ${score}, 한도 조정 없음`, `score ${score}, limits unchanged`) : t(`건강 점수 ${score}, 진폭과 전하 한도를 ${num(c.scale)}배로 축소`, `score ${score}, amplitude and charge limits ×${num(c.scale)}`)
+    case 'CULTURE_BUDGET': return c.ok ? t(`이번 실행까지 ${vl} (한도 ${lm})`, `${vl} with this run (limit ${lm})`) : t(`이번 실행까지 ${vl}, 한도 ${lm} 초과`, `${vl} today would exceed the limit ${lm}`)
     case 'CULTURE_UNAVAILABLE': case 'CULTURE_DEGRADED': return `${REASON[c.code]?.text ?? c.message}`
-    case 'TEMPLATE_HELD': return t(`이전 실행 뒤 배양체 활동이 ${pct(c.value)} 줄었습니다 (보류 기준 ${pct(c.limit)}). 운영자가 해제해야 합니다`, `an earlier run left the culture ${pct(c.value)} less active (holds above ${pct(c.limit)}); an operator has to release it`)
-    default: return c.ok ? t(`${vl} (한도 ${lm})`, `${vl} (limit ${lm})`) : t(`${vl}, 한도 ${lm}를 넘습니다`, `${vl} exceeds the limit ${lm}`)
+    case 'TEMPLATE_HELD': return t(`이전 실행 뒤 배양체 활동이 ${pct(c.value)} 감소했습니다 (보류 기준 ${pct(c.limit)}). 운영자의 해제가 필요합니다`, `an earlier run left the culture ${pct(c.value)} less active (holds above ${pct(c.limit)}); an operator has to release it`)
+    default: return c.ok ? t(`${vl} (한도 ${lm})`, `${vl} (limit ${lm})`) : t(`${vl}, 한도 ${lm} 초과`, `${vl} exceeds the limit ${lm}`)
   }
 }
 
@@ -42,8 +42,8 @@ export function DecisionChip({ check, fix, onFix }: { check: Check; fix?: Fix; o
         <div className="small" style={{ color: check.ok ? 'var(--body)' : 'var(--bad)', marginTop: 2 }} title={`${check.code}: ${check.message}`}>{say(check)}</div>
         {!check.ok && fix && onFix && (
           <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => onFix(fix)}>
-            {fix.param === 'trials' ? t(`반복을 ${fix.value}회로 줄이기`, `Reduce to ${fix.value} trials`)
-              : Array.isArray(fix.value) ? t(`채널 ${fix.value.join(', ')}만 남기기`, `Keep only channels ${fix.value.join(', ')}`) : t(`${fix.value}${check.unit ? ' ' + unit(check.unit) : ''}로 맞추기`, `Set to ${fix.value}${check.unit ? ' ' + unit(check.unit) : ''}`)}
+            {fix.param === 'trials' ? t(`반복 횟수를 ${fix.value}회로 변경`, `Reduce to ${fix.value} trials`)
+              : Array.isArray(fix.value) ? t(`채널 ${fix.value.join(', ')}만 남기기`, `Keep only channels ${fix.value.join(', ')}`) : t(`${fix.value}${check.unit ? ' ' + unit(check.unit) : ''}로 변경`, `Set to ${fix.value}${check.unit ? ' ' + unit(check.unit) : ''}`)}
           </button>
         )}
       </div>

@@ -54,13 +54,14 @@ Cellenv는 다전극 어레이(MEA) 위에서 자라는 살아 있는 신경 배
 
 ## 스크린샷
 
-모든 이미지는 실제 출력이며 `scripts/docs/screenshots.py`로 다시 만들 수 있습니다.
+모든 이미지는 실제 출력입니다. 터미널과 플레이그라운드 그림은 `scripts/docs/screenshots.py`로, 아래 콘솔 그림은
+`scripts/docs/console_shots.mjs`로 다시 만듭니다.
 
 | 시뮬레이터에서 실험 실행 | 실행 전에 거절 |
 |---|---|
 | ![cellenv run stim_response가 요약을 출력하고, cellenv show가 템플릿, 장비, 정책 digest, 전하량, 감사 체인을 보여 줌](docs/assets/quickstart.png) | ![범위를 벗어난 진폭과 모르는 파라미터는 필드 이름과 함께 거절되고, 차단된 채널과 건강 점수로 줄어든 진폭 한도는 사유 코드와 함께 거절됨](docs/assets/safety.png) |
 | **템플릿 목록과 설치 점검** | **브라우저에서 안전 범위 체험** |
-| ![cellenv templates가 baseline, reservoir_features, stim_response를 보여 주고 cellenv doctor가 Python, 패키지, 백엔드, 시뮬레이터를 점검](docs/assets/templates.png) | [![Hugging Face의 envelope playground: 정책 세 겹, 자극 계획, 검사마다 한도를 정한 계층, 해시 체인](docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): 정책을 쌓고 자극을 계획하고 감사 기록을 변조해 보는 것까지 브라우저 안에서 |
+| ![cellenv templates가 activity_clamp, baseline, reservoir_features, stim_response, validation을 보여 주고 cellenv doctor가 Python, 패키지, 백엔드, 시뮬레이터를 점검](docs/assets/templates.png) | [![Hugging Face의 envelope playground: 정책 세 겹, 자극 계획, 검사마다 한도를 정한 계층, 해시 체인](docs/assets/playground.png)](https://huggingface.co/spaces/cellenv/envelope-playground)<br>[huggingface.co/spaces/cellenv/envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground): 정책을 쌓고 자극을 계획하고 감사 기록을 변조해 보는 것까지 브라우저 안에서 |
 
 ## 빠른 시작 (시뮬레이터, 약 1분)
 
@@ -142,7 +143,7 @@ cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 **작업대**에서 실험을 작성합니다. 실험을 받을 배양체의 이력이 먼저 보이고, 그 위에 다음 실험을 올립니다.
 
 - **배양체 자극 이력.** 하루가 기둥 하나이고, 기둥의 높이가 그날의 전하 한도입니다. 안의 블록은 실행, 빗금 블록은 도중에
-  끝난 실행, 주황 블록은 지금 작성 중인 실험입니다. 건강 점수가 떨어지면 한도도 함께 낮아집니다.
+  끝난 실행, 주황 블록은 작성 중인 실험입니다. 건강 점수가 떨어지면 한도도 함께 낮아집니다.
 - **자극 값과 허용 범위.** 펄스 폭과 진폭을 두 축으로 한 그래프입니다. 장비·연구실·프로젝트·템플릿 한도, 건강 점수, 오늘 남은 전하가 모두 허용하는
   범위가 파란 영역입니다. 점을 끌어 값을 고르고, 영역을 벗어나면 어떤 한도를 넘었는지와 가장 가까운 허용 값을 알려 줍니다.
   회색 점은 이전 실행입니다.
@@ -158,7 +159,20 @@ cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 원본 기록과 맞지 않는 결과는 내보내지 않습니다. 연구 데이터 저장소가 읽는
 [RO-Crate](https://www.researchobject.org/ro-crate/) 형식으로 받습니다.
 
-![공유 화면: 숫자가 강조된 실행 설명 글, 전하를 눌러 펼친 적힌 값과 기록에서 다시 계산한 값과 근거 감사 기록, 아래에 내보내기 전 점검 목록](docs/assets/console-share.png)
+![공유 화면: 숫자가 강조된 실행 설명 글, 전하를 눌러 펼친 적힌 값과 기록에서 다시 계산한 값과 근거 감사 기록, 아래에 내보내기 점검 목록](docs/assets/console-share.png)
+
+**장비** 화면은 연구실이 가진 것을 적는 곳입니다. 실제 장비는 실행 전에 명세를 등록합니다. 어떤 배열로 연결했는지,
+채널이 몇 개인지, 어댑터가 어떤 호출을 지원하는지입니다. 장비가 스스로 보고한 값은 입력란 옆에 보여 주기만 하고 절대
+채워 넣지 않습니다. 장비에서 가져와 채운 명세는 장비를 장비 자신과 비교하는 것일 뿐이기 때문입니다. 실제 장비에는 현재
+유효한 검증 기록도 함께 보여 주고, 없으면 그 장비의 실험은 거부된다고 분명히 적습니다.
+
+![장비 화면: 시뮬레이터에는 합격 판정과 측정 시점과 왕복 시간이 달린 유효한 검증 기록이, mea-60 60채널로 등록된 rig-1에는 유효한 검증이 없어 실행이 거부된다는 안내가 보임](docs/assets/console-devices.png)
+
+**검증**도 다른 실행과 같은 하나의 실행이므로, 무엇을 확인했는지는 그 실행의 결과 화면에서 읽습니다. 판정과, 여섯 항목
+각각이 무엇을 측정했고 불합격일 때 실행을 거부하는지가 적힙니다. 장비 점검 자체가 배양체에 대한 실험이므로, 다른 실험과
+똑같이 계획되고 한도가 걸리고 기록됩니다.
+
+![검증 기록: 합격 판정과 여섯 항목이 측정한 값 — 등록된 명세, 필름 위치(측정 안 함), 기대대로 거부된 한도 3건, 왕복 시간, 유발 반응과 구간, 전후 활동 — 그리고 각 항목이 실행을 거부하는지](docs/assets/console-validation.png)
 
 콘솔은 영어와 한국어를 지원합니다. 사이드바 아래 버튼이나 `?lang=ko`로 바꿀 수 있습니다.
 

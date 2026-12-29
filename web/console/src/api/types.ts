@@ -23,6 +23,9 @@ export interface Device {
   /** What the device said it is at its last handshake, and what the lab declared it is. */
   info?: Record<string, unknown> | null
   declared?: { layout?: string; channel_count?: number; calls?: string[] } & Record<string, unknown> | null
+  /** The validation record that still stands for this device, as the server reads it. */
+  validation?: { job_id: string; verdict: string; measured_at: number | null; digest: string | null
+    round_trip_p99_ms: number | null; items: string[] } | null
 }
 export interface Term { name: string | null; id: string | null }
 export interface CultureDescription { species?: Term; cell_line?: Term; cell_type?: Term }

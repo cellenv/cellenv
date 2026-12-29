@@ -1212,3 +1212,33 @@ def test_a_closed_loop_needs_a_round_trip_that_keeps_up_with_it(client):
     lab.db.execute("DELETE FROM jobs")
     _passing_validation(client, dev["id"], round_trip_p99=12.0)
     assert submit(client, loop).status_code == 202
+
+
+def test_the_device_list_says_whether_a_validation_stands(client):
+    """An operator should not have to search the run list to find out whether a device may be run on."""
+    dev = _hardware(client, "rig-listed")
+    lab = client.app.state.lab
+    lab.inventory.set_declared(dev["id"], {"layout": "mea-60", "channel_count": 64, "calls": ["stim", "observe"]})
+    listed = {d["name"]: d for d in client.get("/api/v1/devices").json()}
+    assert listed["rig-listed"]["validation"] is None       # nothing has been measured on it yet
+
+    jid = _passing_validation(client, dev["id"], round_trip_p99=4.0)
+    lab.db.update("jobs", "id", jid, summary={**lab.db.one("SELECT summary FROM jobs WHERE id=?", (jid,))["summary"],
+                                              "declared": lab.inventory.device(dev["id"])["declared"]})
+    stands = {d["name"]: d for d in client.get("/api/v1/devices").json()}["rig-listed"]["validation"]
+    assert stands["job_id"] == jid and stands["verdict"] == "pass" and stands["round_trip_p99_ms"] == 4.0
+
+
+def test_a_simulator_is_answered_with_the_record_it_has(client):
+    """A simulator is not gated on a validation, but one that was validated shows what was measured."""
+    lab = client.app.state.lab
+    sim = lab.inventory.devices()[0]
+    assert sim["kind"] == "sim"
+    assert {d["id"]: d for d in client.get("/api/v1/devices").json()}[sim["id"]]["validation"] is None
+
+    lab.inventory.set_declared(sim["id"], {"layout": "grid-8x8", "channel_count": 64, "calls": ["stim", "observe"]})
+    jid = _passing_validation(client, sim["id"], round_trip_p99=0.2)
+    row = lab.db.one("SELECT summary FROM jobs WHERE id=?", (jid,))["summary"]
+    lab.db.update("jobs", "id", jid, summary={**row, "device": {}, "declared": lab.inventory.device(sim["id"])["declared"]})
+    stands = {d["id"]: d for d in client.get("/api/v1/devices").json()}[sim["id"]]["validation"]
+    assert stands["job_id"] == jid and stands["verdict"] == "pass"

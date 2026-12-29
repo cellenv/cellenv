@@ -14,7 +14,7 @@ export function CultureRings({ data, onRun }: { data: CultureTimeline; onRun: (i
   const [active, setActive] = useState<string | null>(null)
   const runs = data.days.flatMap((d) => d.runs), drawn = rings(runs), c = DISH.size / 2
   const newest = [...drawn].reverse()
-  if (!runs.length) return <div className="muted">{t('최근 90일 동안 이 배양체에서 한 실행이 없습니다.', 'This culture has had no runs in the last 90 days.')}</div>
+  if (!runs.length) return <div className="muted">{t('최근 90일간 이 배양체의 실행이 없습니다.', 'This culture has had no runs in the last 90 days.')}</div>
   return (
     <div className="stack">
       <div className="cr">
@@ -34,7 +34,7 @@ export function CultureRings({ data, onRun }: { data: CultureTimeline; onRun: (i
         </svg>
         <div className="scroll cr-list">
           <table>
-            <thead><tr><th>{t('실행 (바깥 고리부터)', 'Run (outer ring first)')}</th><th>{t('건강 점수', 'Health')}</th><th>{t('허용한 전하', 'Charge admitted')}</th><th>{t('거부', 'Denied')}</th></tr></thead>
+            <thead><tr><th>{t('실행 (바깥 고리부터)', 'Run (outer ring first)')}</th><th>{t('건강 점수', 'Health')}</th><th>{t('허용 전하', 'Charge admitted')}</th><th>{t('거부', 'Denied')}</th></tr></thead>
             <tbody>{newest.map(({ run: r }) => (
               <tr key={r.id} className={r.id === active ? 'on' : ''} onMouseEnter={() => setActive(r.id)} onMouseLeave={() => setActive(null)}>
                 <td><button type="button" className="tm-link" onFocus={() => setActive(r.id)} onBlur={() => setActive(null)} onClick={() => onRun(r.id)}>{time(r.started_at)}</button> {templateName(r.template)} {r.state !== 'COMPLETED' && <StatusBadge s={r.state} />}</td>
@@ -49,7 +49,7 @@ export function CultureRings({ data, onRun }: { data: CultureTimeline; onRun: (i
         <span className="key"><i className="cr-key well" />{t('건강 점수 0.9 이상', 'health 0.9 and up')}</span>
         <span className="key"><i className="cr-key fair" />{t('0.8 이상', '0.8 and up')}</span>
         <span className="key"><i className="cr-key low" />{t('0.8 미만', 'below 0.8')}</span>
-        <span>{t('고리가 굵을수록 전하가 많습니다. 끊긴 고리는 도중에 끝난 실행이고, 고리 위의 짧은 주황 선은 거부된 펄스입니다.', 'A thicker ring had more charge. A broken one was cut off, and short orange marks on it are denied pulses.')}</span>
+        <span>{t('고리 두께: 전하량, 끊긴 고리: 미완료 실행, 짧은 주황 선: 거부된 펄스', 'Ring width: charge. Broken ring: unfinished run. Short orange marks: denied pulses.')}</span>
         {runs.length > MOST_RINGS && <span>{t(`최근 90일의 실행 ${runs.length}개 중 마지막 ${MOST_RINGS}개입니다.`, `The last ${MOST_RINGS} of ${runs.length} runs in 90 days.`)} <Link to="/jobs">{t('모든 실행 보기', 'See all runs')}</Link></span>}
       </div>
     </div>

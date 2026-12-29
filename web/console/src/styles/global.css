@@ -48,6 +48,8 @@ h1 { margin:0; font-size:22px } h2 { margin:0 0 12px; font-size:15px } h3 { marg
 table { width:100%; border-collapse:collapse } th,td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top }
 th { font-size:12px; color:var(--muted); font-weight:700 } a.plain { font-weight:700; color:var(--ink); text-decoration:none } a.plain:hover { text-decoration:underline }
 tr.click { cursor:pointer } tr.click:hover td { background:#FBFAF7 }
+/* a row and the row under it that belongs to it: one device, so one line under the pair */
+tr.kept td { border-bottom:none; padding-bottom:2px }
 .form { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px }
 .form.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .field { display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:700 }

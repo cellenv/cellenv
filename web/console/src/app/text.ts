@@ -4,7 +4,7 @@ import { LAYER, t } from '../i18n'
 /** Words that differ when these screens are embedded elsewhere (the hosted product reuses them). */
 export interface ConsoleText { projectLabel: string; projectNone: string; projectHint: string; layers?: Record<string, string> }
 export const DEFAULT_TEXT: ConsoleText = {
-  projectLabel: t('프로젝트 정책', 'Project policy'), projectNone: t('없음 (연구실 정책만)', 'None (lab policy only)'), projectHint: t('프로젝트 정책은 연구실 정책 위에 겹쳐 적용됩니다.', 'A project policy is stacked on top of the lab policy.'),
+  projectLabel: t('프로젝트 정책', 'Project policy'), projectNone: t('없음 (연구실 정책만)', 'None (lab policy only)'), projectHint: t('프로젝트 정책은 연구실 정책에 추가로 적용됩니다.', 'A project policy is stacked on top of the lab policy.'),
 }
 export const TextCtx = createContext<ConsoleText>(DEFAULT_TEXT)
 export const useText = () => useContext(TextCtx)

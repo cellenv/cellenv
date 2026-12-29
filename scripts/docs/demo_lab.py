@@ -27,6 +27,10 @@ def sr(amplitude: float, width: int, trials: int, channels: tuple[int, ...] = (2
 CLAMP = {"template": "activity_clamp", "params": {"channels": [27, 28], "sense_channels": [35, 36], "amplitude_ua": 1.5,
                                                   "width_us": 200, "duration_s": 60, "target_spikes": 3, "baseline_s": 5}}
 BASELINE = {"template": "baseline", "params": {}}
+# The check a lab runs on a device before it runs experiments on it. On the simulator it needs no
+# declaration, and it is here so the console has a validation record to show.
+VALIDATION = {"template": "validation", "params": {"channel": 27, "round_trip_n": 200, "trials": 20,
+                                                  "decide_every_ms": 50, "baseline_s": 5}}
 KILLED = "killed"      # the run after this marker is cut off by ending the process
 # days ago -> what ran
 WEEK: dict[int, list] = {
@@ -62,6 +66,25 @@ def one_day(data: Path, days_ago: int) -> None:
                 time.sleep(0.002 if kill else 0.05)
                 job = c.get(f"/api/v1/jobs/{job['id']}").json()
             print(f"{days_ago} days ago: {job['template']} {job['state']} {job['error'] or ''}")
+        if days_ago == 0:
+            # A simulator is not gated on a validation, but the one here is declared and checked so that the
+            # console has a record that stands, as a real rig's would be.
+            sim = c.get("/api/v1/devices").json()[0]
+            c.put(f"/api/v1/devices/{sim['id']}/declaration",
+                  json={"declared": {"layout": "grid-8x8", "channel_count": 64, "calls": ["stim", "observe"]}})
+            job = c.post("/api/v1/jobs", json=VALIDATION, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+            while job["state"] in ("QUEUED", "ASSIGNED", "RUNNING"):
+                time.sleep(0.05)
+                job = c.get(f"/api/v1/jobs/{job['id']}").json()
+            print(f"0 days ago: validation {job['state']} {job['error'] or ''}")
+            # A rig the lab has declared but whose agent has not connected: the device page is where an
+            # operator writes the array, the channel count and the calls, and where a device without a
+            # validation that stands says that its runs are refused.
+            rig = c.post("/api/v1/devices", json={"name": "rig-1", "kind": "mea"}).json()
+            rig = rig.get("device", rig)
+            c.put(f"/api/v1/devices/{rig['id']}/declaration",
+                  json={"declared": {"layout": "mea-60", "channel_count": 60, "calls": ["stim", "observe"]}})
+            print("0 days ago: declared rig-1")
 
 
 def main() -> int:

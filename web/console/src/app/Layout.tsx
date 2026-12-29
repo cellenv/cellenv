@@ -34,7 +34,7 @@ export function Layout() {
             <ChainStatus c={chain.data} compact />
             {me.data && <span>{me.data.name} · {ROLE[me.data.role]}</span>}
             <button className="btn sm ghost" onClick={() => setLang(LANG === 'ko' ? 'en' : 'ko')}
-                    aria-label={t('언어: 한국어. English로 바꾸기', 'Language: English. Switch to Korean')}>
+                    aria-label={t('언어: 한국어. English로 전환', 'Language: English. Switch to Korean')}>
               {LANG === 'ko' ? 'English' : '한국어'}</button>
           </div>
         </nav>

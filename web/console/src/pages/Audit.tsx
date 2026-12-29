@@ -23,7 +23,7 @@ export function Audit() {
   const range = `${total ? page * PAGE + 1 : 0}–${Math.min(total, (page + 1) * PAGE)}`
   return (
     <>
-      <div className="head"><div><h1>{t('감사 로그', 'Audit log')}</h1><p className="muted">{t('제출부터 결과까지의 모든 검사와 정책 변경이 순서대로 남습니다. 기록끼리 해시로 이어져 있어 중간을 고치면 드러납니다. 내용은 저장된 영어 원문 그대로입니다.', 'Every check and policy change, from submission to result, in order. Entries are chained by hash, so a change in the middle shows.')}</p></div>
+      <div className="head"><div><h1>{t('감사 로그', 'Audit log')}</h1><p className="muted">{t('제출부터 결과까지의 모든 검사와 정책 변경을 순서대로 기록합니다. 각 기록은 해시로 연결되어 변조 여부를 확인할 수 있습니다. 내용은 영어 원문으로 표시됩니다.', 'Every check and policy change, from submission to result, in order. Entries are chained by hash, so a change in the middle shows.')}</p></div>
         <button className="btn ghost" onClick={() => download('/api/v1/audit/export.csv', 'cellenv-audit.csv')}>{t('CSV 내보내기', 'Export CSV')}</button></div>
       <section className="card row between">
         <ChainStatus c={c} />
@@ -45,7 +45,7 @@ export function Audit() {
               <td><StatusBadge s={a.decision} /></td><td className="mono">{a.code ?? ''}</td><td className="small" style={{ minWidth: 220 }}>{a.message}</td>
               <td className="small">{a.job_id && <Link to={`/jobs/${a.job_id}`}>{a.job_id.slice(-6)}</Link>}</td>
               <td className="mono muted">{short(a.hash)}</td></tr>))}
-            {total === 0 && list.data && <tr><td colSpan={8} className="muted">{t('조건에 맞는 기록이 없습니다.', 'No entries match.')}</td></tr>}</tbody>
+            {total === 0 && list.data && <tr><td colSpan={8} className="muted">{t('조건에 해당하는 기록이 없습니다.', 'No entries match.')}</td></tr>}</tbody>
         </table></div>
         <div className="row between small">
           <span className="muted">{t(`전체 ${num(total)}건 중 ${range}`, `${range} of ${num(total)}`)}</span>

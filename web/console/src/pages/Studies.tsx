@@ -35,25 +35,25 @@ function noteText(n: AnalysisNote, groupColumn: string): string {
   const group = groupColumn === 'culture_id' ? '배양체' : groupColumn
   switch (n.code) {
     case 'one_group':
-      return t(`모든 실행이 ${group} 하나에서 나왔습니다. 이 결과는 이 배양체에만 해당하며, 다른 배양체에서도 같을지는 이 연구로 알 수 없습니다.`,
+      return t(`모든 실행이 ${group} 하나에서 수행되었습니다. 이 결과는 해당 배양체에만 적용되며, 다른 배양체로 일반화할 수 없습니다.`,
                n.text)
     case 'no_group_recorded':
-      return t(`어느 ${group}에서 실행했는지 기록한 실행이 없어 배양체 항 없이 계산했습니다. 군 사이 차이인지 배양체 사이 차이인지 가릴 수 없습니다.`,
+      return t(`${group} 기록이 있는 실행이 없어 배양체 항 없이 계산했습니다. 군 간 차이와 배양체 간 차이를 구분할 수 없습니다.`,
                n.text)
     case 'unrecorded_runs_dropped':
-      return t(`${group}를 기록하지 않은 실행 ${v.runs}건을 뺐습니다. 어느 배양체에서 실행했는지 모르는 실행은 기록이 있는 실행 옆에 둘 수 없습니다.`,
+      return t(`${group} 기록이 없는 실행 ${v.runs}건을 제외했습니다. 배양체를 알 수 없는 실행은 기록이 있는 실행과 함께 분석할 수 없습니다.`,
                n.text)
     case 'runs_unfinished':
-      return t(`끝나지 않은 실행 ${v.runs}건을 뺐습니다.`, n.text)
+      return t(`완료되지 않은 실행 ${v.runs}건을 제외했습니다.`, n.text)
     case 'single_run_arm':
-      return t(`${v.arms} 군은 실행이 한 건뿐이라, 추정값이 측정 한 번에 기대고 있습니다.`, n.text)
+      return t(`${v.arms} 군은 실행이 1건뿐이어서 추정값이 측정 1회에만 근거합니다.`, n.text)
     case 'arms_confounded':
-      return t(`군마다 배양체가 하나씩이라 군과 배양체를 가릴 수 없습니다. 추정값이 무엇이든 마찬가지입니다.`, n.text)
+      return t(`군마다 배양체가 1개뿐이어서 추정값과 관계없이 군의 효과와 배양체의 효과를 구분할 수 없습니다.`, n.text)
     case 'no_spread':
-      return t(`한 군의 실행들이 똑같은 값을 기록해, 차이를 견줄 편차가 없습니다. 추정값은 그대로지만 구간과 p값은 계산하지 않았습니다.`,
+      return t(`군 안의 모든 실행이 같은 값을 기록해 비교할 편차가 없습니다. 추정값은 유효하지만 신뢰구간과 p값은 계산하지 않았습니다.`,
                n.text)
     case 'group_spread_at_edge':
-      return t(`배양체 사이 편차가 탐색 범위 끝까지 갔습니다. 비율은 수치가 아니라 '크다'로 읽으십시오.`, n.text)
+      return t(`배양체 간 편차가 탐색 범위의 한계에 도달했습니다. 비율은 정확한 수치가 아니라 큰 값이라는 의미로만 해석하세요.`, n.text)
     default:
       return n.text
   }
@@ -77,9 +77,9 @@ function Analysis({ id, control }: { id: string; control: string | null }) {
               `${f.n} runs on ${f.groups} ${f.groups === 1 ? 'culture' : 'cultures'}`)
           : t(`실행 ${f.n}건, 배양체 기록 없음`, `${f.n} runs, no culture recorded`)} ·{' '}
         {f.group_term
-          ? t(`배양체 사이 편차 ${num(f.sigma_u)}, 실행 사이 ${num(f.sigma_e)} (ICC ${f.icc!.toFixed(2)})`,
+          ? t(`배양체 간 편차 ${num(f.sigma_u)}, 실행 간 ${num(f.sigma_e)} (ICC ${f.icc!.toFixed(2)})`,
               `between cultures ${num(f.sigma_u)}, within ${num(f.sigma_e)} (ICC ${f.icc!.toFixed(2)})`)
-          : t(`배양체 사이 편차는 추정하지 않음, 실행 사이 ${num(f.sigma_e)}`,
+          : t(`배양체 간 편차 추정 안 함, 실행 간 ${num(f.sigma_e)}`,
               `between cultures not estimated, within ${num(f.sigma_e)}`)}
       </div>
       <div className="scroll"><table>
@@ -99,7 +99,7 @@ function Analysis({ id, control }: { id: string; control: string | null }) {
             <td className="mono small">{c.df.toFixed(0)} · {c.basis === 'between' ? t('배양체 기준', 'by cultures') : t('실행 기준', 'by runs')}</td></tr>))}
         </tbody></table></div>
       {f.notes.map((n) => <div key={n.code + n.text} className="note small">{noteText(n, f.group)}</div>)}
-      <div className="small muted">{t('가려 보는 용도입니다. 논문에 쓸 분석을 대신하지 않습니다.',
+      <div className="small muted">{t('탐색용 분석입니다. 논문용 분석을 대체하지 않습니다.',
         'For screening. It does not replace the analysis a paper needs.')}</div>
     </div>
   )
@@ -112,7 +112,7 @@ function Approval({ a }: { a: StudyApprovalState }) {
   const when = a.expires_on === null
     ? t(`${a.approved_on} 승인, 만료일 없음`, `approved ${a.approved_on}, no end date`)
     : a.expired
-      ? t(`${a.expires_on}에 만료되어 새 실행을 받지 않습니다`, `ran out on ${a.expires_on}; no new run is given an arm`)
+      ? t(`${a.expires_on} 만료, 새 실행을 제출할 수 없습니다`, `expired on ${a.expires_on}; no new runs are accepted`)
       : t(`${a.expires_on}까지 (${a.days_left}일 남음)`, `until ${a.expires_on} (${a.days_left} days left)`)
   // One sentence in one block: an alert that wraps its parts to the edges of the card reads as three
   // fragments joined by middots.
@@ -143,7 +143,7 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
         <div><h2 style={{ margin: 0 }}>{s.title}</h2>
           <div className="small muted">{templateName(s.template)}@{s.template_version} · {t(`${s.registered_by_name} 님이 사전등록`, `Preregistered by ${s.registered_by_name}`)} · {time(s.registered_at)}</div></div>
         <span className={`badge ${s.status === 'closed' ? 'b-idle' : s.complete ? 'b-ok' : 'b-run'}`}>
-          {s.status === 'closed' ? t('종료', 'Closed') : s.complete ? t('계획만큼 완료', 'Planned runs done') : t('진행 중', 'Running')}</span>
+          {s.status === 'closed' ? t('종료', 'Closed') : s.complete ? t('계획 횟수 완료', 'Planned runs done') : t('진행 중', 'Running')}</span>
       </div>
       <div className="stack" style={{ gap: 4 }}>
         <span><b>{t('질문', 'Question')}</b> {s.question}</span>
@@ -151,24 +151,24 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
         {s.notes && <span className="small muted">{s.notes}</span>}
       </div>
       {s.approval && <Approval a={s.approval} />}
-      <div className="scroll"><table><thead><tr><th>{t('군', 'Arm')}</th><th>{t('바꾸는 값', 'Changes')}</th><th>{t('진행', 'Progress')}</th></tr></thead>
+      <div className="scroll"><table><thead><tr><th>{t('군', 'Arm')}</th><th>{t('변경 값', 'Changes')}</th><th>{t('진행', 'Progress')}</th></tr></thead>
         <tbody>{s.arms.map((a) => <ArmBar key={a.name} a={a} />)}</tbody></table></div>
       <div className="small muted row" style={{ gap: 8 }}>
-        <span>{t('고정한 값', 'Fixed for every arm')}: <span className="mono">{Object.entries(s.params).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(' ') || '–'}</span></span>
-        <span>{t('등록 지문', 'Digest')} <span className="mono">{s.digest.slice(0, 12)}</span><Copy text={s.digest} label={t('복사', 'Copy')} /></span>
+        <span>{t('고정 값', 'Fixed for every arm')}: <span className="mono">{Object.entries(s.params).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(' ') || '–'}</span></span>
+        <span>{t('등록 해시', 'Fingerprint')} <span className="mono">{s.digest.slice(0, 12)}</span><Copy text={s.digest} label={t('복사', 'Copy')} /></span>
       </div>
       {err && <div className="alert">{err}</div>}
       {s.status === 'open' && !s.complete && me?.can.includes('submit') && s.approval?.expired && (
-        <div className="small muted">{t('승인이 만료되어 새 실행을 제출할 수 없습니다. 갱신된 승인으로 연구를 새로 등록하십시오.',
+        <div className="small muted">{t('승인이 만료되어 새 실행을 제출할 수 없습니다. 갱신된 승인으로 새 연구를 등록하세요.',
           'No new run can be submitted under an approval that has run out: register the study that follows the renewal.')}</div>)}
       {s.status === 'open' && !s.complete && !s.approval?.expired && me?.can.includes('submit') && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); act(api.submit({ study: s.id, template: s.template, culture: culture || undefined })) }}>
           <select value={culture} onChange={(e) => setCulture(e.target.value)} aria-label={t('배양체', 'Culture')}>
-            <option value="">{t('배양체 자동 선택', 'Pick a culture for me')}</option>
+            <option value="">{t('배양체 자동 선택', 'Pick automatically')}</option>
             {(cultures.data ?? []).filter((c) => c.status === 'active').map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
           <button className="btn">{t('다음 실행 제출', 'Submit the next run')}</button>
-          <span className="small muted">{t('군은 서버가 정합니다.', 'The server decides which arm it is.')}</span>
+          <span className="small muted">{t('군은 서버가 배정합니다.', 'The server assigns the arm.')}</span>
         </form>
       )}
       {full.data?.runs && full.data.runs.length > 0 && (
@@ -181,20 +181,20 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
       )}
       {s.completed > 0 && (
         <div className="row small" style={{ gap: 8 }}>
-          <span className="muted">{t('실행들을 한 표로 내려받기', 'The runs as one table')}:</span>
+          <span className="muted">{t('전체 실행 표 다운로드', 'Download all runs as a table')}:</span>
           <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'parquet'), `${s.id}-lake.zip`).catch((e: Error) => setErr(problem(e)))}>Parquet</button>
           <button className="btn sm ghost" onClick={() => download(api.studyLakeUrl(s.id, 'csv'), `${s.id}-lake.zip`).catch((e: Error) => setErr(problem(e)))}>CSV</button>
-          <span className="muted">{t('실행·시행·채널 표와 등록 내용이 들어 있습니다.', 'Runs, trials and channels, with what was registered.')}</span>
+          <span className="muted">{t('실행·반복·채널 표와 등록 내용이 포함됩니다.', 'Includes runs, trials, channels and the registration.')}</span>
         </div>)}
       {s.completed > 1 && (
-        <details><summary className="muted">{t('군 사이 차이 보기', 'Compare the arms')}</summary>
+        <details><summary className="muted">{t('군 간 차이 보기', 'Compare the arms')}</summary>
           <Analysis id={s.id} control={s.control} /></details>)}
       {s.status === 'closed'
         ? <div className="note small">{t(`${s.closed_by_name} 님이 종료: ${s.close_note}`, `Closed by ${s.closed_by_name}: ${s.close_note}`)}</div>
         : mine && (closing
           ? <form className="row" onSubmit={(e) => { e.preventDefault(); act(api.closeStudy(s.id, note.trim())) }}>
               <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} style={{ flex: 1 }}
-                placeholder={t('종료하는 이유', 'Why it is closed')} aria-label={t('종료 사유', 'Reason for closing')} />
+                placeholder={t('종료 사유', 'Reason for closing')} aria-label={t('종료 사유', 'Reason for closing')} />
               <button className="btn danger sm" disabled={!note.trim()}>{t('종료', 'Close')}</button>
               <button type="button" className="btn sm ghost" onClick={() => setClosing(false)}>{t('취소', 'Cancel')}</button>
             </form>
@@ -236,18 +236,18 @@ function Register({ onDone }: { onDone: () => void }) {
       })
       onDone()
     } catch (e) {
-      setErr(e instanceof SyntaxError ? t('파라미터는 JSON이어야 합니다.', 'Parameters have to be JSON.') : problem(e))
+      setErr(e instanceof SyntaxError ? t('파라미터는 JSON 형식으로 입력하세요.', 'Parameters must be valid JSON.') : problem(e))
     }
   }
 
   return (
     <form className="card stack" onSubmit={save}>
       <h2 style={{ margin: 0 }}>{t('연구 사전등록', 'Preregister a study')}</h2>
-      <p className="small muted">{t('등록하면 프로토콜이 지문으로 고정되고, 이후에는 바뀌지 않습니다. 다른 프로토콜은 새 연구로 등록합니다.',
+      <p className="small muted">{t('등록한 프로토콜은 해시로 고정되며 변경할 수 없습니다. 다른 프로토콜은 새 연구로 등록하세요.',
         'Registering fixes the protocol in a digest. Nothing changes afterwards; a different protocol is a new study.')}</p>
       <input required maxLength={120} value={f.title} onChange={set('title')} placeholder={t('제목', 'Title')} aria-label={t('제목', 'Title')} />
-      <textarea required maxLength={2000} rows={2} value={f.question} onChange={set('question')} placeholder={t('무엇을 묻는가', 'The question')} aria-label={t('질문', 'Question')} />
-      <textarea required maxLength={2000} rows={2} value={f.hypothesis} onChange={set('hypothesis')} placeholder={t('무엇을 예상하는가', 'The hypothesis')} aria-label={t('가설', 'Hypothesis')} />
+      <textarea required maxLength={2000} rows={2} value={f.question} onChange={set('question')} placeholder={t('연구 질문', 'The question')} aria-label={t('질문', 'Question')} />
+      <textarea required maxLength={2000} rows={2} value={f.hypothesis} onChange={set('hypothesis')} placeholder={t('예상 결과', 'The hypothesis')} aria-label={t('가설', 'Hypothesis')} />
       <div className="row">
         <select value={f.template} onChange={set('template')} aria-label={t('템플릿', 'Template')}>
           {(templates.data ?? []).map((tp) => <option key={tp.id} value={tp.id}>{templateName(tp.id)}</option>)}
@@ -256,7 +256,7 @@ function Register({ onDone }: { onDone: () => void }) {
           placeholder={t('모든 군에 고정할 파라미터 (JSON)', 'Parameters fixed for every arm (JSON)')}
           aria-label={t('고정 파라미터', 'Fixed parameters')} />
       </div>
-      <div className="scroll"><table><thead><tr><th>{t('군 이름', 'Arm')}</th><th>{t('이 군만 바꾸는 값 (JSON)', 'What this arm changes (JSON)')}</th><th>{t('계획 횟수', 'Planned runs')}</th><th>{t('대조군', 'Control')}</th></tr></thead>
+      <div className="scroll"><table><thead><tr><th>{t('군 이름', 'Arm')}</th><th>{t('군별 변경 값 (JSON)', 'Values changed in this arm (JSON)')}</th><th>{t('계획 횟수', 'Planned runs')}</th><th>{t('대조군', 'Control')}</th></tr></thead>
         <tbody>{arms.map((a, i) => (
           <tr key={i}>
             <td><input required maxLength={40} value={a.name} onChange={(e) => setArm(i, 'name', e.target.value)} aria-label={t(`${i + 1}번째 군 이름`, `Arm ${i + 1} name`)} /></td>
@@ -272,7 +272,7 @@ function Register({ onDone }: { onDone: () => void }) {
         {arms.length > 2 && <button type="button" className="btn sm ghost" onClick={() => setArms(arms.slice(0, -1))}>{t('마지막 군 삭제', 'Remove the last arm')}</button>}
       </div>
       <fieldset className="stack" style={{ gap: 6 }}>
-        <legend className="small muted">{t('윤리 승인 (IRB) — 등록 지문에 함께 고정됩니다', 'Ethics approval (IRB) — fixed in the digest with the rest')}</legend>
+        <legend className="small muted">{t('윤리 승인 (IRB) — 등록 해시에 포함됩니다', 'Ethics approval (IRB) — included in the fingerprint')}</legend>
         <div className="row">
           <input maxLength={120} value={ap.authority} onChange={setA('authority')} style={{ flex: 1 }} required={anyApproval}
             placeholder={t('승인 기관', 'The board')} aria-label={t('승인 기관', 'Approving board')} />
@@ -283,7 +283,7 @@ function Register({ onDone }: { onDone: () => void }) {
           <label className="small muted row" style={{ gap: 6 }}>{t('승인일', 'Approved on')}
             <input type="date" value={ap.approved_on} onChange={setA('approved_on')} required={anyApproval}
               aria-label={t('승인일', 'Approved on')} /></label>
-          <label className="small muted row" style={{ gap: 6 }}>{t('만료일 (없으면 비워 둡니다)', 'Expires on (leave empty if it does not)')}
+          <label className="small muted row" style={{ gap: 6 }}>{t('만료일 (없으면 비워 두세요)', 'Expires on (leave empty if it does not)')}
             <input type="date" value={ap.expires_on} onChange={setA('expires_on')} aria-label={t('만료일', 'Expires on')} /></label>
         </div>
         <input maxLength={500} value={ap.scope_note} onChange={setA('scope_note')}
@@ -306,13 +306,13 @@ export function Studies() {
     <>
       <div className="head">
         <div><h1>{t('연구', 'Studies')}</h1>
-          <p className="muted">{t('질문과 가설, 프로토콜, 군별 계획 횟수를 실행 전에 등록합니다. 실행마다 어느 군인지는 서버가 정합니다.',
+          <p className="muted">{t('실행 전에 질문, 가설, 프로토콜, 군별 계획 횟수를 등록합니다. 실행별 군 배정은 서버가 수행합니다.',
             'The question, the hypothesis, the protocol and how many runs each arm plans for, registered before the first run. The server decides which arm each run is.')}</p></div>
         {me?.can.includes('submit') && !adding && <button className="btn" onClick={() => setAdding(true)}>{t('연구 사전등록', 'Preregister a study')}</button>}
       </div>
       {studies.error && <div className="alert">{studies.error}</div>}
       {adding && <Register onDone={() => { setAdding(false); studies.reload() }} />}
-      {items.length === 0 && !adding && <div className="card muted">{t('아직 등록된 연구가 없습니다.', 'No study has been registered yet.')}</div>}
+      {items.length === 0 && !adding && <div className="card muted">{t('등록된 연구가 없습니다.', 'No study has been registered yet.')}</div>}
       {items.map((s) => <StudyCard key={s.id} s={s} onChange={studies.reload} />)}
     </>
   )
