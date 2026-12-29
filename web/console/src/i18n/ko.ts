@@ -88,7 +88,7 @@ export const PARAM: Record<string, string> = {
   window_ms: '반응 관찰 시간', record: '원본 기록 저장', baseline_s: '전후 자발 활동 기록', duration_s: '기록 시간', inputs: '입력 벡터', input_channels: '입력 채널',
   encoding: '입력 변환 방식', threshold: '임계값', max_pulses: '최대 펄스 수', stim_window_ms: '자극 시간', bins: '시간 구간 수', rest_ms: '입력 사이 휴식',
   sense_channels: '감지 채널', target_spikes: '목표 스파이크 수',
-  channel: '검증 채널', declared: '선언한 장비 사양', round_trip_n: '왕복 측정 횟수', observe_ms: '1회 관찰 시간',
+  channel: '검증 채널', declared: '등록한 장비 명세', round_trip_n: '왕복 측정 횟수', observe_ms: '1회 관찰 시간',
   decide_every_ms: '판단 간격', position_um: '필름 구멍–전극 허용 거리', confirmed_by: '확인자', seed: '난수 시드',
 }
 
@@ -98,7 +98,7 @@ export const TEMPLATE_ABOUT: Record<string, string> = {
   stim_response: '같은 채널을 반복 자극하고 펄스별 유발 스파이크 수를 측정합니다.',
   reservoir_features: '입력 벡터를 자극 패턴으로 변환해 전달하고, 입력마다 채널 × 시간 구간의 특징 행렬을 기록합니다.',
   activity_clamp: '감지 채널의 활동이 목표보다 낮으면 자극하여 활동을 유지합니다.',
-  validation: '장비가 선언한 사양과 일치하는지, 한도를 초과한 펄스를 거부하는지, 왕복 시간이 얼마인지 측정해 기록합니다. 실제 장비에서 실험하려면 이 기록이 필요합니다.',
+  validation: '장비가 등록한 명세와 일치하는지, 한도를 초과한 펄스를 거부하는지, 왕복 시간이 얼마인지 측정해 기록합니다. 실제 장비에서 실험하려면 이 기록이 필요합니다.',
 }
 export const PARAM_ABOUT: Record<string, string> = {
   channel: '한도 확인과 자극·가짜 자극 비교에 사용할 채널 1개', round_trip_n: '관찰 1회의 왕복 시간을 측정하는 횟수',
