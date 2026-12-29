@@ -3,6 +3,7 @@ export const CHECK_LABEL: Record<string, string> = {
   HEALTH: 'Culture health', CHANNELS: 'Channels', AMPLITUDE: 'Amplitude', WIDTH: 'Pulse width', RATE: 'Rate',
   RUN_BUDGET: 'Charge per run', CULTURE_BUDGET: 'Culture charge today', CULTURE_UNAVAILABLE: 'Culture', CULTURE_DEGRADED: 'Culture health', TEMPLATE_HELD: 'Held after activity drop', SPEC_INVALID: 'Input',
   REAL_ACCESS: 'Real device access', QUOTA_EXCEEDED: 'Monthly quota',
+  VALIDATION_REQUIRED: 'Device validation', LOOP_TOO_SLOW: 'Round trip',
 }
 
 export const REASON: Record<string, { text: string; fix: string; wide?: boolean }> = {
@@ -40,7 +41,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   INTERNAL: { text: 'Internal server error.', fix: 'Check the logs.' },
   REAL_ACCESS: { text: 'Real devices are not available to you yet.', fix: 'Run on the simulator first, or check your access request.' },
   QUOTA_EXCEEDED: { text: 'The monthly quota has been reached.', fix: 'Ask your organization admin to raise it.', wide: true },
-  VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands.', fix: 'Run the device validation template once from the Workbench, then submit again.', wide: true },
+  VALIDATION_REQUIRED: { text: 'This device has no validation record that still stands, or the record did not measure the round trip.', fix: 'Run the device validation template once from the Workbench, then submit again.' },
   LOOP_TOO_SLOW: { text: 'This device answers more slowly than this run decides.', fix: 'Lengthen the window, or run it on a faster device. Validating it again will not make it faster.', wide: true },
   REPLAY_DEVICE: { text: 'A device that replays a recording cannot fill a study arm.', fix: 'Run the replay on its own, and fill the arm from a real device or the simulator.' },
   BUSY: { text: 'The device is busy with another run, so this one went back to the queue.', fix: 'Wait for its turn, or pick another device.' },

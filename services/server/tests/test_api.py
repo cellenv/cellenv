@@ -949,6 +949,32 @@ def test_a_limit_the_device_did_not_refuse_is_not_buried_by_redeclaring(client):
     assert r.status_code == 409 and r.json()["detail"]["code"] == "VALIDATION_REQUIRED"
 
 
+def test_a_limit_the_device_did_not_refuse_is_not_buried_by_a_policy_that_changed_back(client):
+    """Item 3 is measured against the ceilings in force then, so another policy retires what it proves
+    about a device that passed. A device that delivered a pulse it was asked to refuse is wired wrong
+    under any ceiling, and lowering a limit and raising it back must not bring an older pass with it."""
+    dev = _hardware(client, "rig-repolicied")
+    lab = client.app.state.lab
+    passed = _passing_validation(client, dev["id"])
+    lab.db.update("jobs", "id", passed, ended_at=time.time() - 600)
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"]))["job_id"] == passed
+
+    # The same device, failing its limits under a policy that is not the one in force now.
+    failed = _passing_validation(client, dev["id"], tag="_b")
+    row = lab.db.one("SELECT summary, policy FROM jobs WHERE id=?", (failed,))
+    record, policy = row["summary"], row["policy"]
+    record["verdict"] = "fail"
+    for i in record["items"]:
+        if i["id"] == "limits":
+            i["verdict"] = "fail"
+    policy["site"]["max_amplitude_ua"] = policy["site"]["max_amplitude_ua"] / 2
+    lab.db.update("jobs", "id", failed, summary=record, policy=policy, ended_at=time.time())
+
+    assert lab.jobs.validation_for(lab.inventory.device(dev["id"])) is None
+    r = submit(client, {"template": "baseline", "params": {"duration_s": 1}, "device": dev["id"]})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "VALIDATION_REQUIRED"
+
+
 def test_a_preflight_says_what_a_submission_would_about_the_device(client):
     """A screen that only learns of a missing validation from the button has told the researcher their run
     was fine right up until it was not."""

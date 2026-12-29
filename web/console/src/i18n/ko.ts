@@ -3,6 +3,7 @@ export const CHECK_LABEL: Record<string, string> = {
   HEALTH: '배양체 건강', CHANNELS: '채널', AMPLITUDE: '진폭', WIDTH: '펄스 폭', RATE: '자극 빈도',
   RUN_BUDGET: '실행 한 번의 전하', CULTURE_BUDGET: '배양체 하루 전하', CULTURE_UNAVAILABLE: '배양체', CULTURE_DEGRADED: '배양체 건강', TEMPLATE_HELD: '활동 급감 보류', SPEC_INVALID: '입력값',
   REAL_ACCESS: '실제 장비 접근', QUOTA_EXCEEDED: '월 사용 한도',
+  VALIDATION_REQUIRED: '장비 검증', LOOP_TOO_SLOW: '왕복 시간',
 }
 
 export const REASON: Record<string, { text: string; fix: string; wide?: boolean }> = {
@@ -40,7 +41,7 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   INTERNAL: { text: '서버 내부 오류가 발생했습니다.', fix: '서버 로그를 확인하세요.' },
   REAL_ACCESS: { text: '아직 실제 장비를 사용할 수 없습니다.', fix: '시뮬레이터로 먼저 실행하거나 접근 신청 상태를 확인하세요.' },
   QUOTA_EXCEEDED: { text: '이번 달 사용 한도에 도달했습니다.', fix: '조직 관리자에게 한도 조정을 요청하세요.', wide: true },
-  VALIDATION_REQUIRED: { text: '이 장비에는 현재 사용할 수 있는 검증 기록이 없습니다.', fix: '작업대에서 장비 검증 템플릿을 한 번 실행한 뒤 다시 제출하세요.', wide: true },
+  VALIDATION_REQUIRED: { text: '이 장비에는 지금 쓸 수 있는 검증 기록이 없거나, 기록이 왕복 시간을 재지 않았습니다.', fix: '작업대에서 장비 검증 템플릿을 한 번 실행한 뒤 다시 제출하세요.' },
   LOOP_TOO_SLOW: { text: '이 장비의 왕복 시간이 이 실행의 판단 간격보다 깁니다.', fix: '관찰 시간을 늘리거나 더 빠른 장비에서 실행하세요. 다시 검증해도 빨라지지는 않습니다.', wide: true },
   REPLAY_DEVICE: { text: '기록을 되돌리는 장비는 연구의 군에 넣을 수 없습니다.', fix: '재생은 독립 실행으로 수행하고, 군은 실제 장비나 시뮬레이터로 채우세요.' },
   BUSY: { text: '장비가 다른 실행을 하고 있어 대기열로 돌아갔습니다.', fix: '기다리면 차례가 됩니다. 급하면 다른 장비를 선택하세요.' },

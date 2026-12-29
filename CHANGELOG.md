@@ -70,7 +70,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   declaration, and so does withdrawing one, but only what a record says about the declaration is retired
   with it: a limit the device failed to refuse is a fault of the wiring, so it goes on refusing runs
   however the declaration is rewritten, and writing an old declaration back no longer brings a pass from
-  before that failure back with it. A preflight (`POST /api/v1/jobs:validate`) now answers what a
+  before that failure back with it; the same holds for the policy it was taken under, which retires what a
+  record proves about a device that passed and not a limit the device failed to refuse. A preflight (`POST /api/v1/jobs:validate`) now answers what a
   submission would about the device itself, so `VALIDATION_REQUIRED` and `LOOP_TOO_SLOW` are on the screen
   before the button rather than after it. A round trip that failed refuses only the loops it is too slow for, because it is a time
   measured against whatever interval the person who ran the check asked for: one strict check would

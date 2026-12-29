@@ -397,7 +397,15 @@ class Jobs:
             record = row["summary"] if isinstance(row["summary"], dict) else {}
             if record.get("spec") != VALIDATION_SPEC:
                 continue
+            # A limit the device did not refuse is read before anything that could retire this record:
+            # item 3 asks for a pulse past the ceiling in force then, but a device that delivered one is
+            # wired wrong under any ceiling and against any declaration. Changing the policy, or the
+            # declaration, and changing it back must not bury that; only a new check can clear it.
+            gated = {i["id"]: i.get("verdict") for i in (record.get("items") or []) if i.get("gate")}
+            limits_failed = gated.get("limits") == "fail"
             if not self._same_policy(row, device):
+                if limits_failed:
+                    return None
                 continue
             was = record.get("device") or {}
             for field, now_value in (("layout", info.get("layout")),
@@ -415,7 +423,6 @@ class Jobs:
                 # the person who ran the check happened to ask for, and a run that closes no loop does not
                 # care. A slow round trip refuses the loops it is too slow for (`LOOP_TOO_SLOW`), not every
                 # run on the device, or one strict check would take a whole rig out of service.
-                gated = {i["id"]: i.get("verdict") for i in (record.get("items") or []) if i.get("gate")}
                 device_side = {k: v for k, v in gated.items() if k != "round_trip"}
                 if not _same_declaration(record.get("declared"), device.get("declared")):
                     # The lab has declared something else since, so what this record says about the
@@ -424,7 +431,7 @@ class Jobs:
                     # still holds: a pulse past the ceiling that the device delivered is a fault of the
                     # wiring and not of the sentence, so rewriting the declaration, or writing an old one
                     # back, must not bury it.
-                    if gated.get("limits") == "fail":
+                    if limits_failed:
                         return None
                     continue
                 if any(v == "fail" for v in device_side.values()):
