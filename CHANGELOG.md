@@ -107,7 +107,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   words, because "that cannot be done in the current state" does not say that the name is already taken or
   that a loop would run late. A test fails the build when the server grows a code the console has no words
   for, when a status-wide code drops that sentence, or when a reason sends an operator to a screen the
-  console does not have.
+  console does not have. That test read only the codes a route puts in a `detail` dict, and not the ones a
+  service error carries beside its message, so five were still English on a Korean screen -- a study with
+  too few runs to compare its arms, one with no finished run, an export that could not be gathered, and
+  the two about an ethics approval. They have words now, and the test reads both ways a code travels.
 
 ### Fixed
 

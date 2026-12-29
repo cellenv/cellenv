@@ -17,11 +17,20 @@ SRC = ROOT / "services/server/src/cellenv_server"
 I18N = ROOT / "web/console/src/i18n"
 
 
+# A code reaches a client two ways: in a `detail` dict, or as the `code` a service error carries. Reading
+# only the first missed every `StudyError(422, str(e), "ANALYSIS_UNAVAILABLE")` in the lab -- five codes,
+# which is how a Korean screen came to show the server's English sentence about too few runs.
+CARRIED = (r'"code":\s*"([A-Z][A-Z_]{2,})"',
+           r'Error\((?:[^()]|\([^()]*\))*?,\s*"([A-Z][A-Z_]{2,})"\s*\)')
+
+
 def _answered() -> set[str]:
     """Codes the server puts in `detail.code`: the ones a route names itself, and the ones by status."""
     out = set(BY_STATUS.values())
     for path in SRC.rglob("*.py"):
-        out |= set(re.findall(r'"code":\s*"([A-Z][A-Z_]{2,})"', path.read_text()))
+        text = path.read_text()
+        for pattern in CARRIED:
+            out |= set(re.findall(pattern, text, re.S))
     return out
 
 
