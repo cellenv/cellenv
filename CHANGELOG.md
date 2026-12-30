@@ -41,6 +41,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Console
 
+- **Every window of a run is reported as it happens, and drawn three ways against one clock.** A run now
+  says, for each recording it takes, what each electrode saw, how long the device took to answer beyond the
+  recording itself, and whether a pulse was delivered since the window before. The run screen draws the
+  electrodes, the window totals and the round trip on the same time axis, so a slow answer and a quiet
+  electrode line up by eye instead of being compared across three pictures with three scales. A device that
+  answers with no wait says so rather than drawing an empty picture. A check takes hundreds of
+  one-millisecond observations to measure its round trip and reports its own summary instead.
 - **A film can be laid on the array by hand.** The experiment screen offers a film in place of channel
   numbers: the holes are drawn over the device's own electrodes, dragged or moved with the arrow keys (a
   quarter of a pitch, or a whole one with Shift) and turned with the bracket keys, with a hole picked out

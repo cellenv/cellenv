@@ -167,3 +167,22 @@ dialog { border:0; border-radius:14px; padding:22px; max-width:440px; box-shadow
   main { padding:16px } .steps { grid-template-columns:repeat(3,1fr) }
 }
 @media (max-width: 600px) { .form.two { grid-template-columns:minmax(0,1fr) } .opt { display:none } .card { padding:14px } }
+
+/* --- the windows of a run: three pictures against one clock (app/windows.ts) --- */
+.windows .wrow { display: flex; align-items: center; gap: 8px }
+.windows .wlab { flex: 0 0 76px; font-size: 12px; color: var(--muted); text-align: right }
+.windows .wend { flex: 0 0 56px; font-size: 12px }
+.windows .wtrack { position: relative; flex: 1 1 auto; height: 44px; background: var(--panel-2, #0000000a);
+                   border-radius: 4px; overflow: hidden }
+.windows .wtrack.waxis { height: auto; background: none; display: flex; justify-content: space-between }
+.windows .wcell { position: absolute; height: 8px; background: var(--accent, #4b7bec); border-radius: 1px }
+.windows .wcell.stim { background: var(--warn, #e8873a) }
+.windows .wbar { position: absolute; bottom: 0; min-width: 2px; background: var(--accent, #4b7bec); border-radius: 1px 1px 0 0 }
+.windows .wbar.stim { background: var(--warn, #e8873a) }
+.windows .wbar.over { background: var(--bad, #d6453d) }
+.windows .wlimit { position: absolute; left: 0; right: 0; height: 1px; background: var(--bad, #d6453d); opacity: 0.6 }
+@media (max-width: 560px) {
+  .windows .wlab { flex-basis: 54px }
+  .windows .wend { flex-basis: 40px }
+  .windows .wtrack { height: 36px }
+}

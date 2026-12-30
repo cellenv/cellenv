@@ -67,7 +67,24 @@ device that agrees with its declaration is not thereby safe to run on.
 An adapter written before specs existed answers nothing, and the check says so rather than inventing a
 layout ([writing-backends.md](writing-backends.md), [cli.md](cli.md)).
 
-### A film, in place of channel numbers
+### Every window, as it happens
+
+A run records in windows, and each one is reported as it is taken: the spikes each electrode saw, how long
+the device took to answer beyond the recording itself, and whether a pulse was delivered since the window
+before. Three pictures are drawn from the same events against the same clock, because a reader comparing a
+slow answer with a quiet electrode across three pictures with three scales is comparing three guesses at
+one run.
+
+The round trip is what the call cost beyond the recording: a device asked for a tenth of a second that
+answers in a tenth of a second is not slow, and one that answers in half a second is. A device that
+answers with no wait reports zero, which is the truth about it and is said in words rather than drawn as an
+empty picture.
+
+A template says whether its observations are windows of a culture's activity (`windows` on `Template`). A
+validation's round-trip item takes hundreds of one-millisecond observations, which are a measurement and
+not a recording, so it reports its own summary and leaves the stream alone.
+
+## A film, in place of channel numbers
 
 A study that names channel 27 names a place on one array and nowhere in particular on another. A **film** names
 the holes instead: for each one, where it sits in micrometres, which template parameter it fills, and whether it

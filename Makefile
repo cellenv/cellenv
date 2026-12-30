@@ -31,7 +31,7 @@ test-py:   ## Python tests, one package/app at a time (each must pass on its own
 
 test-web:  ## console type check, the allowed space, the ontology page data, where an array's sites are drawn, where a film lands and which stage a run is on
 	npm run typecheck
-	node --test tests/ui/space.test.mjs tests/ui/terms.test.mjs tests/ui/array.test.mjs tests/ui/film.test.mjs tests/ui/stages.test.mjs
+	node --test tests/ui/space.test.mjs tests/ui/terms.test.mjs tests/ui/array.test.mjs tests/ui/film.test.mjs tests/ui/stages.test.mjs tests/ui/windows.test.mjs
 
 lint:      ## ruff over all Python packages, apps and scripts
 	uv run ruff check packages services/server scripts hf examples

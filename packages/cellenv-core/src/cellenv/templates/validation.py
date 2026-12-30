@@ -130,6 +130,9 @@ class Validation(Template[ValidationConfig]):
     """Check a device against its declared spec and its limits, then look for a response, and record both."""
     id = "validation"
     channel_roles: ClassVar[dict[str, str]] = {"channel": "stim"}
+    # Hundreds of one-millisecond observations measure the round trip; they are not windows of a culture's
+    # activity and reporting each one would bury the run's own events. Item 4 reports the summary.
+    windows: ClassVar[bool] = False
     title = "Device validation"
     Config = ValidationConfig
     envelope = Envelope(max_amplitude_ua=3.0, max_width_us=400, max_charge_per_run_nc=2_000.0)
