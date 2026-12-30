@@ -154,8 +154,11 @@ def _number(value: object) -> float:
 
 def placement_from_dict(data: object, film: Film) -> Placement:
     """Read a placement against the film it is for, so a moved hole that does not exist is a refusal."""
+    # Nothing is not a placement either. A film with no placement was laid at the array's own origin, a
+    # corner, so a submission that said where its holes are but not where the film sits ran on electrodes
+    # nobody chose. `Placement()` is still the default of the type, for code that builds one itself.
     if data is None:
-        return Placement()
+        raise FilmError("a film says where it sits; submit a placement with it")
     if not isinstance(data, dict):
         raise FilmError("a placement is an object")
     # `array` is this server's own answer, written with a run so that a rewired rig cannot change what the

@@ -2,8 +2,8 @@
 
 Components that the Cellenv packages use, and their licenses. No third-party code is copied into this repository; the
 packages declare dependencies that pip or npm install. The definitions it quotes are under Quoted text below. Checked on
-2026-12-30 for 1.0.0, against the versions in `uv.lock` and `package-lock.json`; nothing changed since 0.5.0 but the
-version of the four packages in this repository. Re-check with `make license-report` before each release.
+2026-12-30 for 1.1.0, against the versions in `uv.lock` and `package-lock.json`; nothing has changed since 0.5.0 but
+the version of the four packages in this repository -- 1.1.0 adds no dependency and drops none, in either lock file. Re-check with `make license-report` before each release.
 
 ## Python runtime dependencies
 

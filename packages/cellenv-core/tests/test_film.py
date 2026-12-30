@@ -89,7 +89,9 @@ def test_a_placement_is_read_against_its_film():
     p = placement_from_dict({"x_um": 10, "y_um": 20, "rotation_deg": 45, "moved": {"s1": {"dx_um": 1, "dy_um": 2}}}, f)
     assert (p.x_um, p.y_um, p.rotation_deg) == (10.0, 20.0, 45.0)
     assert p.moved == {"s1": (1.0, 2.0)}
-    assert placement_from_dict(None, f).as_dict() == {"x_um": 0.0, "y_um": 0.0, "rotation_deg": 0.0}
+    with pytest.raises(FilmError, match="where it sits"):
+        placement_from_dict(None, f)
+    assert Placement().as_dict() == {"x_um": 0.0, "y_um": 0.0, "rotation_deg": 0.0}
     with pytest.raises(FilmError) as bad:
         placement_from_dict({"x_um": 0.0, "y_um": 0.0, "moved": {"nope": {"dx_um": 1}}}, f)
     assert bad.value.holes == ("nope",)

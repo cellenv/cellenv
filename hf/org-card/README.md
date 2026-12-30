@@ -17,6 +17,10 @@ The safety envelope is a published format, not only a package: `cellenv-envelope
 conformance suite that decides whether an implementation in any language conforms. No vendor's SDK is in the
 repository or a dependency of it; each device adapter is its own package.
 
+An experiment can also say which electrodes it wants as a film -- a sheet of holes in micrometres, laid on the array
+of the device it runs on -- rather than as channel numbers, so the same plan, and a preregistered study, runs on an
+array numbered or spaced differently.
+
 - Code: [github.com/cellenv/cellenv](https://github.com/cellenv/cellenv) (Apache-2.0)
 - Install: `pip install cellenv`, or `pip install cellenv-server` for the lab server and its console.
 - Try the safety envelope in your browser: [envelope-playground](https://huggingface.co/spaces/cellenv/envelope-playground)

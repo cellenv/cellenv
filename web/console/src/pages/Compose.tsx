@@ -90,6 +90,7 @@ export function Compose() {
   const [from, setFrom] = useState<Film | null>(null)                            // the film of a run being repeated
   const filmTpl = useRef<string | null>(null)       // the template the film on the board was made for
   const kept = useRef(false)                        // a placement carried in from a run, not to be re-laid
+  const laidOn = useRef<string | null>(null)        // the device whose middle the film was laid over
   const [spot, setSpot] = useState<Placement>({ x_um: 0, y_um: 0, rotation_deg: 0 })
   const loadedFrom = useRef<string | null>(null)
   const loadedStudy = useRef<string | null>(null)
@@ -151,11 +152,14 @@ export function Compose() {
     filmTpl.current = null
     // The place the old run laid its film says nothing about where a film for another template sits.
     kept.current = false
+    // The next film is laid over the middle again, which is what `laidOn` decides: left as it was, the
+    // board would open at the origin -- a corner -- with the holes stacked on one electrode.
+    laidOn.current = null
     setFrom(null); setByFilm(false)
     setSpot({ x_um: 0, y_um: 0, rotation_deg: 0 })
   }, [tplId])
   useEffect(() => {
-    if (tpl && loadedFrom.current === null) {
+    if (tpl && loadedFrom.current === null && loadedStudy.current === null) {
       const d = defaults(tpl)
       if (tpl.params.properties.channels && !d.channels) d.channels = [27, 28]
       if (tpl.params.properties.inputs) { d.inputs = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]; setInputsText(JSON.stringify(d.inputs)) }
@@ -174,7 +178,6 @@ export function Compose() {
   const dev = devices.data?.find((x) => x.name === device || x.id === device)
   // A film starts over the electrode nearest the middle of the array it is about to be laid on, so the
   // first thing anybody sees is a film that fits rather than one already off the corner or on channel 0.
-  const laidOn = useRef<string | null>(null)
   useEffect(() => {
     const sites = dev?.array?.electrodes
     if (!byFilm || !sites?.length || laidOn.current === dev?.id) return
@@ -316,6 +319,7 @@ export function Compose() {
               <h2 style={{ margin: 0 }}>{sp ? t('자극 값과 허용 범위', 'Values and allowed range') : t('설정 값', 'Values')}</h2>
               {sp && at && <AllowedSpace s={sp} at={at} onMove={move} runs={past} active={active} />}
               <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []}
+                         fixed={study ? Object.keys(study.params ?? {}) : []}
                          skip={['channels', 'input_channels', 'inputs', 'declared', 'placement',
                                 ...(byFilm ? chanKeys : [])]} />
               {tpl.params.properties.inputs && (
@@ -340,7 +344,7 @@ export function Compose() {
                         <p className="small muted" style={{ margin: 0 }}>{t('구멍의 위치가 전극 번호를 정합니다. 배열이 다른 장비에서도 같은 계획으로 돌릴 수 있습니다.',
                           'The holes decide the channel numbers, so the same plan runs on a device with another array.')}</p>
                         <FilmBoard array={dev?.array} film={film} placement={spot} onPlacement={setSpot} blocked={blocked}
-                                   limit_um={env.data?.film_error_um ?? undefined} />
+                                   limit_um={env.data?.film_error_um ?? undefined} whole={!!study?.film} />
                       </>
                     : chanKey
                     ? <>
@@ -363,7 +367,10 @@ export function Compose() {
                        hideFixes={byFilm ? chanKeys : undefined} />
           <section className="card stack">
             <div className="small">
-              {v && !v.allowed ? t('안전 패널에 표시된 항목을 수정하면 제출할 수 있습니다.', 'Fix the items in the safety panel to submit.') : v?.queue && dev ? <>{t(`제출 시 ${dev.name} 대기 순서 ${v.queue.position}번`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)}{v.queue.score != null && v.queue.ahead > 0 ? ` (${t(`배양체 점수 ${v.queue.score.toFixed(2)}`, `culture score ${v.queue.score.toFixed(2)}`)})` : ''} · {offline ? t('장비가 연결되면 시작', 'starts once the device is connected') : v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 후 시작`, `starts in about ${dur(v.queue.wait_s)}`) : t('곧 시작', 'starts soon')} · {t('소요 시간', 'takes')} {dur(v.estimate?.duration_s)}</>
+              {/* A refusal leaves no answer to read the queue out of, so the line said the check was still
+                  running while the panel showed why it had stopped. */}
+              {verr ? t('안전 검사가 요청을 거부했습니다. 위의 사유를 고친 뒤 다시 제출하세요.', 'The safety check refused the request. Fix what it names above and submit again.')
+                : v && !v.allowed ? t('안전 패널에 표시된 항목을 수정하면 제출할 수 있습니다.', 'Fix the items in the safety panel to submit.') : v?.queue && dev ? <>{t(`제출 시 ${dev.name} 대기 순서 ${v.queue.position}번`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)}{v.queue.score != null && v.queue.ahead > 0 ? ` (${t(`배양체 점수 ${v.queue.score.toFixed(2)}`, `culture score ${v.queue.score.toFixed(2)}`)})` : ''} · {offline ? t('장비가 연결되면 시작', 'starts once the device is connected') : v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 후 시작`, `starts in about ${dur(v.queue.wait_s)}`) : t('곧 시작', 'starts soon')} · {t('소요 시간', 'takes')} {dur(v.estimate?.duration_s)}</>
                 : t('안전 검사 중입니다.', 'Waiting for the safety check.')}
             </div>
             <div className="row">

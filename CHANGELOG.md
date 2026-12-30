@@ -31,6 +31,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   own coordinates; a submission that states its own `placement` is refused, so item 2 is a measurement and
   not a repetition of what the run was told. A preflight now answers the matched electrodes and distances as
   well, so a screen shows what a submission would land on before anything is submitted.
+- **A placement says where the film sits.** A film submitted with no placement at all, with an empty one,
+  or with only one of the two coordinates, is refused: an empty one was read as the array's own origin, which is a corner, so the run stimulated
+  whatever happened to sit there. A position written as `true` is refused too, rather than read as one
+  micrometre, and two holes in one spot are refused while the film is being written rather than at the
+  first attempt to lay it.
 - **A placement without a film is refused.** It measures nothing, and would be written with the run all the
   same and read later as where the holes sat; channel 0 named beside a film is refused like any other
   channel; and a saved run's placement can be sent straight back, which is how a filmed run is repeated.
@@ -86,6 +91,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   decides, because dropping a hole would leave the rest where the policy refused them.
 - **"Reuse these settings" brings the film.** A filmed run is repeated with its film and where it sat,
   rather than with the channel numbers it happened to land on.
+- **A result says where the film sat.** A filmed run shows each hole, what it fills, what it is for, the
+  electrode it got and how far off it was, and the combination they make. Where the run before it on the
+  same culture used the same film, the electrode each hole had then stands beside it and the holes that
+  moved are named: two runs of one film land on different channels when the array is another one or the
+  film was laid elsewhere, and both are right. A different film is said in words rather than compared.
+- **A run under a filmed study is written at the workbench.** A study that registered a film offers a way
+  into the workbench with the study loaded -- the template and its fixed values locked, the film on the
+  board -- because where the film sits is the one thing such a run decides and a study card has no array
+  to lay it on. The server assigns the arm as it always did.
+- **A run under a study cannot be written into a deviation.** The values the study fixed are shown with
+  the study named beside them and cannot be typed over, and its film moves and turns as a whole, because a
+  hole moved on its own is a deviation the gateway refuses. What the gateway refuses, the screen no longer
+  offers.
+- **Smaller things.** A new hole takes the role of the parameter it fills; a hole added after another was
+  removed gets a name that is free; the hole table scrolls at phone width; a hole that listens is drawn as
+  a dashed outline and one dragged past the edge of the array is held at the edge rather than drawn outside
+  the board; changing the template drops the placement carried in from the run that was opened; and the
+  line under the submit button says a request was refused instead of saying the check is still running.
 
 ### Studies
 
@@ -97,8 +120,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   unchanged; moving one hole away from the rest is, and is refused with `STUDY_MISMATCH`, as is submitting
   another film, or any film at all under a study that registered numbers. A study registered before films
   existed keeps the digest it was registered with and compares channel numbers as it always did.
+- **A study's film is read when it is registered.** A study cannot be edited once registered, so a film
+  that cannot be read, that fills a parameter the template does not have, that stimulates one the template
+  listens to, or that has more holes than a parameter takes is refused at registration rather than at every
+  run under it. A run under a filmed study says where the film sits or is refused with
+  `PLACEMENT_REQUIRED`; a hole recorded as moved by nothing is not a deviation; and moved holes sent as a
+  list are a refusal rather than a server error.
 
 ### Documentation
+
+- **The readme says what the console is now**, with the floor plan, the film and the windows reported while
+  a run is going, and the console pictures taken again from a server on the demo lab, which now contains
+  two runs of one film laid a pitch apart.
 
 - **A DOI to cite.** Zenodo archives each GitHub release from 1.0.0 on. The READMEs, `ATTRIBUTION.md`, `CITATION.cff` and
   `codemeta.json` give the DOI that stands for every version, [10.5281/zenodo.25771076](https://doi.org/10.5281/zenodo.25771076); 1.0.0 itself is

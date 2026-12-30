@@ -10,13 +10,17 @@ import { t } from '../../i18n'
  *  snapped silently: a hole that sits too far from its electrode is said, with a button that moves the film
  *  onto the electrodes it is nearest -- pressed by a person, not by the screen.
  */
-export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, blocked = [] }: {
+export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, blocked = [], whole = false }: {
   array?: ArrayGeom | null
   film: Film
   placement: Placement
   onPlacement: (p: Placement) => void
   limit_um?: number
   blocked?: number[]
+  /** Only the whole film may be moved: a study that registered this film registered the geometry, and a
+   *  hole moved on its own changes what the experiment stimulates relative to the rest of it, which the
+   *  gateway refuses as a deviation. Where that is so, the board does not offer the move at all. */
+  whole?: boolean
 }) {
   const box = useRef<HTMLDivElement | null>(null)
   const [held, setHeld] = useState<string | null>(null)        // the hole being moved on its own, if any
@@ -41,6 +45,14 @@ export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, 
   const pad = pitch / 2
   const spanX = Math.max(...xs) - x0 + pad * 2, spanY = Math.max(...ys) - y0 + pad * 2
   const frac = (x: number, y: number) => ({ left: `${((x - x0 + pad) / spanX) * 100}%`, top: `${((y - y0 + pad) / spanY) * 100}%` })
+  // A hole can be dragged past the edge of the array, and it used to be drawn outside the board, over
+  // whatever the page had there. It is held at the edge instead and marked as being off the array: how far
+  // out it actually sits is in the table below, which is where a distance belongs.
+  const held_in = (x: number, y: number) => {
+    const fx = ((x - x0 + pad) / spanX) * 100, fy = ((y - y0 + pad) / spanY) * 100
+    const cx = Math.min(100, Math.max(0, fx)), cy = Math.min(100, Math.max(0, fy))
+    return { style: { left: `${cx}%`, top: `${cy}%` }, out: cx !== fx || cy !== fy }
+  }
 
   // A step is given in the array's own directions -- right is right on the picture -- and `step` turns it
   // back by the film's angle, because a hole's own step is taken before the film is turned.
@@ -117,14 +129,16 @@ export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, 
             const [hx, hy] = at(h, placement)
             const mine = landed.find((s) => s.id === h.id)
             const bad = clash.includes(h.id) || (mine ? mine.error_um > limit_um : false)
+            const place = held_in(hx, hy)
             return (
-              <button key={h.id} type="button" className={`hole ${h.role} ${bad ? 'bad' : ''} ${held === h.id ? 'held' : ''}`}
-                      style={{ ...frac(hx, hy), width: `${geom.dot * 140}%` }}
-                      onPointerDown={(e) => { e.stopPropagation(); setHeld(h.id); drag(e, h.id) }}
+              <button key={h.id} type="button"
+                      className={`hole ${h.role} ${bad ? 'bad' : ''} ${place.out ? 'out' : ''} ${held === h.id ? 'held' : ''}`}
+                      style={{ ...place.style, width: `${geom.dot * 140}%` }}
+                      onPointerDown={(e) => { if (whole) return; e.stopPropagation(); setHeld(h.id); drag(e, h.id) }}
                       // A click the keyboard made has no pointer behind it, so nothing picked the hole up.
-                      onClick={(e) => { if (e.detail === 0) setHeld(held === h.id ? null : h.id) }}
+                      onClick={(e) => { if (!whole && e.detail === 0) setHeld(held === h.id ? null : h.id) }}
                       aria-pressed={held === h.id}
-                      title={`${h.id} · ${mine ? t(`채널 ${mine.channel}, 오차 ${mine.error_um} µm`, `channel ${mine.channel}, ${mine.error_um} µm off`) : t('전극 없음', 'no electrode')}`}>
+                      title={`${h.id} · ${mine ? t(`채널 ${mine.channel}, 오차 ${mine.error_um} µm`, `channel ${mine.channel}, ${mine.error_um} µm off`) : t('전극 없음', 'no electrode')}${place.out ? ` · ${t('배열 밖입니다', 'beyond the array')}` : ''}`}>
                 <span className="vh">{h.id}{mine ? ` ${t('채널', 'channel')} ${mine.channel}` : ''}</span>
               </button>
             )
@@ -147,6 +161,8 @@ export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, 
           {t('구멍 이동과 각도 되돌리기', 'Undo turns and hole steps')}</button>
         {held && <span className="small">{t(`${held} 구멍만 옮기는 중입니다. 다시 누르면 필름 전체로 돌아갑니다.`,
           `Moving hole ${held} on its own. Press it again to move the whole film.`)}</span>}
+        {whole && <span className="small muted">{t('이 연구가 등록한 필름이므로 전체만 옮기고 돌릴 수 있습니다.',
+          'This film is the one the study registered, so only the whole of it moves and turns.')}</span>}
       </div>
       <table className="small holes">
         <caption className="vh">{t('구멍마다 맞은 전극과 오차', 'The electrode each hole landed on, and how far off it was')}</caption>

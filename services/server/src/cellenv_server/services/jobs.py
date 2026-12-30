@@ -478,7 +478,6 @@ class Jobs:
         array = array_at(device, self.sim)
         try:
             film = film_from_dict(raw)
-            spot = placement_from_dict(req.get("placement"), film)
             if array is None:
                 raise FilmError(f"device {device.get('name') or req.get('device')} does not say where its electrodes "
                                 "are, so a film cannot be placed on it; submit the channels instead")
@@ -490,6 +489,9 @@ class Jobs:
                 raise FilmError(f"this run carries a film and names {', '.join(named)} as well; a film says which "
                                 "electrodes to use, so the channels come from the holes")
             film_fits(req.get("template") or "", film)
+            # Read last of the shape checks: a run that named channels beside its film, or whose film the
+            # template cannot take, is answered about that rather than about where the film sits.
+            spot = placement_from_dict(req.get("placement"), film)
             sites = place(film, spot, [Electrode(int(e["channel"]), float(e["x_um"]), float(e["y_um"]))
                                        for e in array["electrodes"]])
             # A saved run's placement carries the array it was worked out against; sending it back is how a

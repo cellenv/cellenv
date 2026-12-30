@@ -1446,3 +1446,14 @@ def test_the_earlier_run_carries_its_film_so_two_runs_can_be_compared_hole_by_ho
     mine = {s["id"]: s["channel"] for s in seen["job"]["placement"]["sites"]}
     theirs = {s["id"]: s["channel"] for s in seen["previous"]["placement"]["sites"]}
     assert mine != theirs, "the film was laid a pitch along, so the holes sat on other electrodes"
+
+
+def test_a_film_with_no_placement_at_all_is_refused(client):
+    # An omitted placement was read as the array's own origin, which is a corner: the run stimulated
+    # whatever happened to sit there. It is refused like an empty one.
+    film = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0}]}
+    r = submit(client, {"template": "stim_response", "device": "sim-01", "culture": "SIM-01",
+                        "params": {"trials": 2}, "film": film})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+    assert "where it sits" in r.json()["detail"]["message"]

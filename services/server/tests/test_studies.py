@@ -556,3 +556,11 @@ def test_a_film_that_no_run_could_use_is_refused_at_registration(client):
                          {"id": "s2", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0}]}
     r = register(client, **{**FILMED, "film": stacked})
     assert r.status_code == 422 and "film:" in str(r.json()["detail"])
+
+
+def test_a_run_under_a_filmed_study_keeps_the_values_the_study_fixed(client):
+    # The console locks these fields; the gateway is what makes the lock true.
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, params={**FILMED["params"], "trials": 3})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "STUDY_MISMATCH"
