@@ -104,8 +104,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   dragged in the allowed-range picture: each field says who decided it -- the study, the arm the server
   will assign, or the template -- because the gateway refuses a run that departs from the registration in
   any value, registered or left out. The film moves and turns as a whole, because a hole moved on its own
-  is a deviation too. What the gateway refuses, the screen no longer offers; and leaving the study for an
-  ordinary experiment gives the fields back.
+  is a deviation too. What the gateway refuses, the screen no longer offers -- the safety panel's one-click
+  fixes included, because a study registered above a limit is answered by registering another one and not
+  by typing over what it fixed; and leaving the study for an ordinary experiment gives the fields back.
 - **Smaller things.** A new hole takes the role of the parameter it fills; a hole added after another was
   removed gets a name that is free; the hole table scrolls at phone width; a hole that listens is drawn as
   a dashed outline and one dragged past the edge of the array is held at the edge rather than drawn outside

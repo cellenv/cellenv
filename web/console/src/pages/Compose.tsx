@@ -177,7 +177,9 @@ export function Compose() {
       if (tpl.params.properties.sense_channels && !d.sense_channels) d.sense_channels = [19, 20, 35, 36]
       setParams(d)
     }
-  }, [tpl])
+    // Leaving a study is also a reason to fill the fields: the parameters it had put there went with it,
+    // and a screen whose values are empty behind the defaults it shows cannot be submitted.
+  }, [tpl, studyId])
 
   const devCultures = useMemo(() => {
     const d = devices.data?.find((x) => x.name === device || x.id === device)
@@ -373,10 +375,12 @@ export function Compose() {
         </div>
         <div className="stack side-panel">
           {/* A fix that writes channel numbers has nothing to write to while a film decides them: it would
-              drop a hole and leave the rest where the policy refused them. The film board says it instead. */}
+              drop a hole and leave the rest where the policy refused them. The film board says it instead.
+              Under a study no fix is offered at all: the values are the registration's, so a run that took
+              one would be refused at the gateway, and the answer is to register another study. */}
           <SafetyPanel v={v} busy={busy} error={verr}
                        onFix={(f) => (byFilm && chanKeys.includes(f.param) ? undefined : fix(f))}
-                       hideFixes={byFilm ? chanKeys : undefined} />
+                       hideFixes={study && tpl ? Object.keys(tpl.params.properties) : byFilm ? chanKeys : undefined} />
           <section className="card stack">
             <div className="small">
               {/* A refusal leaves no answer to read the queue out of, so the line said the check was still
