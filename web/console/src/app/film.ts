@@ -82,3 +82,39 @@ export function nearest(film: Film, spot: Placement, sites: Site[]): Placed[] {
     return { id: hole.id, channel: best.channel, error_um: Math.round(Math.sqrt(far) * 1000) / 1000 }
   })
 }
+
+/** A placement with one hole moved by a step given in the array's own directions.
+ *
+ * A hole's own step is taken before the film is turned, so a film at 37 degrees would carry a step given
+ * on the screen off at 37 degrees of its own: pressing right would move the hole up and to the right. The
+ * step is turned back by the film's angle first, so "right" on the screen is right on the array whatever
+ * angle the film sits at.
+ */
+export function step(spot: Placement, hole: string, dx_um: number, dy_um: number): Placement {
+  const a = (-spot.rotation_deg * Math.PI) / 180
+  const cos = Math.cos(a), sin = Math.sin(a)
+  const was = spot.moved?.[hole] ?? { dx_um: 0, dy_um: 0 }
+  const round = (v: number) => Math.round(v * 1000) / 1000
+  return { ...spot, moved: { ...spot.moved,
+    [hole]: { dx_um: round(was.dx_um + dx_um * cos - dy_um * sin),
+              dy_um: round(was.dy_um + dx_um * sin + dy_um * cos) } } }
+}
+
+/** Where a film should start: over an electrode near the middle of the array, not at a corner.
+ *
+ * A film laid at the array's origin starts on channel 0, which many policies block, and on an array whose
+ * corner has no electrode -- a 60-channel MEA, a linear probe -- it starts a whole pitch out with holes
+ * already clashing. Starting over the electrode nearest the middle means the first thing anybody sees is a
+ * film that fits, which is also the film they will move from.
+ */
+export function middle(sites: Site[]): Placement {
+  if (sites.length === 0) return { x_um: 0, y_um: 0, rotation_deg: 0 }
+  const mx = sites.reduce((a, s) => a + s.x_um, 0) / sites.length
+  const my = sites.reduce((a, s) => a + s.y_um, 0) / sites.length
+  let best = sites[0], near = Infinity
+  for (const s of sites) {
+    const d = (s.x_um - mx) ** 2 + (s.y_um - my) ** 2
+    if (d < near) { near = d; best = s }
+  }
+  return { x_um: best.x_um, y_um: best.y_um, rotation_deg: 0 }
+}

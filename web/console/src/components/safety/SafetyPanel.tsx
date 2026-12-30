@@ -21,7 +21,11 @@ function specError(e: string): string {
 }
 
 /** Preflight result shown while composing: the server's jobs:validate, refreshed 300 ms after each edit. */
-export function SafetyPanel({ v, busy, error, onFix }: { v: Validation | null; busy: boolean; error: string | null; onFix: (f: Fix) => void }) {
+export function SafetyPanel({ v, busy, error, onFix, hideFixes }: {
+  v: Validation | null; busy: boolean; error: string | null; onFix: (f: Fix) => void
+  /** Parameters this screen cannot write by hand -- channels a film decides -- so no button offers to. */
+  hideFixes?: string[]
+}) {
   const ln = useLayerName()
   return (
     <aside className="card stack" aria-live="polite">
@@ -43,7 +47,10 @@ export function SafetyPanel({ v, busy, error, onFix }: { v: Validation | null; b
               <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{v.spec_errors.map((e) => <li key={e}>{specError(e)}</li>)}</ul>
             </div>
           )}
-          <div>{v.checks.map((c) => <DecisionChip key={c.code} check={c} fix={v.fixes[c.code]} onFix={onFix} />)}</div>
+          <div>{v.checks.map((c) => {
+            const f = v.fixes[c.code]
+            return <DecisionChip key={c.code} check={c} fix={f && hideFixes?.includes(f.param) ? undefined : f} onFix={onFix} />
+          })}</div>
           {v.budget && (
             <BudgetMeter label={`${v.culture.label} ${t('오늘 사용 전하', 'charge today')}`} used={v.budget.used_nc} add={v.budget.added_nc} cap={v.budget.cap_nc} />
           )}

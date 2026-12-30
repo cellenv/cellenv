@@ -88,6 +88,7 @@ export const api = {
   overview: () => request<Overview>('/overview'),
   terms: () => (vocabulary ??= request<Vocabulary>('/terms').catch((e) => { vocabulary = null; throw e })),
   templates: () => request<TemplateInfo[]>('/templates'),
+  environment: () => request<{ film_error_um?: number; max_stop_s?: number }>('/environment'),
   template: (id: string) => request<TemplateInfo>(`/templates/${id}`),
   devices: () => request<Device[]>('/devices'),
   addDevice: (name: string, kind: string) => post<Device & { token: string }>('/devices', { name, kind }),

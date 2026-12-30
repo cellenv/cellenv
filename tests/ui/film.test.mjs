@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { channels, nearest, place } from '../../web/console/src/app/film.ts'
+import { at, channels, middle, nearest, place, step } from '../../web/console/src/app/film.ts'
 
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/film-cases.json', import.meta.url)))
 const cases = fixture.cases
@@ -60,4 +60,38 @@ test('a hole beyond the array is measured against the site on the edge', () => {
   const [one] = nearest(film, { x_um: 2000, y_um: 0, rotation_deg: 0 }, sites)
   assert.equal(one.channel, 7)                 // the far end of the first row, at 1400 um
   assert.equal(one.error_um, 600)
+})
+
+test('a hole is stepped in the directions of the array, whatever angle the film sits at', () => {
+  const hole = { id: 's1', param: 'channels', role: 'stim', x_um: 0, y_um: 0 }
+  const film = { holes: [hole] }
+  // where a hole ends up, to the nearest micrometre and without a signed zero to argue about
+  const where = (spot) => at(hole, spot).map((v) => Math.round(v) + 0)
+  // square on: a step to the right is a step to the right
+  const flat = step({ x_um: 0, y_um: 0, rotation_deg: 0 }, 's1', 100, 0)
+  assert.deepEqual(where(flat), [100, 0])
+  // turned a quarter: pressing right still moves the hole right on the array, not along the film
+  const turned = step({ x_um: 0, y_um: 0, rotation_deg: 90 }, 's1', 100, 0)
+  assert.deepEqual(where(turned), [100, 0])
+  // and at an angle nobody would choose on purpose
+  const odd = step({ x_um: 0, y_um: 0, rotation_deg: 37 }, 's1', 0, 50)
+  assert.deepEqual(where(odd), [0, 50])
+  // steps add up rather than replacing each other
+  const twice = step(step({ x_um: 0, y_um: 0, rotation_deg: 37 }, 's1', 0, 50), 's1', 0, 50)
+  assert.deepEqual(where(twice), [0, 100])
+  assert.equal(film.holes[0].x_um, 0)       // the film itself is never edited
+})
+
+test('a film starts over the electrode nearest the middle, not at a corner', () => {
+  const grid = fixture.arrays['grid-8x8'].electrodes
+  const start = middle(grid)
+  // the 8x8 grid runs 0..1400 in both directions, so the middle is one of the four centre sites
+  assert.ok([600, 800].includes(start.x_um) && [600, 800].includes(start.y_um), JSON.stringify(start))
+  assert.equal(start.rotation_deg, 0)
+  assert.ok(grid.some((e) => e.x_um === start.x_um && e.y_um === start.y_um))  // it is an electrode, not a gap
+  // a hexagonal array has its centre site at the centre, and that is where a film starts
+  const hex = fixture.arrays['hex-61'].electrodes
+  const h = middle(hex)
+  assert.ok(hex.some((e) => e.x_um === h.x_um && e.y_um === h.y_um))
+  assert.deepEqual(middle([]), { x_um: 0, y_um: 0, rotation_deg: 0 })
 })

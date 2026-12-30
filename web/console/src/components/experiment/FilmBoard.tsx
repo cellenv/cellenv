@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { type ArrayGeom, placed, scaleBar } from '../../app/array'
-import { type Film, type Placement, at, nearest, place } from '../../app/film'
+import { type Film, type Placement, at, nearest, place, step } from '../../app/film'
 import { t } from '../../i18n'
 
 /** The film over the array: where the holes sit, which electrode each one landed on, and how far off.
@@ -42,11 +42,11 @@ export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, 
   const spanX = Math.max(...xs) - x0 + pad * 2, spanY = Math.max(...ys) - y0 + pad * 2
   const frac = (x: number, y: number) => ({ left: `${((x - x0 + pad) / spanX) * 100}%`, top: `${((y - y0 + pad) / spanY) * 100}%` })
 
+  // A step is given in the array's own directions -- right is right on the picture -- and `step` turns it
+  // back by the film's angle, because a hole's own step is taken before the film is turned.
   const move = (dx: number, dy: number) => {
-    if (held) {
-      const was = placement.moved?.[held] ?? { dx_um: 0, dy_um: 0 }
-      onPlacement({ ...placement, moved: { ...placement.moved, [held]: { dx_um: was.dx_um + dx, dy_um: was.dy_um + dy } } })
-    } else onPlacement({ ...placement, x_um: placement.x_um + dx, y_um: placement.y_um + dy })
+    if (held) onPlacement(step(placement, held, dx, dy))
+    else onPlacement({ ...placement, x_um: placement.x_um + dx, y_um: placement.y_um + dy })
   }
   const turn = (deg: number) => onPlacement({ ...placement, rotation_deg: Math.round((placement.rotation_deg + deg) * 10) / 10 })
   /** Move the whole film by what the holes are off by on average, which puts them on the sites they are nearest. */
@@ -69,13 +69,17 @@ export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, 
     if (!el || e.button !== 0) return
     const r = el.getBoundingClientRect()
     const perPx = spanX / r.width
-    const from = { x: e.clientX, y: e.clientY, px: placement.x_um, py: placement.y_um }
+    const from = { x: e.clientX, y: e.clientY, px: placement.x_um, py: placement.y_um,
+                   moved: placement.moved?.[held ?? ''] ?? { dx_um: 0, dy_um: 0 } }
     el.setPointerCapture(e.pointerId)
-    const to = (ev: PointerEvent) => onPlacement({
-      ...placement,
-      x_um: Math.round((from.px + (ev.clientX - from.x) * perPx) * 10) / 10,
-      y_um: Math.round((from.py + (ev.clientY - from.y) * (spanY / r.height)) * 10) / 10,
-    })
+    // Dragging moves whatever the buttons and the keys move: the whole film, or the one hole being held.
+    // A held hole that the film dragged out from under would be a hole nobody asked to move.
+    const to = (ev: PointerEvent) => {
+      const dx = (ev.clientX - from.x) * perPx, dy = (ev.clientY - from.y) * (spanY / r.height)
+      if (held) onPlacement(step({ ...placement, moved: { ...placement.moved, [held]: from.moved } }, held, dx, dy))
+      else onPlacement({ ...placement, x_um: Math.round((from.px + dx) * 10) / 10,
+                         y_um: Math.round((from.py + dy) * 10) / 10 })
+    }
     const up = () => { el.removeEventListener('pointermove', to); el.removeEventListener('pointerup', up) }
     el.addEventListener('pointermove', to); el.addEventListener('pointerup', up)
   }

@@ -35,6 +35,9 @@ def environment(user: User, lab: LabDep) -> dict:
     env = provenance.environment()
     return {**env, "lab": lab.settings.lab_name, "server_version": __version__,
             "max_stop_s": lab.settings.max_stop_s,          # the longest a stop may take on this gateway
+            # How far a hole may sit from its electrode here. A screen that drew its own limit would say a
+            # film is fine and then watch the submission refused, or the other way about.
+            "film_error_um": lab.settings.film_error_um,
             "gateway_key_id": gateway_key_id(k) if (k := lab.settings.gateway_key_bytes) else None,
             "devices": lab.inventory.environments()}
 

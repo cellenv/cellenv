@@ -6,7 +6,7 @@ import { useApi } from '../api/useApi'
 import { dur, num } from '../app/format'
 import { pitchOf } from '../app/array'
 import { space, type Point } from '../app/space'
-import { type Film, type Placement, place } from '../app/film'
+import { type Film, middle, type Placement, place } from '../app/film'
 import { Timeline } from '../components/culture/Timeline'
 import { AllowedSpace } from '../components/experiment/AllowedSpace'
 import { ChannelGrid } from '../components/experiment/ChannelGrid'
@@ -65,6 +65,9 @@ export function Compose() {
   const text = useText()
   const templates = useApi(api.templates, [])
   const devices = useApi(api.devices, [], 5000)
+  // The placement limit is the lab's, not this screen's: a limit drawn here that the gateway does not
+  // hold to would call a film fine and then have the submission refused.
+  const env = useApi(api.environment, [])
   const cultures = useApi(() => api.cultures(), [], 10000)
   const projects = useApi(() => api.policies(), [])
   const [tplId, setTplId] = useState(q.get('template') ?? 'stim_response')
@@ -107,6 +110,9 @@ export function Compose() {
       }
     })
   }, [q])
+  // A film names the parameters of one template. Changing the template leaves holes that fill parameters
+  // the new one does not have, and a channel field hidden behind a film board that cannot fill it.
+  useEffect(() => { setFrom(null); setByFilm(false) }, [tplId])
   useEffect(() => {
     if (tpl && loadedFrom.current === null) {
       const d = defaults(tpl)
@@ -125,6 +131,16 @@ export function Compose() {
   }, [devices.data, cultures.data, device])
 
   const dev = devices.data?.find((x) => x.name === device || x.id === device)
+  // A film starts over the electrode nearest the middle of the array it is about to be laid on, so the
+  // first thing anybody sees is a film that fits rather than one already off the corner or on channel 0.
+  const laidOn = useRef<string | null>(null)
+  useEffect(() => {
+    const sites = dev?.array?.electrodes
+    if (!byFilm || !sites?.length || laidOn.current === dev?.id) return
+    laidOn.current = dev?.id ?? null
+    setSpot(middle(sites))
+  }, [byFilm, dev])
+
   const chanSpecs = useMemo(() => (tpl?.channel_params ?? []).filter((c) => tpl?.params.properties[c.param]), [tpl])
   const chanKeys = useMemo(() => chanSpecs.map((c) => c.param), [chanSpecs])
   const canFilm = !!dev?.array?.electrodes?.length && chanSpecs.length > 0
@@ -180,7 +196,10 @@ export function Compose() {
   const fits = left !== null && v?.estimate?.charge_nc ? Math.max(0, Math.floor(left / v.estimate.charge_nc + 1e-9)) : null
   const past = (tl.data?.days ?? []).flatMap((d) => d.runs).filter((r) => r.template === tplId)
 
-  const chanKey = tpl?.params.properties.channels ? 'channels' : tpl?.params.properties.input_channels ? 'input_channels' : null
+  // The grid picks a list of channels; a check takes a single one, which is an ordinary number field. The
+  // film, though, fills either, so the section itself is about the template's channel parameters and not
+  // only the ones a grid can draw.
+  const chanKey = chanSpecs.find((c) => c.max !== 1)?.param ?? null
   const chosen = chanKey ? (params[chanKey] as number[] | undefined) ?? [] : []
   const blocked = v?.checks.find((c) => c.code === 'CHANNELS')?.blocked_by_policy ?? []
   const fix = (f: Fix) => setParams({ ...params, [f.param]: f.value })
@@ -250,7 +269,9 @@ export function Compose() {
             <section className="card stack">
               <h2 style={{ margin: 0 }}>{sp ? t('자극 값과 허용 범위', 'Values and allowed range') : t('설정 값', 'Values')}</h2>
               {sp && at && <AllowedSpace s={sp} at={at} onMove={move} runs={past} active={active} />}
-              <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []} skip={['channels', 'input_channels', 'inputs', 'declared']} />
+              <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []}
+                         skip={['channels', 'input_channels', 'inputs', 'declared', 'placement',
+                                ...(byFilm ? chanKeys : [])]} />
               {tpl.params.properties.inputs && (
                 <label className="field">{t('입력 벡터 (JSON, 벡터마다 입력 채널 수만큼 0–1 사이 값)', 'Input vectors (JSON, values 0–1, one per input channel)')}
                   <textarea rows={3} className="mono" value={inputsText} onChange={(e) => {
@@ -258,11 +279,12 @@ export function Compose() {
                     try { setParams({ ...params, inputs: JSON.parse(e.target.value) }) } catch { /* keep typing */ }
                   }} /></label>
               )}
-              {chanKey && (
+              {chanSpecs.length > 0 && (
                 <div className="stack" style={{ gap: 6 }}>
                   <div className="row between"><b>{byFilm ? t('필름', 'Film')
-                    : chanKey === 'channels' ? t('자극 채널', 'Stimulation channels') : t('입력 채널', 'Input channels')}
-                    {!byFilm && ` (${t(`${chosen.length}개 선택`, `${chosen.length} selected`)})`}</b>
+                    : chanKey === 'channels' ? t('자극 채널', 'Stimulation channels')
+                    : chanKey === 'input_channels' ? t('입력 채널', 'Input channels') : t('채널', 'Channel')}
+                    {!byFilm && chanKey && ` (${t(`${chosen.length}개 선택`, `${chosen.length} selected`)})`}</b>
                     {canFilm && <label className="small row" style={{ gap: 6 }}>
                       <input type="checkbox" checked={byFilm} onChange={(e) => setByFilm(e.target.checked)} />
                       {t('번호 대신 필름으로 고르기', 'Place a film instead of picking numbers')}</label>}</div>
@@ -272,18 +294,25 @@ export function Compose() {
                           'The holes decide the channel numbers, so the same plan runs on a device with another array.')}</p>
                         <FilmBoard array={dev?.array} film={film} placement={spot} onPlacement={setSpot} blocked={blocked} />
                       </>
-                    : <>
+                    : chanKey
+                    ? <>
                         <span className="small muted">{t('회색: 정책상 금지 채널. 클릭하거나 방향키와 스페이스 키로 선택하세요.', 'Grey channels are blocked by policy. Click, or use the arrow keys and space.')}</span>
                         <ChannelGrid selected={chosen} blocked={blocked} array={dev?.array}
                                      max={tpl.channels?.max ?? undefined} onChange={(c) => setParams({ ...params, [chanKey]: c })} />
-                      </>}
+                      </>
+                    : <span className="small muted">{t('이 템플릿은 전극 하나를 씁니다. 위의 설정 값에서 번호를 적거나, 구멍 하나짜리 필름을 놓으세요.',
+                        'This template uses one electrode. Write its number in the values above, or place a film of one hole.')}</span>}
                 </div>
               )}
             </section>
           )}
         </div>
         <div className="stack side-panel">
-          <SafetyPanel v={v} busy={busy} error={verr} onFix={fix} />
+          {/* A fix that writes channel numbers has nothing to write to while a film decides them: it would
+              drop a hole and leave the rest where the policy refused them. The film board says it instead. */}
+          <SafetyPanel v={v} busy={busy} error={verr}
+                       onFix={(f) => (byFilm && chanKeys.includes(f.param) ? undefined : fix(f))}
+                       hideFixes={byFilm ? chanKeys : undefined} />
           <section className="card stack">
             <div className="small">
               {v && !v.allowed ? t('안전 패널에 표시된 항목을 수정하면 제출할 수 있습니다.', 'Fix the items in the safety panel to submit.') : v?.queue && dev ? <>{t(`제출 시 ${dev.name} 대기 순서 ${v.queue.position}번`, `On submit: position ${v.queue.position} in the ${dev.name} queue`)}{v.queue.score != null && v.queue.ahead > 0 ? ` (${t(`배양체 점수 ${v.queue.score.toFixed(2)}`, `culture score ${v.queue.score.toFixed(2)}`)})` : ''} · {offline ? t('장비가 연결되면 시작', 'starts once the device is connected') : v.queue.wait_s ? t(`약 ${dur(v.queue.wait_s)} 후 시작`, `starts in about ${dur(v.queue.wait_s)}`) : t('곧 시작', 'starts soon')} · {t('소요 시간', 'takes')} {dur(v.estimate?.duration_s)}</>

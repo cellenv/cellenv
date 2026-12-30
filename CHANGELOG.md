@@ -70,6 +70,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   drawn on the experiment, run and results screens with the current one marked and one line saying what to
   do next. Which stage a screen is on comes from the run's own state, so a reload shows the same stage and
   two screens of one run never disagree.
+- **A film can be laid on a check.** The film section is about the template's channel parameters rather
+  than only the ones a grid can draw, so a validation -- which stimulates a single electrode -- is placed
+  with a film of one hole like any other run. A film also belongs to the template it was drawn for and is
+  dropped when the template changes, instead of leaving holes that fill parameters the new one does not
+  have.
+- **A hole is moved in the directions of the array.** A step is turned back by the film's angle before it
+  is taken, so pressing right moves a hole right on a film sitting at any angle; and a hole that is picked
+  out is the thing a drag moves, rather than the film sliding out from under it.
+- **A film starts over the middle of the array**, on the electrode nearest its centre, instead of at the
+  origin -- which is channel 0 on a grid, blocked by many policies, and a whole pitch off the corner of an
+  array whose corner has no electrode.
+- **The placement limit comes from the gateway** (`film_error_um`, now on `/environment`), so a film the
+  screen calls fine is a film the server accepts; and no button offers to rewrite channel numbers a film
+  decides, because dropping a hole would leave the rest where the policy refused them.
 - **"Reuse these settings" brings the film.** A filmed run is repeated with its film and where it sat,
   rather than with the channel numbers it happened to land on.
 
