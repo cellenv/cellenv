@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 import numpy as np
 from pydantic import Field, model_validator
@@ -42,6 +42,7 @@ class ReservoirFeaturesConfig(TemplateConfig):
 class ReservoirFeatures(Template[ReservoirFeaturesConfig]):
     """Encode input vectors as stimulation patterns and record a channel x time-bin feature matrix per input."""
     id = "reservoir_features"
+    channel_roles: ClassVar[dict[str, str]] = {"input_channels": "stim"}
     title = "Reservoir features"
     Config = ReservoirFeaturesConfig
     envelope = Envelope(max_amplitude_ua=3.0, max_width_us=400, max_charge_per_run_nc=20_000.0)

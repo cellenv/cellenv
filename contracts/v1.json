@@ -753,6 +753,9 @@
      "Template": {
       "kind": "class",
       "members": {
+       "channel_roles": {
+        "kind": "attribute"
+       },
        "decides_every_ms": {
         "kind": "method",
         "params": [
@@ -1361,7 +1364,8 @@
       "params": [
        "params",
        "film",
-       "sites"
+       "sites",
+       "scalars?"
       ]
      },
      "film_from_dict": {
@@ -1393,6 +1397,7 @@
      "Placement",
      "ROLES",
      "Site",
+     "TIE_UM",
      "at",
      "differences",
      "fill",
@@ -1751,6 +1756,9 @@
      "Template": {
       "kind": "class",
       "members": {
+       "channel_roles": {
+        "kind": "attribute"
+       },
        "decides_every_ms": {
         "kind": "method",
         "params": [

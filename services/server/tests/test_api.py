@@ -1355,3 +1355,49 @@ def test_a_rewired_rig_stops_a_filmed_run_instead_of_moving_it(client):
 def test_a_run_without_a_film_is_taken_as_it_was_in_1_0(client):
     job = wait(client, submit(client, SR).json()["id"])
     assert job["state"] == "COMPLETED" and job["film"] is None and job["placement"] is None
+
+
+def test_a_submission_cannot_write_the_placement_a_check_is_supposed_to_measure(client):
+    """Item 2 of a validation is the film's own distances; a stated one would be the run grading itself."""
+    r = submit(client, {"template": "validation", "params": {"channel": 18, "trials": 0, "round_trip_n": 1,
+                                                             "baseline_s": 1, "placement": {"worst_um": 0.0,
+                                                                                            "sites": []}}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+    assert "not stated by a submission" in r.json()["detail"]["message"]
+
+
+def test_a_validation_carries_a_film_and_measures_where_it_sat(client):
+    """A check stimulates one electrode, so a film of one hole fills its single channel."""
+    one = {"holes": [{"id": "s1", "param": "channel", "role": "stim", "x_um": 0, "y_um": 0}]}
+    job = wait(client, submit(client, {"template": "validation", "film": one,
+                                       "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0},
+                                       "params": {"trials": 0, "round_trip_n": 1, "baseline_s": 1}}).json()["id"])
+    assert job["state"] == "COMPLETED" and job["params"]["channel"] == 18
+    # the check is handed the distances the server worked out, which is what item 2 is judged on
+    spot = job["params"]["placement"]
+    assert spot["sites"][0]["channel"] == 18 and spot["sites"][0]["error_um"] == 0.0
+    assert "array" not in spot
+
+
+def test_a_hole_meant_for_listening_is_not_dropped_into_the_stimulated_parameter(client):
+    """The schema cannot tell the two apart -- both are lists of integers -- so the template says which."""
+    wrong = {"holes": [{"id": "o1", "param": "channels", "role": "observe", "x_um": 0, "y_um": 0}]}
+    r = submit(client, {**FILMED, "film": wrong})
+    assert r.status_code == 422
+    assert "is not a stim hole" in r.json()["detail"]["message"]
+    assert r.json()["detail"]["detail"]["holes"] == ["o1"]
+
+
+def test_a_placement_that_names_a_hole_the_film_lacks_names_that_hole(client):
+    r = submit(client, {**FILMED, "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0,
+                                                "sites": [{"id": "s1", "channel": 18},
+                                                          {"id": "s2", "channel": 19},
+                                                          {"id": "s9", "channel": 20}]}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["detail"]["holes"] == ["s9"]
+
+
+def test_a_filmed_preflight_answers_where_the_holes_landed(client):
+    out = client.post("/api/v1/jobs:validate", json=FILMED).json()
+    assert [s["channel"] for s in out["placement"]["sites"]] == [18, 19]

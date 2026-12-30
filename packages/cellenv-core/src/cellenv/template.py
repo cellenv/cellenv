@@ -145,6 +145,13 @@ class Template(Generic[C]):
     Config: ClassVar[type[TemplateConfig]]
     envelope: ClassVar[Envelope] = Envelope()
     stimulates: ClassVar[bool] = True   # False for recording-only templates
+    channel_roles: ClassVar[dict[str, str]] = {}
+    """What each channel parameter is for: "stim" where pulses go, "observe" where spikes are counted.
+
+    A film names holes rather than numbers, and a hole says what it is for, so something has to know which
+    parameter listens and which one stimulates. The schema cannot: both are lists of integers. A template
+    says it here, and a film whose observation hole was dropped into the stimulated parameter is refused
+    instead of quietly stimulating where the plan said to listen."""
 
     @classmethod
     def decides_every_ms(cls, config: TemplateConfig) -> float | None:
@@ -182,10 +189,23 @@ class Template(Generic[C]):
             est = default_cfg.estimate_duration_s()
         except Exception:
             est = None
+        # Every channel parameter, not just the first: a film fills them all, and a console cannot draw a
+        # hole for a parameter it was never told about. `channels` stays as it was for 1.0 readers.
+        params = []
+        for name, spec in props.items():
+            shape = spec if spec.get("type") == "array" else next(
+                (a for a in spec.get("anyOf", []) if a.get("type") == "array"), None)
+            one = (spec.get("type") == "integer") or any(a.get("type") == "integer" for a in spec.get("anyOf", []))
+            if name not in cls.channel_roles and not (name.endswith("channels") or name == "channel"):
+                continue
+            params.append({"param": name, "role": cls.channel_roles.get(name, "stim"),
+                           "min": (shape or {}).get("minItems", 1 if one else None),
+                           "max": (shape or {}).get("maxItems", 1 if one else None)})
         return {"id": cls.id, "version": cls.version, "title": cls.title or cls.id,
                 "description": doc[0] if doc else "", "stimulates": cls.stimulates,
                 "estimated_duration_s": est,
-                "channels": {"param": key, "min": ch.get("minItems"), "max": ch.get("maxItems")} if ch else None}
+                "channels": {"param": key, "min": ch.get("minItems"), "max": ch.get("maxItems")} if ch else None,
+                "channel_params": params or None}
 
 
 def firing_stats(window: SpikeWindow) -> dict:

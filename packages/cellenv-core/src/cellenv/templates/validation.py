@@ -18,7 +18,7 @@ import math
 import random
 import statistics
 import time
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
@@ -129,6 +129,7 @@ def _drop(pre: dict | None, post: dict | None) -> float | None:
 class Validation(Template[ValidationConfig]):
     """Check a device against its declared spec and its limits, then look for a response, and record both."""
     id = "validation"
+    channel_roles: ClassVar[dict[str, str]] = {"channel": "stim"}
     title = "Device validation"
     Config = ValidationConfig
     envelope = Envelope(max_amplitude_ua=3.0, max_width_us=400, max_charge_per_run_nc=2_000.0)

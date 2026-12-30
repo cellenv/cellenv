@@ -219,42 +219,47 @@ def place(film: Film, placement: Placement, electrodes: list[Electrode] | tuple[
     return sites
 
 
-def fill(params: dict, film: Film, sites: list[Site]) -> dict:
+def fill(params: dict, film: Film, sites: list[Site], scalars: tuple[str, ...] | list[str] = ()) -> dict:
     """Put the matched channels into the template's parameters, in the film's own order.
 
     The order is the experiment: a template that reads its input channels in order gets a different run if
     they arrive in another one, so the holes decide and nothing is sorted on the way.
+
+    `scalars` names the parameters that take one channel rather than a list -- a check that stimulates a
+    single electrode has one -- so that a film of one hole can fill them too.
     """
     by_id = {s.id: s.channel for s in sites}
     out = dict(params)
     for param in film.params:
-        out[param] = [by_id[h.id] for h in film.holes if h.param == param]
+        got = [by_id[h.id] for h in film.holes if h.param == param]
+        out[param] = got[0] if param in scalars else got
     return out
 
 
-def differences(mine: list[Site], theirs: object) -> list[str]:
+def differences(mine: list[Site], theirs: object) -> list[tuple[str, str]]:
     """Where somebody else's placement disagrees with this one, hole by hole.
 
     A client draws the film and works out the channels to show them; the server works them out again. This
     is the comparison, and it is about the channels rather than the distances, which a client may round
-    differently without meaning anything by it.
+    differently without meaning anything by it. Each difference carries the hole it is about, so a screen
+    can mark it on the picture; a difference about the shape of the placement itself carries no hole.
     """
     if theirs is None:
         return []
     if not isinstance(theirs, list):
-        return ["the sites of a placement are a list"]
+        return [("", "the sites of a placement are a list")]
     got = {}
     for s in theirs:
         if not isinstance(s, dict) or not isinstance(s.get("id"), str):
-            return ["every site of a placement names a hole"]
+            return [("", "every site of a placement names a hole")]
         got[s["id"]] = s.get("channel")
     out = []
     for site in mine:
         if site.id not in got:
-            out.append(f"{site.id} is on channel {site.channel} here and is not in the placement")
+            out.append((site.id, f"{site.id} is on channel {site.channel} here and is not in the placement"))
         elif got[site.id] != site.channel:
-            out.append(f"{site.id} is on channel {site.channel} here and channel {got[site.id]} in the placement")
+            out.append((site.id, f"{site.id} is on channel {site.channel} here and channel {got[site.id]} in the placement"))
     for hid in got:
         if all(s.id != hid for s in mine):
-            out.append(f"the placement has a hole {hid!r} that this film does not")
+            out.append((hid, f"the placement has a hole {hid!r} that this film does not"))
     return out

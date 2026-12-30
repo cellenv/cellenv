@@ -25,7 +25,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   and nothing is delivered. Runs submitted with channel numbers are unaffected.
 - **Validation item 2 measures.** The placement item of a validation holds every hole's distance against its
   limit (75 µm by default), names the holes that sat further out, and writes them into `validation.json`.
-  A run that carries no film still cannot gate a submission.
+  A validation stimulates one electrode, and a film of one hole fills that single channel, so a check can be
+  run with a film like any other run. A run that carries no film still cannot gate a submission.
+- **A check cannot grade its own placement.** Where a film sat is worked out by the server from the device's
+  own coordinates; a submission that states its own `placement` is refused, so item 2 is a measurement and
+  not a repetition of what the run was told. A preflight now answers the matched electrodes and distances as
+  well, so a screen shows what a submission would land on before anything is submitted.
+- **A hole's purpose is checked against the parameter it fills.** A template says what each of its channel
+  parameters is for (`channel_params` on `Template.info()`, with each parameter's role and how many channels
+  it takes), so an observation hole dropped into the stimulated parameter is refused rather than quietly
+  stimulating where the plan said to listen.
 
 ### Documentation
 

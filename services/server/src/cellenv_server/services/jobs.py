@@ -233,7 +233,7 @@ class Jobs:
     def validate(self, req: dict, filmed: bool = False) -> dict:
         # So that a preflight answers what a submission would. `filmed` is for `submit`, which has to keep
         # the film it worked out and so resolves it before calling this; a film is placed once per request.
-        req = self._declared_for(req) if filmed else self._filmed(self._declared_for(req))
+        req = self._declared_for(req) if filmed else self._filmed(self._measured_not_stated(self._declared_for(req)))
         tpl, cfg, device, culture, errors = self._resolve(req)
         project = req.get("project") or None
         try:
@@ -249,6 +249,10 @@ class Jobs:
             "layers": [{"kind": l.kind, "name": l.name, "digest": l.policy.digest} for l in layers],
             "spec_errors": errors,
         }
+        # A preflight of a filmed run answers where the holes landed, so a screen can show the electrodes and
+        # the distances before anything is submitted rather than drawing its own guess and hoping they agree.
+        if req.get("placement") is not None and req.get("film") is not None:
+            out["placement"] = req["placement"]
         if errors:
             out.update(allowed=False, denied=["SPEC_INVALID"], checks=[], estimate=None, budget=None, policy=None, fixes={})
             return out
@@ -428,8 +432,8 @@ class Jobs:
                                        for e in array["electrodes"]])
             mine = differences(sites, (req.get("placement") or {}).get("sites"))
             if mine:
-                raise FilmError("the film was drawn on other electrodes than it lands on here: " + "; ".join(mine),
-                                [m.split(" ", 1)[0].strip("'") for m in mine])
+                raise FilmError("the film was drawn on other electrodes than it lands on here: "
+                                + "; ".join(why for _, why in mine), [hid for hid, _ in mine if hid])
             # A validation measures the film it was run with, which says nothing about the next film: a run
             # whose holes sit further out than the lab allows is refused here, on its own distances, rather
             # than admitted because some other film once passed on this device.
@@ -442,11 +446,13 @@ class Jobs:
         except FilmError as e:
             raise JobError(422, str(e), {"code": "PLACEMENT_INVALID", "holes": list(e.holes)}) from None
         spot_out = {**spot.as_dict(), "sites": [s.as_dict() for s in sites], "array": array}
-        filled = fill(params, film, sites)
+        tpl = REGISTRY.get(req.get("template") or "")
+        props = tpl.Config.model_json_schema().get("properties", {}) if tpl else {}
+        scalars = [p for p in film.params if Jobs._shape_of(props.get(p, {}))[1]]
+        filled = fill(params, film, sites, scalars)
         # A check that measures the film needs to be told where it sat; a template that does not take a
         # placement is not given one, because an unknown parameter is a submission the schema refuses.
-        tpl = REGISTRY.get(req.get("template") or "")
-        if tpl is not None and "placement" in tpl.Config.model_json_schema().get("properties", {}):
+        if "placement" in props:
             filled["placement"] = {k: v for k, v in spot_out.items() if k != "array"}
         return {**req, "params": filled, "film": film.as_dict(), "placement": spot_out}
 
@@ -463,20 +469,59 @@ class Jobs:
         if tpl is None:
             return
         props = tpl.Config.model_json_schema().get("properties", {})
+        roles = {p["param"]: p["role"] for p in (tpl.info().get("channel_params") or [])}
         for param in film.params:
             spec = props.get(param)
-            holes = [h.id for h in film.holes if h.param == param]
+            holes = [h for h in film.holes if h.param == param]
+            ids = [h.id for h in holes]
             if spec is None:
-                raise FilmError(f"template {template} has no {param}, which {len(holes)} of this film's holes fill",
-                                holes)
-            shape = spec if spec.get("type") == "array" else next(
-                (a for a in spec.get("anyOf", []) if a.get("type") == "array"), None)
+                raise FilmError(f"template {template} has no {param}, which {len(ids)} of this film's holes fill", ids)
+            # A hole says what it is for and a parameter is either stimulated or listened to; the schema
+            # cannot tell them apart, so the template says which is which and a hole in the wrong one is
+            # refused rather than quietly stimulating where the plan said to listen.
+            want = roles.get(param)
+            wrong = [h.id for h in holes if want is not None and h.role != want]
+            if wrong:
+                said = "stimulated" if want == "stim" else "listened to"
+                raise FilmError(f"{param} is {said}, and {', '.join(wrong)} is not a {want} hole", wrong)
+            shape, one = Jobs._shape_of(spec)
+            if one:
+                if len(ids) != 1:
+                    raise FilmError(f"{param} takes one channel and this film has {len(ids)} holes for it", ids)
+                continue
             if shape is None:
-                raise FilmError(f"{param} is not a list of channels, so holes cannot fill it", holes)
+                raise FilmError(f"{param} is not a list of channels, so holes cannot fill it", ids)
             most = shape.get("maxItems")
-            if most is not None and len(holes) > int(most):
-                raise FilmError(f"{param} takes at most {int(most)} channels and this film has {len(holes)} holes "
-                                f"for it", holes)
+            if most is not None and len(ids) > int(most):
+                raise FilmError(f"{param} takes at most {int(most)} channels and this film has {len(ids)} holes "
+                                f"for it", ids)
+
+    @staticmethod
+    def _shape_of(spec: dict) -> tuple[dict | None, bool]:
+        """The array part of a property's schema, and whether it takes a single channel instead."""
+        shape = spec if spec.get("type") == "array" else next(
+            (a for a in spec.get("anyOf", []) if a.get("type") == "array"), None)
+        one = (spec.get("type") == "integer") or any(a.get("type") == "integer" for a in spec.get("anyOf", []))
+        return shape, one and shape is None
+
+    def _measured_not_stated(self, req: dict) -> dict:
+        """A run never states what a check is supposed to measure.
+
+        `placement` is worked out by the server from the film and the device's own coordinates, and item 2
+        of a validation is nothing but those distances held against a limit. A submission that carries its
+        own `placement` would therefore grade itself: "every hole sat on its electrode" would be a claim in
+        `validation.json` that nobody measured. So a stated one is refused here, in the same way a stated
+        declaration is, and a filmed run gets the server's own a step later.
+        """
+        params = req.get("params") or {}
+        if params.get("placement") is None:
+            return req
+        tpl = REGISTRY.get(req.get("template") or "")
+        if tpl is None or "placement" not in tpl.Config.model_json_schema().get("properties", {}):
+            return req
+        raise JobError(422, "where a film sat is worked out by this server from the device's own coordinates, "
+                            "not stated by a submission; submit the film and the placement it was laid at",
+                       {"code": "PLACEMENT_INVALID", "holes": []})
 
     def _declared_for(self, req: dict) -> dict:
         """A validation is measured against what the lab declared, never against what a submission says.
@@ -669,7 +714,7 @@ class Jobs:
         if existing:
             return self.get(existing["id"])
         req, plan = self._under_study(req)
-        req = self._filmed(self._declared_for(req))
+        req = self._filmed(self._measured_not_stated(self._declared_for(req)))
         v = self.validate(req, filmed=True)
         tpl = REGISTRY[v["template"]["id"]]
         layers = self.policies.layers(self.inv.device(v["device"]["id"]), v["project"], None)

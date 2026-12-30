@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
@@ -22,6 +22,7 @@ class StimResponseConfig(TemplateConfig):
 class StimResponse(Template[StimResponseConfig]):
     """Stimulate the same channels repeatedly and count spikes in a window after each pulse."""
     id = "stim_response"
+    channel_roles: ClassVar[dict[str, str]] = {"channels": "stim"}
     title = "Stimulus response"
     Config = StimResponseConfig
     envelope = Envelope(max_amplitude_ua=3.0, max_width_us=400, max_charge_per_run_nc=5_000.0)

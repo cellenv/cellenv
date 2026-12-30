@@ -102,8 +102,11 @@ def test_a_client_that_worked_out_other_channels_is_told_which_holes_disagree():
     assert differences(mine, [{"id": "s1", "channel": 18}, {"id": "o1", "channel": 19}]) == []
     assert differences(mine, [{"id": "s1", "channel": 18, "error_um": 0.1}, {"id": "o1", "channel": 19}]) == []
     out = differences(mine, [{"id": "s1", "channel": 17}, {"id": "o1", "channel": 19}])
-    assert out == ["s1 is on channel 18 here and channel 17 in the placement"]
-    assert differences(mine, [{"id": "s1", "channel": 18}]) == ["o1 is on channel 19 here and is not in the placement"]
+    assert out == [("s1", "s1 is on channel 18 here and channel 17 in the placement")]
+    assert differences(mine, [{"id": "s1", "channel": 18}]) == [("o1", "o1 is on channel 19 here and is not in the placement")]
+    # A placement whose shape is wrong is not about any one hole, so it carries no hole id to mark
+    assert differences(mine, "nonsense") == [("", "the sites of a placement are a list")]
+    assert [h for h, _ in differences(mine, [{"id": "nope", "channel": 1}])] == ["s1", "o1", "nope"]
 
 
 def test_a_film_is_placed_the_same_way_on_a_hexagonal_array():
@@ -159,3 +162,11 @@ def test_the_arrays_in_the_cases_are_the_arrays_cellenv_ships():
         for mine, e in zip(written["electrodes"], theirs, strict=True):
             assert mine["channel"] == e.channel
             assert abs(mine["x_um"] - e.x_um) < 1e-6 and abs(mine["y_um"] - e.y_um) < 1e-6
+
+
+def test_a_parameter_that_takes_one_channel_is_filled_with_one(tmp_path=None):
+    """A check stimulates a single electrode, so a film of one hole has to be able to fill it."""
+    f = film(("s1", "channel", "stim", 0.0, 0.0))
+    sites = place(f, Placement(400, 400), GRID.electrodes)
+    assert fill({}, f, sites, ["channel"]) == {"channel": 18}
+    assert fill({}, f, sites) == {"channel": [18]}

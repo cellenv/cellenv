@@ -96,6 +96,19 @@ run fails at assignment with `ARRAY_CHANGED` and nothing is delivered: the film 
 rather than recalculated quietly. A device that does not say where its electrodes are takes no film, and a run
 submitted with channel numbers is taken exactly as it was in 1.0.
 
+A hole says what it is for, and a template says what each of its channel parameters is for -- a check
+stimulates one electrode, an activity clamp stimulates some channels and listens on others -- so a hole
+meant for listening dropped into the stimulated parameter is refused rather than quietly stimulating
+where the plan said to listen. `Template.info()` lists those parameters as `channel_params`, each with
+its role and how many channels it takes, and a parameter that takes a single channel is filled by a film
+of one hole.
+
+Where the film sat is the server's own answer, never the submission's. A validation's second item is
+nothing but those distances held against a limit, so a run that stated its own `placement` would be
+grading itself; a stated one is refused, and a filmed run is given the one the server worked out from
+the device's own coordinates. A preflight answers it too, so a screen can show the matched electrodes
+and the distances before anything is submitted.
+
 ## Policy, guard and envelope
 
 A policy (`cellenv-envelope/1`) is a set of limits: amplitude, width and its step, channels per pulse,
