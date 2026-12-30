@@ -130,7 +130,13 @@ export function Compose() {
   // holes, and the operator decides only where the film sits. Nothing here can be laid out from the study
   // card, which has no array to lay it on, so the workbench is where such a run is written.
   useEffect(() => {
-    if (!studyId || loadedStudy.current === studyId) return
+    // Leaving the study is a change of address, not of screen: without one, nothing here belongs to a
+    // study any more, and the fields that were locked for it are the operator's own again.
+    if (!studyId) {
+      if (loadedStudy.current !== null) { loadedStudy.current = null; setStudy(null) }
+      return
+    }
+    if (loadedStudy.current === studyId) return
     loadedStudy.current = studyId
     api.study(studyId).then((st) => {
       setStudy(st)
@@ -187,6 +193,10 @@ export function Compose() {
     setSpot(middle(sites))
   }, [byFilm, dev])
 
+  // Everything a study decides: what it registered for every arm, and what the arm it assigns will bring.
+  const studyFixed = useMemo(() => (study
+    ? [...Object.keys(study.params ?? {}), ...study.arms.flatMap((a) => Object.keys(a.params ?? {}))]
+    : []), [study])
   const chanSpecs = useMemo(() => (tpl?.channel_params ?? []).filter((c) => tpl?.params.properties[c.param]), [tpl])
   const chanKeys = useMemo(() => chanSpecs.map((c) => c.param), [chanSpecs])
   const canFilm = !!dev?.array?.electrodes?.length && chanSpecs.length > 0
@@ -317,9 +327,11 @@ export function Compose() {
           {tpl && (
             <section className="card stack">
               <h2 style={{ margin: 0 }}>{sp ? t('자극 값과 허용 범위', 'Values and allowed range') : t('설정 값', 'Values')}</h2>
-              {sp && at && <AllowedSpace s={sp} at={at} onMove={move} runs={past} active={active} />}
+              {sp && at && <AllowedSpace s={sp} at={at} onMove={move} runs={past} active={active}
+                                         fixed={!!study && ['width_us', 'amplitude_ua'].some((k) => studyFixed.includes(k))} />}
               <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []}
                          fixed={study ? Object.keys(study.params ?? {}) : []}
+                         byArm={study ? [...new Set(study.arms.flatMap((a) => Object.keys(a.params ?? {})))] : []}
                          skip={['channels', 'input_channels', 'inputs', 'declared', 'placement',
                                 ...(byFilm ? chanKeys : [])]} />
               {tpl.params.properties.inputs && (

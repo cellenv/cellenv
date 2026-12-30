@@ -15,8 +15,11 @@ const W = 560, H = 330, L = 44, R = 12, T = 12, B = 38
 
 /** Pulse width against amplitude. The filled area is what every limit leaves open for this run on this culture today.
  *  Drag the point, or focus it and use the arrow keys; the number fields beside it hold the same two values. */
-export function AllowedSpace({ s, at, onMove, runs, active, step = 0.05 }: {
+export function AllowedSpace({ s, at, onMove, runs, active, step = 0.05, fixed = false }: {
   s: Space; at: Point; onMove: (p: Point) => void; runs: TimelineRun[]; active: string | null; step?: number
+  /** The values this picture moves belong to a study: it shows where the run sits and moves nothing, the
+   *  way the fields beside it do. A drag that the gateway would refuse is not a drag worth offering. */
+  fixed?: boolean
 }) {
   const ln = useLayerName()
   const svg = useRef<SVGSVGElement>(null)
@@ -28,13 +31,13 @@ export function AllowedSpace({ s, at, onMove, runs, active, step = 0.05 }: {
   })
   const drag = (e: React.PointerEvent) => {
     const m = svg.current?.getScreenCTM()
-    if (!m) return
+    if (!m || fixed) return
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
     onMove(snap(((p.x - L) / (W - L - R)) * s.xMax, ((H - B - p.y) / (H - T - B)) * s.yMax))
   }
   const key = (e: React.KeyboardEvent) => {
     const d = { ArrowRight: [s.step, 0], ArrowLeft: [-s.step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key]
-    if (!d) return
+    if (!d || fixed) return
     e.preventDefault()
     onMove(snap(at.width + d[0], at.amplitude + d[1]))
   }
@@ -90,7 +93,7 @@ export function AllowedSpace({ s, at, onMove, runs, active, step = 0.05 }: {
           ? <span className="tl-low"><b>{t('허용 범위를 초과했습니다.', 'Outside the allowed range.')}</b> {t('초과한 한도', 'Limit exceeded')}: {why[stop]}</span>
           : <span>{t(`이 펄스 폭에서는 진폭을 ${num(Math.floor(top.amplitude * 100) / 100)} µA까지 올릴 수 있습니다.`, `At this width you can go up to ${num(Math.floor(top.amplitude * 100) / 100)} µA.`)} <span className="muted">{t('기준', 'Set by')}: {why[top.by]}</span></span>}
         {stop && (near
-          ? <button type="button" className="btn sm ghost" onClick={() => onMove(near)}>{t(`가장 가까운 허용 값으로 변경: ${num(near.amplitude)} µA × ${near.width} µs`, `Change to the nearest allowed: ${num(near.amplitude)} µA × ${near.width} µs`)}</button>
+          ? fixed ? null : <button type="button" className="btn sm ghost" onClick={() => onMove(near)}>{t(`가장 가까운 허용 값으로 변경: ${num(near.amplitude)} µA × ${near.width} µs`, `Change to the nearest allowed: ${num(near.amplitude)} µA × ${near.width} µs`)}</button>
           : <span className="tl-low">{t('현재 허용되는 자극이 없습니다.', 'No stimulation is allowed right now.')}</span>)}
       </div>
       {wider.length > 0 && <div className="small muted">{t('그래프 범위를 넘어 표시하지 않은 한도', 'Limits too wide to draw')}: {wider.map((l) => `${ln(l.kind)} ${num(l.amplitude)} µA × ${num(l.width)} µs`).join(', ')}</div>}

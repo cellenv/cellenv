@@ -10,13 +10,17 @@ function base(s: ParamSchema): ParamSchema {
 }
 
 /** Fields generated from the template's JSON schema. Channel lists and input matrices are edited elsewhere. */
-export function ParamForm({ tpl, params, onChange, checks, skip, fixed = [] }: {
+export function ParamForm({ tpl, params, onChange, checks, skip, fixed = [], byArm = [] }: {
   tpl: TemplateInfo; params: Record<string, unknown>; onChange: (p: Record<string, unknown>) => void
   checks: Check[]; skip: string[]
   /** Values a study registered. They are shown, because they are part of what the run is, and they cannot
    *  be typed over: a run that departs from them is refused, and a field that accepts an edit and then
    *  loses it at the gateway is a field that lied. */
   fixed?: string[]
+  /** Values the arm brings. The server assigns the arm, so what is shown here is the template's own value
+   *  and not what the run will use: the field says who decides it rather than showing a number that is
+   *  about to be replaced. */
+  byArm?: string[]
 }) {
   const props = tpl.params.properties
   return (
@@ -30,11 +34,12 @@ export function ParamForm({ tpl, params, onChange, checks, skip, fixed = [] }: {
         const hint = bad ? say(check!)
           : check ? `${t('한도', 'limit')} ${num(check.limit)} ${unit(check.unit)}`.trim()
           : limits[1] !== undefined ? `${limits[0] ?? ''}–${num(limits[1])} ${UNIT[k] ?? ''}`.trim() : PARAM_ABOUT[k] ?? s.description ?? raw.description ?? ''
-        const lock = fixed.includes(k)
+        const arm = byArm.includes(k)
+        const lock = fixed.includes(k) || arm
         return (
           <label key={k} className="field">
             <span>{PARAM[k] ?? s.title ?? k} {UNIT[k] && <span className="muted small">({UNIT[k]})</span>}
-              {lock && <span className="muted small"> · {t('연구가 고정', 'fixed by the study')}</span>}</span>
+              {lock && <span className="muted small"> · {arm ? t('군이 정함', 'set by the arm') : t('연구가 고정', 'fixed by the study')}</span>}</span>
             {s.type === 'boolean' ? (
               <input type="checkbox" disabled={lock} checked={!!v} style={{ alignSelf: 'flex-start' }} onChange={(e) => onChange({ ...params, [k]: e.target.checked })} />
             ) : s.type === 'array' ? (

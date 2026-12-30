@@ -151,7 +151,7 @@ are registered, the prep room where a run is written, the safety gate it has to 
 incubator where it runs, and the archive it ends in. A run moves through the same five rooms on the
 workbench, so what has happened and what is left are the same thing on both screens.
 
-![the Cellenv console floor plan: the five rooms as a strip along the top with a run in progress, and below it the prep room with its templates, the safety gate with the limits in force, the incubator with the culture and its devices, and the archive as a bar per run](docs/assets/console-plan.png)
+![the Cellenv console floor plan: the five rooms as a strip along the top with the run that ended last on it, and below it the prep room with its templates, the safety gate with the limits in force, the incubator with the culture and its devices, and the archive as a bar per run](docs/assets/console-plan.png)
 
 **The workbench** is where an experiment is written, on top of the history of the culture it is for:
 
