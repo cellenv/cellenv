@@ -45,6 +45,16 @@ OPEN, CLOSED = "open", "closed"
 COUNTED = "state != 'REJECTED'"
 
 
+def _holes(film: object) -> list[tuple]:
+    """A film as the thing two studies can be the same about: every hole, in the film's own order."""
+    holes = (film or {}).get("holes") if isinstance(film, dict) else None
+    if not isinstance(holes, list):
+        return []
+    return [(str(h.get("id")), str(h.get("param")), str(h.get("role")),
+             round(float(h.get("x_um") or 0.0), 3), round(float(h.get("y_um") or 0.0), 3))
+            for h in holes if isinstance(h, dict)]
+
+
 class StudyError(ValueError):
     def __init__(self, status: int, message: str, code: str | None = None):
         super().__init__(message)
@@ -55,6 +65,10 @@ def protocol_digest(body: dict) -> str:
     """Over everything a study fixes, so a deviation can be told from the plan it departs from."""
     fixed = {"spec": SPEC, "template": body["template"], "template_version": body["template_version"],
              "params": body["params"], "arms": body["arms"], "control": body.get("control")}
+    if body.get("film"):
+        # Only in the digest when there is one, so every study registered before films existed keeps the
+        # digest it was registered with.
+        fixed["film"] = body["film"]
     if body.get("approval"):
         # Only in the digest when there is one, so every study registered before approvals existed keeps
         # the digest it was registered with.
@@ -119,6 +133,8 @@ class Studies:
             raise StudyError(400, f"the control arm {control!r} is not one of the arms ({', '.join(names)})")
         fixed = {"template": body["template"], "template_version": template_version,
                  "params": body.get("params") or {}, "arms": arms, "control": control}
+        if body.get("film"):
+            fixed["film"] = body["film"]
         if approval:
             fixed["approval"] = approval
         for arm in arms:
@@ -126,7 +142,7 @@ class Studies:
             if clash:
                 raise StudyError(400, f"arm {arm['name']!r} overrides {', '.join(clash)}, which the protocol fixes")
         row = {"id": new_id("study"), "title": body["title"], "question": body["question"],
-               "hypothesis": body["hypothesis"], "approval": approval, **fixed,
+               "hypothesis": body["hypothesis"], "approval": approval, "film": body.get("film"), **fixed,
                "digest": protocol_digest(fixed),
                "status": OPEN, "notes": body.get("notes"), "registered_by": user["id"],
                "registered_at": time.time(), "closed_at": None, "closed_by": None, "close_note": None}
@@ -237,8 +253,38 @@ class Studies:
         if differs:
             raise StudyError(409, f"{', '.join(differs)} would depart from what {study['title']} registered. "
                              "Submit without them, or register another study", "STUDY_MISMATCH")
-        return {"study": study, "arm": arm["name"], "params": params,
+        film = self._film_for(study, req)
+        return {"study": study, "arm": arm["name"], "params": params, "film": film,
                 "template": study["template"], "template_version": study["template_version"]}
+
+    @staticmethod
+    def _film_for(study: dict, req: dict) -> dict | None:
+        """The film this run must use, and a refusal when the submission asks for another one.
+
+        A study that registered a film registered the holes -- what each one is for and where it sits --
+        and not the channel numbers, which is the point: the same plan runs on a device whose array is
+        numbered differently. So moving or turning the whole film is not a deviation even though the
+        numbers come out different; the geometry of the experiment is unchanged. Moving one hole on its
+        own is a deviation, because it changes what the experiment stimulates relative to everything else.
+        """
+        mine = study.get("film")
+        if not mine:
+            # A study registered with channel numbers compares the numbers, as it always did. A film
+            # submitted under one would decide those numbers by where it landed, which is not what was
+            # registered.
+            if req.get("film"):
+                raise StudyError(409, f"{study['title']} registered channel numbers, not a film. Submit the "
+                                 "channels it registered, or register another study", "STUDY_MISMATCH")
+            return None
+        if req.get("film") is not None and _holes(req["film"]) != _holes(mine):
+            raise StudyError(409, f"this film is not the one {study['title']} registered. Submit its film, or "
+                             "register another study", "STUDY_MISMATCH")
+        moved = sorted((req.get("placement") or {}).get("moved") or {})
+        if moved:
+            raise StudyError(409, f"{', '.join(moved)} would be moved away from the rest of the film, which "
+                             f"departs from what {study['title']} registered. Move or turn the whole film "
+                             "instead, or register another study", "STUDY_MISMATCH")
+        return mine
 
     # ---------- the runs of a study as tables ----------
     def export_lake(self, sid: str, dest, fmt: str = "parquet") -> dict:

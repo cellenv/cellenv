@@ -396,7 +396,12 @@ class Jobs:
         except StudyError as e:
             self.studies.refused(study, str(e), e.code)
             raise JobError(e.status, str(e), {"code": e.code} if e.code else None) from None
-        return {**req, "template": plan["template"], "params": plan["params"]}, plan
+        # A study that registered a film gives the film as well: a run under it uses the holes that were
+        # registered, laid wherever the operator laid them on this device's own array.
+        out = {**req, "template": plan["template"], "params": plan["params"]}
+        if plan.get("film"):
+            out["film"] = plan["film"]
+        return out, plan
 
     def _filmed(self, req: dict) -> dict:
         """Turn a film into channels, or refuse: the holes decide which electrodes a run touches.

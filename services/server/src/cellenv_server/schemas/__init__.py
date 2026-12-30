@@ -54,6 +54,10 @@ class StudyCreate(BaseModel):
     hypothesis: str = Field(min_length=1, max_length=2000)
     template: str = Field(examples=["stim_response"])
     params: dict[str, Any] = Field(default_factory=dict, description="the parameters the protocol fixes for every arm")
+    film: dict[str, Any] | None = Field(
+        None, description="the film the protocol fixes, in place of channel numbers: the holes' roles and "
+                          "positions in micrometres. A study registered with a film runs on a device with "
+                          "another array, which a study registered with channel numbers cannot")
     arms: list[StudyArm] = Field(min_length=2, max_length=20)
     control: str | None = Field(None, description="the name of the arm the others are compared against")
     approval: StudyApproval | None = Field(None, description="the ethics approval this study runs under")

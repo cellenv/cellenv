@@ -416,3 +416,64 @@ def test_a_run_that_turns_out_to_be_a_replay_leaves_the_study(client, monkeypatc
     assert arms["control"]["completed"] == 0
     denied = client.get("/api/v1/audit", params={"decision": "deny"}).json()["items"]
     assert any(e["code"] == "REPLAY_DEVICE" for e in denied)
+
+
+# ---------------- a study that registers a film instead of channel numbers ----------------
+FILM = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                  {"id": "s2", "param": "channels", "role": "stim", "x_um": 200, "y_um": 0}]}
+FILMED = {**PREREG, "params": {k: v for k, v in PREREG["params"].items() if k != "channels"}, "film": FILM}
+
+
+def filmed_run(client, sid, **over):
+    return submit(client, {"study": sid, "template": "stim_response", "device": "sim-01", "culture": "SIM-01",
+                           "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0}, **over})
+
+
+def test_a_study_registers_a_film_so_the_plan_runs_on_another_array(client):
+    sid = register(client, **FILMED).json()["id"]
+    job = filmed_run(client, sid).json()
+    assert job["params"]["channels"] == [18, 19]        # the holes decided them, not the registration
+    assert [h["id"] for h in job["film"]["holes"]] == ["s1", "s2"]
+    assert job["study_id"] == sid
+
+
+def test_the_whole_film_may_be_moved_and_turned_because_the_geometry_is_the_same(client):
+    sid = register(client, **FILMED).json()["id"]
+    one = filmed_run(client, sid, placement={"x_um": 400, "y_um": 400, "rotation_deg": 0}).json()
+    two = filmed_run(client, sid, placement={"x_um": 800, "y_um": 600, "rotation_deg": 90}).json()
+    assert one["params"]["channels"] != two["params"]["channels"]     # other electrodes
+    assert two["state"] != "REJECTED"                                 # and no deviation
+
+
+def test_moving_one_hole_away_from_the_rest_is_a_deviation(client):
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, placement={"x_um": 400, "y_um": 400, "rotation_deg": 0,
+                                           "moved": {"s2": {"dx_um": 200, "dy_um": 0}}})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "STUDY_MISMATCH"
+    assert "s2" in r.json()["detail"]["message"]
+
+
+def test_another_film_is_a_deviation(client):
+    sid = register(client, **FILMED).json()["id"]
+    other = {"holes": [{**FILM["holes"][0]}, {**FILM["holes"][1], "x_um": 400}]}
+    r = filmed_run(client, sid, film=other)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "STUDY_MISMATCH"
+
+
+def test_the_same_film_submitted_again_is_not_a_deviation(client):
+    sid = register(client, **FILMED).json()["id"]
+    assert filmed_run(client, sid, film=FILM).status_code == 202
+
+
+def test_a_study_registered_with_channel_numbers_takes_no_film(client):
+    sid = register(client).json()["id"]
+    r = filmed_run(client, sid, film=FILM)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "STUDY_MISMATCH"
+    assert "not a film" in r.json()["detail"]["message"]
+
+
+def test_a_film_is_part_of_what_the_digest_fixes(client):
+    plain = register(client).json()
+    filmed = register(client, **FILMED).json()
+    assert plain["digest"] != filmed["digest"]

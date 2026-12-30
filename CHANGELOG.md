@@ -62,6 +62,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 - **"Reuse these settings" brings the film.** A filmed run is repeated with its film and where it sat,
   rather than with the channel numbers it happened to land on.
 
+### Studies
+
+- **A study registers a film instead of channel numbers.** What is fixed is the holes -- what each one is
+  for and where it sits in micrometres -- so the same registered protocol runs on a device whose array is
+  numbered differently, which a study registered with channel numbers cannot. Each run records where its
+  film was laid and which electrode every hole landed on. Moving or turning the whole film is not a
+  deviation even though the numbers come out different, because the geometry of the experiment is
+  unchanged; moving one hole away from the rest is, and is refused with `STUDY_MISMATCH`, as is submitting
+  another film, or any film at all under a study that registered numbers. A study registered before films
+  existed keeps the digest it was registered with and compares channel numbers as it always did.
+
 ### Documentation
 
 - **A DOI to cite.** Zenodo archives each GitHub release from 1.0.0 on. The READMEs, `ATTRIBUTION.md`, `CITATION.cff` and

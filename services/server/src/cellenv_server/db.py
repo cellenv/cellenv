@@ -103,6 +103,10 @@ MIGRATIONS: list[str] = [
     ALTER TABLE jobs ADD COLUMN film TEXT;
     ALTER TABLE jobs ADD COLUMN placement TEXT;
     """,
+    # 10: the film a study registered, in place of the channel numbers it used to fix
+    """
+    ALTER TABLE studies ADD COLUMN film TEXT;
+    """,
 ]
 
 JSON_COLUMNS = {"description", "provenance", "params", "film", "placement", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "declared", "body", "data", "arms", "approval"}

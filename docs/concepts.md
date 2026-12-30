@@ -67,7 +67,18 @@ device that agrees with its declaration is not thereby safe to run on.
 An adapter written before specs existed answers nothing, and the check says so rather than inventing a
 layout ([writing-backends.md](writing-backends.md), [cli.md](cli.md)).
 
-### Every window, as it happens
+### A study, registered with a film
+
+A study fixes a protocol, and until now that included the channel numbers, which are a fact about one rig.
+A study may now register a film instead: the holes, what each is for and where each sits. The same
+registration then runs on a device whose array is numbered differently, which is the whole point of a film.
+
+Moving or turning the whole film is not a deviation. The numbers come out different and the experiment is
+the same: the holes sit where they sat relative to each other. Moving one hole away from the rest is a
+deviation, because that is a different experiment, and it is refused with `STUDY_MISMATCH` -- as is
+submitting another film, or submitting any film under a study that registered numbers.
+
+## Every window, as it happens
 
 A run records in windows, and each one is reported as it is taken: the spikes each electrode saw, how long
 the device took to answer beyond the recording itself, and whether a pulse was delivered since the window
