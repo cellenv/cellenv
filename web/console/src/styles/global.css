@@ -69,12 +69,27 @@ pre { background:#F3F2EE; padding:12px; border-radius:8px; overflow:auto; font-s
 
 /* channel grid */
 .chgrid { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; max-width:340px }
-.chgrid button { aspect-ratio:1; border-radius:7px; border:1px solid var(--line2); background:#fff; color:var(--body); font-size:11px; cursor:pointer; padding:0 }
-.chgrid button[aria-pressed=true] { background:var(--primary); border-color:var(--primary); color:#fff }
-.chgrid button:disabled { background:var(--line); border-color:#D3D0C7; color:var(--muted); cursor:not-allowed; text-decoration:line-through }
+/* An array drawn where its sites are: the box keeps the array's shape, each site sits at its own coordinates */
+/* The picture and its scale bar share one width, so the bar's percentage is of the box and not of the card */
+.arraybox { max-width:340px } .arraybox.heat-box { max-width:360px }
+.charray { position:relative; width:100%; min-height:34px; margin-bottom:4px }
+/* A dense array hides its numbers until a site is pointed at or focused, and then shows one above the dot */
+.charray button .chnum { display:none }
+.charray button:hover .chnum, .charray button:focus .chnum { display:block; position:absolute; left:50%; bottom:100%; transform:translateX(-50%); background:var(--body); color:#fff; font-size:10px; line-height:14px; padding:0 4px; border-radius:3px; white-space:nowrap; pointer-events:none; z-index:3 }
+.chlist { display:flex; flex-wrap:wrap; gap:4px; max-width:340px }
+.chlist button { min-width:30px; height:30px }
+.charray button, .chlist button, .chgrid button { aspect-ratio:1; border-radius:7px; border:1px solid var(--line2); background:#fff; color:var(--body); font-size:11px; cursor:pointer; padding:0 }
+.charray button { min-width:6px; min-height:6px; font-size:9px; line-height:1; position:absolute; overflow:visible }
+.scalebar { display:inline-block; height:3px; min-width:8px; background:var(--body); border-radius:2px }
+.charray button[aria-pressed=true], .chlist button[aria-pressed=true], .chgrid button[aria-pressed=true] { background:var(--primary); border-color:var(--primary); color:#fff }
+.charray button:disabled, .chlist button:disabled, .chgrid button:disabled { background:var(--line); border-color:#D3D0C7; color:var(--muted); cursor:not-allowed; text-decoration:line-through }
 .heat { display:grid; grid-template-columns:repeat(8,1fr); gap:3px; max-width:360px }
-.heat div { aspect-ratio:1; border-radius:4px; font-size:9px; display:grid; place-items:center; color:#fff }
-.heat div.stim { outline:2px solid var(--warn); outline-offset:-2px }
+.heatlist { display:flex; flex-wrap:wrap; gap:3px; max-width:360px }
+.heatlist div { min-width:26px }
+/* The same values where the electrodes are: the box keeps the array's shape */
+.heatarray { position:relative; width:100%; min-height:34px; margin-bottom:4px }
+.heat div, .heatlist div, .heatarray div { aspect-ratio:1; border-radius:4px; font-size:9px; display:grid; place-items:center; color:#fff }
+.heat div.stim, .heatlist div.stim, .heatarray div.stim { outline:2px solid var(--warn); outline-offset:-2px }
 
 /* culture timeline */
 .tl { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(74px,130px); gap:6px; overflow-x:auto; padding:2px }

@@ -174,7 +174,16 @@ class Agent:
         return {"layout": _wire(info.get("layout")), "firmware": _wire(info.get("firmware")),
                 "adapter_version": _wire(info.get("adapter_version") or info.get("version")),
                 "model": _wire(spec.model or info.get("model")),
-                "channel_count": int(spec.channel_count or 0) or None}
+                "channel_count": int(spec.channel_count or 0) or None,
+                # Where the sites sit, so a console can draw the array the lab is actually wired to rather
+                # than assume an 8x8 grid. An adapter that does not know leaves this out and is drawn as a
+                # list of channel numbers; a lab's own array is drawn from these and from nothing else.
+                "electrodes": [{"channel": e.channel, "x_um": e.x_um, "y_um": e.y_um} for e in spec.electrodes]
+                              or None,
+                "pitch_um": _wire(spec.pitch_um),
+                "calls": list(spec.calls or []) or None,
+                "round_trip_ms": _wire(spec.round_trip_ms), "settle_ms": _wire(spec.settle_ms),
+                "measured": bool(spec.measured)}
 
     def describe_device(self, timeout_s: float = DESCRIBE_TIMEOUT_S) -> dict | None:
         """What the device says it is, read from the device itself at handshake.

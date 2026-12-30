@@ -15,6 +15,8 @@ export interface ParamSchema {
   minItems?: number; maxItems?: number
 }
 
+/** The geometry of an array: where each site sits, in micrometres. */
+export interface ArrayGeom { name?: string | null; pitch_um?: number | null; electrodes: { channel: number; x_um: number; y_um: number }[] }
 export interface Device {
   id: string; name: string; kind: string; driver: 'inproc' | 'agent'; enabled: boolean
   status: 'online' | 'unreachable' | 'never_connected' | 'disabled'; last_seen: number | null
@@ -23,6 +25,8 @@ export interface Device {
   /** What the device said it is at its last handshake, and what the lab declared it is. */
   info?: Record<string, unknown> | null
   declared?: { layout?: string; channel_count?: number; calls?: string[] } & Record<string, unknown> | null
+  /** Where this device's sites sit, as an agent read them or as the named array has them. */
+  array?: ArrayGeom | null
   /** The validation record that still stands for this device, as the server reads it. */
   validation?: { job_id: string; verdict: string; measured_at: number | null; digest: string | null
     round_trip_p99_ms: number | null; items: string[] } | null
@@ -134,7 +138,10 @@ export interface StudyArm {
 export interface Provenance {
   culture: { id: string; label: string; health: number | null; div_days: number | null; description?: CultureDescription | null }
   stimulation_before_nc: { today: number; yesterday: number }
-  device: { id: string; name: string; kind: string | null; driver: string | null; backend: string | null; agent_version: string | null }
+  device: { id: string; name: string; kind: string | null; driver: string | null; backend: string | null
+    agent_version: string | null
+    /** The array as it stood when this run was assigned, which is how the run is drawn ever after. */
+    array?: ArrayGeom | null }
   template: { id: string; version: string }
   study?: { id: string; arm: string | null; digest: string | null }
   policy_digest: string | null

@@ -10,6 +10,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   `codemeta.json` give the DOI that stands for every version, [10.5281/zenodo.25771076](https://doi.org/10.5281/zenodo.25771076); 1.0.0 itself is
   [10.5281/zenodo.25771077](https://doi.org/10.5281/zenodo.25771077).
 
+### Devices
+
+- **An array is drawn where its electrodes are.** A device agent now says where the sites sit at its
+  handshake (`electrodes`, `pitch_um`, and what the adapter supports), so the console draws the array the
+  lab is wired to instead of eight sites to a row. On a 60-channel MEA the missing corners stay missing; on
+  a hexagonal array the centre site is in the centre; a linear probe is drawn as a line and says when it has
+  been laid on its side. The channel map, the chip on the culture picture and the per-channel heatmap all
+  read the same geometry, an arrow key moves to the neighbour that lies that way rather than to the channel
+  number plus eight, and every picture carries a scale bar because a pitch can be 17.5 um or 200 um.
+- **A device whose geometry nobody has read is listed by channel number**, and says so, rather than being
+  drawn as a grid that would be a guess.
+- **A finished run is drawn as it was run.** The array is written into the run's provenance when the run is
+  assigned, so rewiring a rig, or editing a lab's own device spec, does not move the electrodes of a result
+  that already exists. Both are optional fields: an agent or a run from before this says nothing and is
+  listed by number.
+
 ## [1.0.0] - 2026-12-30
 
 ### What 1.0.0 means
