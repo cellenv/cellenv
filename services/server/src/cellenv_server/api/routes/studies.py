@@ -45,7 +45,20 @@ def _config_errors(tpl, body: StudyCreate) -> list[str]:
     """Each arm has to be a run the template would accept, so a study cannot register runs that
     could never pass preflight."""
     from pydantic import ValidationError
+
+    from cellenv.film import FilmError, film_from_dict
     errors = []
+    # A study cannot be edited once it is registered, so a film that cannot be read has to be caught here.
+    # Left to the first run, it would be a server error on a study nobody can fix.
+    if body.film is not None:
+        try:
+            film = film_from_dict(body.film)
+        except FilmError as e:
+            return [f"film: {e}"]
+        props = tpl.Config.model_json_schema().get("properties", {})
+        strangers = sorted({h.param for h in film.holes} - set(props))
+        if strangers:
+            return [f"film: {body.template} has no parameter called {', '.join(strangers)}"]
     # A study that registers a film registers no channel numbers -- they are worked out from where the
     # holes land on the device a run is given. The schema still wants them, so the holes stand in for the
     # check: how many a parameter gets is what the film decides, and the numbers themselves are nobody's

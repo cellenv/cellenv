@@ -4,9 +4,9 @@ import { api, ApiError, type JobRequest } from '../api/client'
 import type { Fix, TemplateInfo, Validation } from '../api/types'
 import { useApi } from '../api/useApi'
 import { dur, num } from '../app/format'
-import { pitchOf } from '../app/array'
+import { pitchOf, type Site } from '../app/array'
 import { space, type Point } from '../app/space'
-import { type Film, middle, type Placement, place } from '../app/film'
+import { type Film, middle, type Placement, place, spread } from '../app/film'
 import { Timeline } from '../components/culture/Timeline'
 import { AllowedSpace } from '../components/experiment/AllowedSpace'
 import { ChannelGrid } from '../components/experiment/ChannelGrid'
@@ -37,15 +37,19 @@ function defaults(t: TemplateInfo): Record<string, unknown> {
  * one thing the schema cannot say -- both parameters are lists of integers -- and a hole in the wrong one
  * is refused by the server. */
 function filmFor(params: NonNullable<TemplateInfo['channel_params']>, counts: Record<string, number>,
-                 pitch: number): Film {
+                 pitch: number, sites: Site[] = []): Film {
   const holes: Film['holes'] = []
-  let row = 0
+  const total = params.reduce((a, spec) => a + (counts[spec.param] ?? 1), 0)
+  // The array's own electrodes where there are any, so the first film fits a probe as well as a grid.
+  const seats = spread(sites, total)
+  let seat = 0, row = 0
   for (const spec of params) {
     const n = counts[spec.param] ?? 1
     const wide = Math.ceil(Math.sqrt(n))
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n; i++, seat++) {
+      const [x, y] = seats[seat] ?? [(i % wide) * pitch, (Math.floor(i / wide) + row) * pitch]
       holes.push({ id: `${spec.role === 'stim' ? 's' : 'o'}${i + 1}`, param: spec.param, role: spec.role,
-                   x_um: (i % wide) * pitch, y_um: (Math.floor(i / wide) + row) * pitch })
+                   x_um: Math.round(x * 1000) / 1000, y_um: Math.round(y * 1000) / 1000 })
     }
     row += Math.ceil(n / wide) + 1
   }
@@ -84,6 +88,8 @@ export function Compose() {
   const [submitting, setSubmitting] = useState(false)
   const [byFilm, setByFilm] = useState(false)                                    // channels from a film, not by number
   const [from, setFrom] = useState<Film | null>(null)                            // the film of a run being repeated
+  const filmTpl = useRef<string | null>(null)       // the template the film on the board was made for
+  const kept = useRef(false)                        // a placement carried in from a run, not to be re-laid
   const [spot, setSpot] = useState<Placement>({ x_um: 0, y_um: 0, rotation_deg: 0 })
   const loadedFrom = useRef<string | null>(null)
   const tpl = templates.data?.find((t) => t.id === tplId)
@@ -105,14 +111,26 @@ export function Compose() {
       if (j.film) {
         setByFilm(true)
         setFrom(j.film)
-        if (j.placement) setSpot({ x_um: j.placement.x_um, y_um: j.placement.y_um,
-                                   rotation_deg: j.placement.rotation_deg, moved: j.placement.moved })
+        filmTpl.current = j.template
+        if (j.placement) {
+          // Where the run laid its film is the point of repeating it. Laying the film again over the
+          // middle of the array would quietly stimulate other electrodes under the same settings.
+          kept.current = true
+          setSpot({ x_um: j.placement.x_um, y_um: j.placement.y_um,
+                    rotation_deg: j.placement.rotation_deg, moved: j.placement.moved })
+        }
       }
     })
   }, [q])
   // A film names the parameters of one template. Changing the template leaves holes that fill parameters
-  // the new one does not have, and a channel field hidden behind a film board that cannot fill it.
-  useEffect(() => { setFrom(null); setByFilm(false) }, [tplId])
+  // the new one does not have, and a channel field hidden behind a film board that cannot fill it. Loading
+  // a run sets the template to the film's own, which is not a change: only a template other than the one
+  // the film was made for clears it.
+  useEffect(() => {
+    if (filmTpl.current === null || filmTpl.current === tplId) return
+    filmTpl.current = null
+    setFrom(null); setByFilm(false)
+  }, [tplId])
   useEffect(() => {
     if (tpl && loadedFrom.current === null) {
       const d = defaults(tpl)
@@ -138,6 +156,8 @@ export function Compose() {
     const sites = dev?.array?.electrodes
     if (!byFilm || !sites?.length || laidOn.current === dev?.id) return
     laidOn.current = dev?.id ?? null
+    // A placement carried in from a run is where somebody put the film, so this device is already laid on.
+    if (kept.current) { kept.current = false; return }
     setSpot(middle(sites))
   }, [byFilm, dev])
 
@@ -158,7 +178,7 @@ export function Compose() {
     // A device that does not say its pitch is measured from its own coordinates, because a film whose
     // holes start a hundred micrometres apart on a two-hundred micrometre array lands two on one site.
     const pitch = dev?.array?.pitch_um ?? pitchOf(dev?.array?.electrodes ?? []) ?? 100
-    return filmFor(chanSpecs, counts, pitch)
+    return filmFor(chanSpecs, counts, pitch, dev?.array?.electrodes ?? [])
   }, [tpl, canFilm, chanSpecs, params, dev, from, chanKeys])
   const laid = useMemo(() => (film && dev?.array?.electrodes ? place(film, spot, dev.array.electrodes) : null), [film, spot, dev])
 
@@ -286,13 +306,15 @@ export function Compose() {
                     : chanKey === 'input_channels' ? t('입력 채널', 'Input channels') : t('채널', 'Channel')}
                     {!byFilm && chanKey && ` (${t(`${chosen.length}개 선택`, `${chosen.length} selected`)})`}</b>
                     {canFilm && <label className="small row" style={{ gap: 6 }}>
-                      <input type="checkbox" checked={byFilm} onChange={(e) => setByFilm(e.target.checked)} />
+                      <input type="checkbox" checked={byFilm}
+                        onChange={(e) => { setByFilm(e.target.checked); filmTpl.current = e.target.checked ? tplId : null }} />
                       {t('번호 대신 필름으로 고르기', 'Place a film instead of picking numbers')}</label>}</div>
                   {byFilm && film
                     ? <>
                         <p className="small muted" style={{ margin: 0 }}>{t('구멍의 위치가 전극 번호를 정합니다. 배열이 다른 장비에서도 같은 계획으로 돌릴 수 있습니다.',
                           'The holes decide the channel numbers, so the same plan runs on a device with another array.')}</p>
-                        <FilmBoard array={dev?.array} film={film} placement={spot} onPlacement={setSpot} blocked={blocked} />
+                        <FilmBoard array={dev?.array} film={film} placement={spot} onPlacement={setSpot} blocked={blocked}
+                                   limit_um={env.data?.film_error_um ?? undefined} />
                       </>
                     : chanKey
                     ? <>

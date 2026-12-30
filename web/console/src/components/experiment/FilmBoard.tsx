@@ -64,23 +64,33 @@ export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, 
                   y_um: Math.round((placement.y_um + dy / landed.length) * 10) / 10 })
   }
 
-  const drag = (e: React.PointerEvent) => {
+  /** `hold` is the hole this drag moves, which is the one being held unless the drag began on a hole:
+   *  pressing a hole picks it up and drags it in the one gesture, because reaching for a hole and having
+   *  the whole film slide instead is the opposite of what the hand asked for. */
+  const drag = (e: React.PointerEvent, hold: string | null = held) => {
     const el = box.current
     if (!el || e.button !== 0) return
     const r = el.getBoundingClientRect()
     const perPx = spanX / r.width
     const from = { x: e.clientX, y: e.clientY, px: placement.x_um, py: placement.y_um,
-                   moved: placement.moved?.[held ?? ''] ?? { dx_um: 0, dy_um: 0 } }
+                   moved: placement.moved?.[hold ?? ''] ?? { dx_um: 0, dy_um: 0 } }
+    let stirred = false
     el.setPointerCapture(e.pointerId)
     // Dragging moves whatever the buttons and the keys move: the whole film, or the one hole being held.
     // A held hole that the film dragged out from under would be a hole nobody asked to move.
     const to = (ev: PointerEvent) => {
       const dx = (ev.clientX - from.x) * perPx, dy = (ev.clientY - from.y) * (spanY / r.height)
-      if (held) onPlacement(step({ ...placement, moved: { ...placement.moved, [held]: from.moved } }, held, dx, dy))
+      if (!stirred && Math.abs(ev.clientX - from.x) < 2 && Math.abs(ev.clientY - from.y) < 2) return
+      stirred = true
+      if (hold) onPlacement(step({ ...placement, moved: { ...placement.moved, [hold]: from.moved } }, hold, dx, dy))
       else onPlacement({ ...placement, x_um: Math.round((from.px + dx) * 10) / 10,
                          y_um: Math.round((from.py + dy) * 10) / 10 })
     }
-    const up = () => { el.removeEventListener('pointermove', to); el.removeEventListener('pointerup', up) }
+    const up = () => {
+      el.removeEventListener('pointermove', to); el.removeEventListener('pointerup', up)
+      // A press that moved nothing is a tap: on the hole already held, it puts the hole down again.
+      if (!stirred && hold !== null) setHeld(held === hold ? null : hold)
+    }
     el.addEventListener('pointermove', to); el.addEventListener('pointerup', up)
   }
 
@@ -110,8 +120,9 @@ export function FilmBoard({ array, film, placement, onPlacement, limit_um = 75, 
             return (
               <button key={h.id} type="button" className={`hole ${h.role} ${bad ? 'bad' : ''} ${held === h.id ? 'held' : ''}`}
                       style={{ ...frac(hx, hy), width: `${geom.dot * 140}%` }}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setHeld(held === h.id ? null : h.id)}
+                      onPointerDown={(e) => { e.stopPropagation(); setHeld(h.id); drag(e, h.id) }}
+                      // A click the keyboard made has no pointer behind it, so nothing picked the hole up.
+                      onClick={(e) => { if (e.detail === 0) setHeld(held === h.id ? null : h.id) }}
                       aria-pressed={held === h.id}
                       title={`${h.id} · ${mine ? t(`채널 ${mine.channel}, 오차 ${mine.error_um} µm`, `channel ${mine.channel}, ${mine.error_um} µm off`) : t('전극 없음', 'no electrode')}`}>
                 <span className="vh">{h.id}{mine ? ` ${t('채널', 'channel')} ${mine.channel}` : ''}</span>

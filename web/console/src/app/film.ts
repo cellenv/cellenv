@@ -118,3 +118,19 @@ export function middle(sites: Site[]): Placement {
   }
   return { x_um: best.x_um, y_um: best.y_um, rotation_deg: 0 }
 }
+
+/** The `n` electrodes a new film should sit on, as offsets from the one `middle` lays it over.
+ *
+ *  Laying holes out on a square grid of the array's own pitch assumes the array is a grid. A linear probe
+ *  is a column: two holes a pitch apart across it land on the same electrode, so the first film anybody
+ *  sees cannot be submitted. Taking the electrodes themselves -- the nearest ones to the middle, outwards
+ *  -- gives a film that fits whatever shape the array is, and that is still the operator's to move.
+ */
+export function spread(sites: Site[], n: number): [number, number][] {
+  if (sites.length === 0) return []
+  const origin = middle(sites)
+  const by = [...sites].sort((a, b) =>
+    ((a.x_um - origin.x_um) ** 2 + (a.y_um - origin.y_um) ** 2) - ((b.x_um - origin.x_um) ** 2 + (b.y_um - origin.y_um) ** 2)
+    || a.channel - b.channel)
+  return by.slice(0, n).map((s) => [s.x_um - origin.x_um, s.y_um - origin.y_um])
+}

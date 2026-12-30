@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { api, download } from '../api/client'
 import type { AnalysisNote, Study, StudyApprovalState } from '../api/types'
@@ -155,6 +155,8 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
         <tbody>{s.arms.map((a) => <ArmBar key={a.name} a={a} />)}</tbody></table></div>
       <div className="small muted row" style={{ gap: 8 }}>
         <span>{t('고정 값', 'Fixed for every arm')}: <span className="mono">{Object.entries(s.params).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(' ') || '–'}</span></span>
+        {s.film && <span>{t('필름', 'Film')}: <span className="mono">{s.film.holes.map((h) => `${h.id} ${h.param} ${h.role} (${h.x_um}, ${h.y_um})`).join(' · ')}</span>
+          {' '}<span className="muted">{t('채널 번호는 실행할 때 필름을 놓은 자리에서 정해집니다.', 'The channel numbers are decided by where a run lays the film.')}</span></span>}
         <span>{t('등록 해시', 'Fingerprint')} <span className="mono">{s.digest.slice(0, 12)}</span><Copy text={s.digest} label={t('복사', 'Copy')} /></span>
       </div>
       {err && <div className="alert">{err}</div>}
@@ -204,6 +206,58 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
 }
 
 const EMPTY_ARM = { name: '', params: '{}', planned_n: 10 }
+const EMPTY_HOLE = { id: '', param: '', role: 'stim' as const, x_um: '0', y_um: '0' }
+
+/** The holes a study fixes, with no array under them.
+ *
+ *  A study registers a film rather than channel numbers so the same plan runs on an array numbered
+ *  differently, and that is exactly why nothing here is laid on a device: the numbers are decided when a
+ *  run says where the film sits. So this asks only for the holes -- what each one fills and where it sits
+ *  in micrometres -- and the picture belongs on the workbench, where there is an array to draw it against.
+ */
+function HoleTable({ holes, setHoles, params }:
+  { holes: typeof EMPTY_HOLE[]; setHoles: (h: typeof EMPTY_HOLE[]) => void; params: string[] }) {
+  const set = (i: number, k: keyof typeof EMPTY_HOLE, v: string) =>
+    setHoles(holes.map((h, j) => (i === j ? { ...h, [k]: v } : h)))
+  return (
+    <fieldset className="stack" style={{ gap: 6 }}>
+      <legend className="small muted">{t('필름 (선택) — 채널 번호 대신 구멍을 등록합니다',
+        'A film (optional) — registers holes instead of channel numbers')}</legend>
+      <p className="small muted">{t('구멍을 등록하면 채널 번호는 실행할 때 필름을 놓은 자리에서 정해집니다. 배열이 다른 장비에서도 같은 등록으로 돌아갑니다.',
+        'With holes registered, the channel numbers are decided by where a run lays the film. The same registration runs on a device whose array is numbered differently.')}</p>
+      {holes.length > 0 && (
+        <div className="scroll"><table><thead><tr>
+          <th>{t('구멍', 'Hole')}</th><th>{t('채우는 값', 'Fills')}</th><th>{t('용도', 'For')}</th>
+          <th>x (µm)</th><th>y (µm)</th><th /></tr></thead>
+          <tbody>{holes.map((h, i) => (
+            <tr key={i}>
+              <td><input required maxLength={40} value={h.id} onChange={(e) => set(i, 'id', e.target.value)}
+                aria-label={t(`${i + 1}번째 구멍 이름`, `Hole ${i + 1} name`)} style={{ width: 90 }} /></td>
+              <td><select required value={h.param} onChange={(e) => set(i, 'param', e.target.value)}
+                aria-label={t(`${i + 1}번째 구멍이 채우는 값`, `What hole ${i + 1} fills`)}>
+                <option value="">{t('고르세요', 'Pick one')}</option>
+                {params.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select></td>
+              <td><select value={h.role} onChange={(e) => set(i, 'role', e.target.value)}
+                aria-label={t(`${i + 1}번째 구멍 용도`, `What hole ${i + 1} is for`)}>
+                <option value="stim">{t('자극', 'Stimulate')}</option>
+                <option value="observe">{t('관찰', 'Observe')}</option>
+              </select></td>
+              <td><input required type="number" step="any" value={h.x_um} style={{ width: 90 }} className="mono"
+                onChange={(e) => set(i, 'x_um', e.target.value)} aria-label={t(`${i + 1}번째 구멍 x`, `Hole ${i + 1} x`)} /></td>
+              <td><input required type="number" step="any" value={h.y_um} style={{ width: 90 }} className="mono"
+                onChange={(e) => set(i, 'y_um', e.target.value)} aria-label={t(`${i + 1}번째 구멍 y`, `Hole ${i + 1} y`)} /></td>
+              <td><button type="button" className="btn sm ghost" onClick={() => setHoles(holes.filter((_, j) => j !== i))}>
+                {t('삭제', 'Remove')}</button></td>
+            </tr>))}
+          </tbody></table></div>
+      )}
+      <div className="row"><button type="button" className="btn sm ghost"
+        onClick={() => setHoles([...holes, { ...EMPTY_HOLE, id: `h${holes.length + 1}`, param: params[0] ?? '' }])}>
+        {t('구멍 추가', 'Add a hole')}</button></div>
+    </fieldset>
+  )
+}
 
 /** Registering fixes the protocol, so the form asks for all of it at once and nothing can be edited later. */
 function Register({ onDone }: { onDone: () => void }) {
@@ -213,6 +267,13 @@ function Register({ onDone }: { onDone: () => void }) {
   const setA = (k: keyof typeof ap) => (e: { target: { value: string } }) => setAp({ ...ap, [k]: e.target.value })
   const anyApproval = Object.values(ap).some((v) => v.trim() !== '')
   const [arms, setArms] = useState([{ ...EMPTY_ARM, name: 'control' }, { ...EMPTY_ARM, name: 'treatment' }])
+  const [holes, setHoles] = useState<typeof EMPTY_HOLE[]>([])
+  const chanParams = useMemo(
+    () => ((templates.data ?? []).find((tp) => tp.id === f.template)?.channel_params ?? []).map((c) => c.param),
+    [templates.data, f.template])
+  // A film names the template's channel parameters, so holes left over from another template would fill
+  // parameters it does not have. Picking a template starts the film again rather than carrying one over.
+  useEffect(() => { setHoles([]) }, [f.template])
   const [control, setControl] = useState('control')
   const [err, setErr] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
@@ -227,6 +288,10 @@ function Register({ onDone }: { onDone: () => void }) {
         params: JSON.parse(f.params || '{}'),
         arms: arms.map((a) => ({ name: a.name.trim(), params: JSON.parse(a.params || '{}'), planned_n: Number(a.planned_n) })),
         control: control || null, notes: f.notes.trim() || null,
+        film: holes.length
+          ? { holes: holes.map((h) => ({ id: h.id.trim(), param: h.param, role: h.role,
+                                         x_um: Number(h.x_um), y_um: Number(h.y_um) })) }
+          : null,
         // Anything filled in means the study has an approval. Dropping it because one box is empty would
         // register a study that silently has none, and nothing in a study can be changed afterwards.
         approval: anyApproval
@@ -267,6 +332,7 @@ function Register({ onDone }: { onDone: () => void }) {
               aria-label={t(`${a.name || i + 1}을 대조군으로`, `${a.name || i + 1} is the control arm`)} /></td>
           </tr>))}
         </tbody></table></div>
+      <HoleTable holes={holes} setHoles={setHoles} params={chanParams} />
       <div className="row">
         <button type="button" className="btn sm ghost" onClick={() => setArms([...arms, { ...EMPTY_ARM }])}>{t('군 추가', 'Add an arm')}</button>
         {arms.length > 2 && <button type="button" className="btn sm ghost" onClick={() => setArms(arms.slice(0, -1))}>{t('마지막 군 삭제', 'Remove the last arm')}</button>}

@@ -477,3 +477,53 @@ def test_a_film_is_part_of_what_the_digest_fixes(client):
     plain = register(client).json()
     filmed = register(client, **FILMED).json()
     assert plain["digest"] != filmed["digest"]
+
+
+def test_a_run_under_a_filmed_study_says_where_the_film_sits(client):
+    # Without a placement the film would be laid at the array's origin, which is a corner: the run would
+    # stimulate electrodes nobody chose. The study asks for the placement instead of guessing one.
+    sid = register(client, **FILMED).json()["id"]
+    r = submit(client, {"study": sid, "template": "stim_response", "device": "sim-01", "culture": "SIM-01"})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_REQUIRED"
+    assert "where the film sits" in r.json()["detail"]["message"]
+
+
+def test_a_hole_moved_by_nothing_is_not_a_deviation(client):
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, placement={"x_um": 400, "y_um": 400, "rotation_deg": 0,
+                                           "moved": {"s2": {"dx_um": 0, "dy_um": 0}}})
+    assert r.status_code == 202
+
+
+def test_a_film_whose_hole_has_no_position_is_refused_at_registration(client):
+    # A study cannot be edited once registered, so a film that cannot be read has to be caught here.
+    bad = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": "left", "y_um": 0}]}
+    r = register(client, **{**FILMED, "film": bad})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "SPEC_INVALID"
+    assert "position in micrometres" in r.json()["detail"]["message"]
+
+
+def test_a_film_that_fills_a_parameter_the_template_does_not_have_is_refused(client):
+    bad = {"holes": [{"id": "s1", "param": "pressure", "role": "stim", "x_um": 0, "y_um": 0}]}
+    r = register(client, **{**FILMED, "film": bad})
+    assert r.status_code == 422
+    assert "no parameter called pressure" in r.json()["detail"]["message"]
+
+
+def test_a_study_with_an_unreadable_film_still_compares_rather_than_failing(client):
+    # Registered before films were read at registration. Reading two studies as the same thing must not
+    # raise, so an old row stays answerable instead of becoming a server error.
+    from cellenv_server.services.studies import _holes
+    assert _holes({"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": "left", "y_um": 0}]}) \
+        == _holes({"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": "left", "y_um": 0}]})
+
+
+def test_a_study_shows_the_film_it_registered(client):
+    # The console needs it to say what the study fixed; without it a filmed study looks like one with no
+    # channels registered at all.
+    sid = register(client, **FILMED).json()["id"]
+    seen = client.get(f"/api/v1/studies/{sid}").json()
+    assert [h["id"] for h in seen["film"]["holes"]] == ["s1", "s2"]
+    assert client.get("/api/v1/studies").json()[0]["film"]["holes"][0]["param"] == "channels"

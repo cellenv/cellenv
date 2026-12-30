@@ -50,9 +50,33 @@ def _holes(film: object) -> list[tuple]:
     holes = (film or {}).get("holes") if isinstance(film, dict) else None
     if not isinstance(holes, list):
         return []
-    return [(str(h.get("id")), str(h.get("param")), str(h.get("role")),
-             round(float(h.get("x_um") or 0.0), 3), round(float(h.get("y_um") or 0.0), 3))
-            for h in holes if isinstance(h, dict)]
+    out = []
+    for h in holes:
+        if not isinstance(h, dict):
+            continue
+        # A film is read before it is registered, so a position here is a number. A study registered
+        # before that reading existed may hold anything, and comparing two studies is no place to raise:
+        # a position that is not a number is kept as itself, which equals only the same thing again.
+        pos = []
+        for key in ("x_um", "y_um"):
+            try:
+                pos.append(round(float(h.get(key) or 0.0), 3))
+            except (TypeError, ValueError):
+                pos.append(repr(h.get(key)))
+        out.append((str(h.get("id")), str(h.get("param")), str(h.get("role")), *pos))
+    return out
+
+
+def _moved(offset: object) -> bool:
+    """A hole moved by nothing has not been moved, whichever way the offset is written."""
+    if isinstance(offset, dict):
+        return any(_moved(v) for v in offset.values())
+    if isinstance(offset, (list, tuple)):
+        return any(_moved(v) for v in offset)
+    try:
+        return round(float(offset), 6) != 0.0
+    except (TypeError, ValueError):
+        return True
 
 
 class StudyError(ValueError):
@@ -279,7 +303,16 @@ class Studies:
         if req.get("film") is not None and _holes(req["film"]) != _holes(mine):
             raise StudyError(409, f"this film is not the one {study['title']} registered. Submit its film, or "
                              "register another study", "STUDY_MISMATCH")
-        moved = sorted((req.get("placement") or {}).get("moved") or {})
+        placement = req.get("placement")
+        if not isinstance(placement, dict):
+            # Where the film sits decides which electrodes the run stimulates. Without it the film would
+            # be laid at the array's own origin, which is a corner, and the run would stimulate whatever
+            # happens to be there -- a place nobody chose. A study that registered a film asks for one.
+            raise StudyError(422, f"{study['title']} registered a film, so a run under it says where the "
+                             "film sits. Lay the film on the array and submit the placement it gives",
+                             "PLACEMENT_REQUIRED")
+        # A hole recorded as moved by nothing is where the film puts it, so it is not a deviation.
+        moved = sorted(k for k, v in (placement.get("moved") or {}).items() if _moved(v))
         if moved:
             raise StudyError(409, f"{', '.join(moved)} would be moved away from the rest of the film, which "
                              f"departs from what {study['title']} registered. Move or turn the whole film "

@@ -77,6 +77,7 @@ export interface StudyRequest {
   title: string; question: string; hypothesis: string; template: string
   params: Record<string, unknown>; arms: { name: string; params: Record<string, unknown>; planned_n: number }[]
   control?: string | null; notes?: string | null
+  film?: { holes: { id: string; param: string; role: string; x_um: number; y_um: number }[] } | null
   approval?: { authority: string; protocol_id: string; approved_on: string; expires_on: string | null; scope_note: string | null } | null
 }
 

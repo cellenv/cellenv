@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { at, channels, middle, nearest, place, step } from '../../web/console/src/app/film.ts'
+import { at, channels, middle, nearest, place, spread, step } from '../../web/console/src/app/film.ts'
 
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/film-cases.json', import.meta.url)))
 const cases = fixture.cases
@@ -94,4 +94,28 @@ test('a film starts over the electrode nearest the middle, not at a corner', () 
   const h = middle(hex)
   assert.ok(hex.some((e) => e.x_um === h.x_um && e.y_um === h.y_um))
   assert.deepEqual(middle([]), { x_um: 0, y_um: 0, rotation_deg: 0 })
+})
+
+test('a new film sits on the electrodes themselves, so a probe takes one hole per site', () => {
+  // A linear probe is a column: holes laid on a square grid of its pitch land two on one electrode, and
+  // the first film anybody sees cannot be submitted.
+  const probe = Array.from({ length: 32 }, (_, i) => ({ channel: i, x_um: 0, y_um: i * 50 }))
+  const seats = spread(probe, 4)
+  assert.equal(new Set(seats.map(([x, y]) => `${x},${y}`)).size, 4)
+  assert.ok(seats.every(([x]) => x === 0))
+  const grid = []
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) grid.push({ channel: r * 8 + c, x_um: c * 200, y_um: r * 200 })
+  const four = spread(grid, 4)
+  assert.equal(new Set(four.map(([x, y]) => `${x},${y}`)).size, 4)
+  assert.ok(four.every(([x, y]) => Math.abs(x) <= 200 && Math.abs(y) <= 200))
+})
+
+test('the electrodes a new film sits on are where the film is laid, so it starts with no error', () => {
+  const grid = []
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) grid.push({ channel: r * 8 + c, x_um: c * 200, y_um: r * 200 })
+  const spot = middle(grid)
+  const holes = spread(grid, 3).map(([x, y], i) => ({ id: `s${i + 1}`, param: 'channels', role: 'stim', x_um: x, y_um: y }))
+  const out = place({ holes }, spot, grid)
+  assert.ok('sites' in out, 'a film made of the array itself can be placed')
+  assert.deepEqual(out.sites.map((s) => s.error_um), [0, 0, 0])
 })

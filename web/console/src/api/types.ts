@@ -106,6 +106,8 @@ export interface Study {
   template: string; template_version: string; params: Record<string, unknown>
   arms: StudyArm[]; control: string | null; digest: string; status: 'open' | 'closed'; notes: string | null
   approval: StudyApprovalState | null
+  /** The holes this study registered in place of channel numbers, where it registered any. */
+  film: { holes: { id: string; param: string; role: 'stim' | 'observe'; x_um: number; y_um: number }[] } | null
   registered_by: string; registered_by_name: string; registered_at: number
   closed_at: number | null; closed_by_name: string | null; close_note: string | null
   planned: number; assigned: number; completed: number; complete: boolean
