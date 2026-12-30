@@ -304,15 +304,22 @@ class Studies:
             raise StudyError(409, f"this film is not the one {study['title']} registered. Submit its film, or "
                              "register another study", "STUDY_MISMATCH")
         placement = req.get("placement")
-        if not isinstance(placement, dict):
+        # An empty object is not a placement: it says no more about where the film sits than nothing does.
+        if not isinstance(placement, dict) or placement.get("x_um") is None or placement.get("y_um") is None:
             # Where the film sits decides which electrodes the run stimulates. Without it the film would
             # be laid at the array's own origin, which is a corner, and the run would stimulate whatever
             # happens to be there -- a place nobody chose. A study that registered a film asks for one.
             raise StudyError(422, f"{study['title']} registered a film, so a run under it says where the "
                              "film sits. Lay the film on the array and submit the placement it gives",
                              "PLACEMENT_REQUIRED")
-        # A hole recorded as moved by nothing is where the film puts it, so it is not a deviation.
-        moved = sorted(k for k, v in (placement.get("moved") or {}).items() if _moved(v))
+        # A hole recorded as moved by nothing is where the film puts it, so it is not a deviation. What the
+        # moved holes are keyed by is read here rather than trusted: this runs before the placement itself
+        # is read, so a list where a map belongs would otherwise be an error with no answer in it.
+        raw_moved = placement.get("moved") or {}
+        if not isinstance(raw_moved, dict):
+            raise StudyError(422, "the moved holes of a placement are an object keyed by hole id",
+                             "PLACEMENT_INVALID")
+        moved = sorted(k for k, v in raw_moved.items() if _moved(v))
         if moved:
             raise StudyError(409, f"{', '.join(moved)} would be moved away from the rest of the film, which "
                              f"departs from what {study['title']} registered. Move or turn the whole film "

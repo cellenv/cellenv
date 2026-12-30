@@ -163,7 +163,17 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
       {s.status === 'open' && !s.complete && me?.can.includes('submit') && s.approval?.expired && (
         <div className="small muted">{t('승인이 만료되어 새 실행을 제출할 수 없습니다. 갱신된 승인으로 새 연구를 등록하세요.',
           'No new run can be submitted under an approval that has run out: register the study that follows the renewal.')}</div>)}
-      {s.status === 'open' && !s.complete && !s.approval?.expired && me?.can.includes('submit') && (
+      {/* A filmed study decides the holes and not the channel numbers, so a run under it has to say where
+          the film sits. There is no array to lay it on here, so the run is written at the workbench, which
+          has one, and this card sends the operator there with the study already loaded. */}
+      {s.status === 'open' && !s.complete && !s.approval?.expired && me?.can.includes('submit') && s.film && (
+        <div className="row">
+          <Link className="btn" to={`/compose?study=${s.id}`}>{t('작업대에서 필름을 놓고 제출', 'Lay the film at the workbench')}</Link>
+          <span className="small muted">{t('필름을 놓은 자리가 전극 번호를 정합니다. 군은 서버가 배정합니다.',
+            'Where the film is laid decides the channel numbers. The server assigns the arm.')}</span>
+        </div>
+      )}
+      {s.status === 'open' && !s.complete && !s.approval?.expired && me?.can.includes('submit') && !s.film && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); act(api.submit({ study: s.id, template: s.template, culture: culture || undefined })) }}>
           <select value={culture} onChange={(e) => setCulture(e.target.value)} aria-label={t('배양체', 'Culture')}>
             <option value="">{t('배양체 자동 선택', 'Pick automatically')}</option>
@@ -206,7 +216,10 @@ function StudyCard({ s, onChange }: { s: Study; onChange: () => void }) {
 }
 
 const EMPTY_ARM = { name: '', params: '{}', planned_n: 10 }
-const EMPTY_HOLE = { id: '', param: '', role: 'stim' as const, x_um: '0', y_um: '0' }
+const EMPTY_HOLE = { id: '', param: '', role: 'stim' as string, x_um: '0', y_um: '0' }
+
+/** A channel parameter of a template, and whether it is stimulated or listened to. */
+type Chan = { param: string; role: 'stim' | 'observe' }
 
 /** The holes a study fixes, with no array under them.
  *
@@ -216,11 +229,24 @@ const EMPTY_HOLE = { id: '', param: '', role: 'stim' as const, x_um: '0', y_um: 
  *  in micrometres -- and the picture belongs on the workbench, where there is an array to draw it against.
  */
 function HoleTable({ holes, setHoles, params }:
-  { holes: typeof EMPTY_HOLE[]; setHoles: (h: typeof EMPTY_HOLE[]) => void; params: string[] }) {
+  { holes: typeof EMPTY_HOLE[]; setHoles: (h: typeof EMPTY_HOLE[]) => void; params: Chan[] }) {
   const set = (i: number, k: keyof typeof EMPTY_HOLE, v: string) =>
     setHoles(holes.map((h, j) => (i === j ? { ...h, [k]: v } : h)))
+  // What a parameter is for is the template's own answer, so picking the parameter answers it: a hole in
+  // `sense_channels` is a hole that listens, and one left saying "stimulate" is a registration that every
+  // run under it would refuse. The field stays, because a template may not say.
+  const pick = (i: number, param: string) => {
+    const role = params.find((c) => c.param === param)?.role
+    setHoles(holes.map((h, j) => (i === j ? { ...h, param, role: role ?? h.role } : h)))
+  }
+  // Names are the film's own, and a name that is already taken is refused at registration. Removing the
+  // second of three holes and adding one must not call it `h2` again.
+  const nextId = () => {
+    const taken = new Set(holes.map((h) => h.id))
+    for (let n = holes.length + 1; ; n++) if (!taken.has(`h${n}`)) return `h${n}`
+  }
   return (
-    <fieldset className="stack" style={{ gap: 6 }}>
+    <fieldset className="stack" style={{ gap: 6, minWidth: 0 }}>
       <legend className="small muted">{t('필름 (선택) — 채널 번호 대신 구멍을 등록합니다',
         'A film (optional) — registers holes instead of channel numbers')}</legend>
       <p className="small muted">{t('구멍을 등록하면 채널 번호는 실행할 때 필름을 놓은 자리에서 정해집니다. 배열이 다른 장비에서도 같은 등록으로 돌아갑니다.',
@@ -233,10 +259,10 @@ function HoleTable({ holes, setHoles, params }:
             <tr key={i}>
               <td><input required maxLength={40} value={h.id} onChange={(e) => set(i, 'id', e.target.value)}
                 aria-label={t(`${i + 1}번째 구멍 이름`, `Hole ${i + 1} name`)} style={{ width: 90 }} /></td>
-              <td><select required value={h.param} onChange={(e) => set(i, 'param', e.target.value)}
+              <td><select required value={h.param} onChange={(e) => pick(i, e.target.value)}
                 aria-label={t(`${i + 1}번째 구멍이 채우는 값`, `What hole ${i + 1} fills`)}>
                 <option value="">{t('고르세요', 'Pick one')}</option>
-                {params.map((c) => <option key={c} value={c}>{c}</option>)}
+                {params.map((c) => <option key={c.param} value={c.param}>{c.param}</option>)}
               </select></td>
               <td><select value={h.role} onChange={(e) => set(i, 'role', e.target.value)}
                 aria-label={t(`${i + 1}번째 구멍 용도`, `What hole ${i + 1} is for`)}>
@@ -253,7 +279,8 @@ function HoleTable({ holes, setHoles, params }:
           </tbody></table></div>
       )}
       <div className="row"><button type="button" className="btn sm ghost"
-        onClick={() => setHoles([...holes, { ...EMPTY_HOLE, id: `h${holes.length + 1}`, param: params[0] ?? '' }])}>
+        onClick={() => setHoles([...holes, { ...EMPTY_HOLE, id: nextId(), param: params[0]?.param ?? '',
+                                             role: params[0]?.role ?? 'stim' }])}>
         {t('구멍 추가', 'Add a hole')}</button></div>
     </fieldset>
   )
@@ -268,8 +295,9 @@ function Register({ onDone }: { onDone: () => void }) {
   const anyApproval = Object.values(ap).some((v) => v.trim() !== '')
   const [arms, setArms] = useState([{ ...EMPTY_ARM, name: 'control' }, { ...EMPTY_ARM, name: 'treatment' }])
   const [holes, setHoles] = useState<typeof EMPTY_HOLE[]>([])
-  const chanParams = useMemo(
-    () => ((templates.data ?? []).find((tp) => tp.id === f.template)?.channel_params ?? []).map((c) => c.param),
+  const chanParams = useMemo<Chan[]>(
+    () => ((templates.data ?? []).find((tp) => tp.id === f.template)?.channel_params ?? [])
+      .map((c) => ({ param: c.param, role: c.role })),
     [templates.data, f.template])
   // A film names the template's channel parameters, so holes left over from another template would fill
   // parameters it does not have. Picking a template starts the film again rather than carrying one over.

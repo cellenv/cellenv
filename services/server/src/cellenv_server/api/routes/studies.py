@@ -47,6 +47,8 @@ def _config_errors(tpl, body: StudyCreate) -> list[str]:
     from pydantic import ValidationError
 
     from cellenv.film import FilmError, film_from_dict
+
+    from ...services.jobs import film_fits
     errors = []
     # A study cannot be edited once it is registered, so a film that cannot be read has to be caught here.
     # Left to the first run, it would be a server error on a study nobody can fix.
@@ -59,6 +61,13 @@ def _config_errors(tpl, body: StudyCreate) -> list[str]:
         strangers = sorted({h.param for h in film.holes} - set(props))
         if strangers:
             return [f"film: {body.template} has no parameter called {', '.join(strangers)}"]
+        # Everything a run would be refused for is refused here instead: a hole that stimulates a parameter
+        # the template listens to, or more holes than the parameter takes. A study registers a protocol for
+        # others to run, and one whose film cannot be laid is a protocol that refuses every run under it.
+        try:
+            film_fits(body.template, film)
+        except FilmError as e:
+            return [f"film: {e}"]
     # A study that registers a film registers no channel numbers -- they are worked out from where the
     # holes land on the device a run is given. The schema still wants them, so the holes stand in for the
     # check: how many a parameter gets is what the film decides, and the numbers themselves are nobody's

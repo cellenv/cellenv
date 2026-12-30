@@ -1427,3 +1427,22 @@ def test_a_saved_run_is_repeated_by_sending_its_film_and_placement_back(client):
     again = submit(client, {**FILMED, "placement": first["placement"]})
     assert again.status_code == 202, again.json()
     assert again.json()["params"]["channels"] == [18, 19]
+
+
+def test_the_earlier_run_carries_its_film_so_two_runs_can_be_compared_hole_by_hole(client):
+    # Two runs of one film can sit on different electrodes and both be right. A reader needs the holes of
+    # the earlier run to see which ones moved, so the results answer carries its film and placement.
+    film = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                      {"id": "s2", "param": "channels", "role": "stim", "x_um": 200, "y_um": 0}]}
+    body = {"template": "stim_response", "device": "sim-01", "culture": "SIM-01", "params": {"trials": 2},
+            "film": film}
+    first = submit(client, {**body, "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0}}).json()
+    assert wait(client, first["id"])["state"] == "COMPLETED"
+    second = submit(client, {**body, "placement": {"x_um": 600, "y_um": 400, "rotation_deg": 0}}).json()
+    assert wait(client, second["id"])["state"] == "COMPLETED"
+    seen = client.get(f"/api/v1/jobs/{second['id']}/results").json()
+    assert seen["previous"]["id"] == first["id"]
+    assert [h["id"] for h in seen["previous"]["film"]["holes"]] == ["s1", "s2"]
+    mine = {s["id"]: s["channel"] for s in seen["job"]["placement"]["sites"]}
+    theirs = {s["id"]: s["channel"] for s in seen["previous"]["placement"]["sites"]}
+    assert mine != theirs, "the film was laid a pitch along, so the holes sat on other electrodes"

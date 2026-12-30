@@ -125,13 +125,31 @@ def film_from_dict(data: object) -> Film:
         if role not in ROLES:
             raise FilmError(f"hole {hid!r} is {role!r}, and a hole is one of {', '.join(ROLES)}", [hid])
         try:
-            x, y = float(h["x_um"]), float(h["y_um"])
+            x, y = _number(h["x_um"]), _number(h["y_um"])
         except (KeyError, TypeError, ValueError):
             raise FilmError(f"hole {hid!r} has no position in micrometres", [hid]) from None
         if not (math.isfinite(x) and math.isfinite(y)):
             raise FilmError(f"hole {hid!r} has a position that is not a number", [hid])
+        # Two holes in one spot cannot both be laid: whatever the film is placed on, they land on the same
+        # electrode and the placement is refused. Refusing the film here says so while it is being written,
+        # rather than once at every run of a study that can never be run.
+        same = [k.id for k in holes if math.hypot(k.x_um - x, k.y_um - y) <= TIE_UM]
+        if same:
+            raise FilmError(f"hole {hid!r} sits where {', '.join(same)} already sits; two holes cannot share "
+                            "an electrode", [hid, *same])
         holes.append(Hole(hid, param, role, x, y))
     return Film(tuple(holes))
+
+
+def _number(value: object) -> float:
+    """A distance as a number, where True is not 1.
+
+    Python counts a bool as an integer, so `float(True)` is 1.0 and a hole placed at `true` would be read
+    as a hole one micrometre along -- a position nobody wrote, from a value that was never a measurement.
+    """
+    if isinstance(value, bool):
+        raise ValueError("a distance is a number, not true or false")
+    return float(value)
 
 
 def placement_from_dict(data: object, film: Film) -> Placement:
@@ -146,10 +164,14 @@ def placement_from_dict(data: object, film: Film) -> Placement:
     extra = sorted(set(data) - {"x_um", "y_um", "rotation_deg", "moved", "sites", "array"})
     if extra:
         raise FilmError(f"a placement names {', '.join(extra)}, which is not part of a placement")
+    # A placement with no position is not a film laid at the origin: the origin is a corner of the array,
+    # and a run admitted there would stimulate whatever happens to sit in that corner -- electrodes nobody
+    # chose and nobody saw drawn. So where the film sits is asked for, and only the angle may be left out.
+    missing = [k for k in ("x_um", "y_um") if data.get(k) is None]
+    if missing:
+        raise FilmError(f"a placement says where the film sits, and this one has no {', '.join(missing)}")
     try:
-        x = float(data.get("x_um") or 0.0)
-        y = float(data.get("y_um") or 0.0)
-        turn = float(data.get("rotation_deg") or 0.0)
+        x, y, turn = _number(data["x_um"]), _number(data["y_um"]), _number(data.get("rotation_deg") or 0.0)
     except (TypeError, ValueError):
         raise FilmError("a placement's position and angle are numbers") from None
     if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(turn)):
@@ -165,7 +187,7 @@ def placement_from_dict(data: object, film: Film) -> Placement:
         if not isinstance(step, dict):
             raise FilmError(f"the step for {hid!r} is not an object", [hid])
         try:
-            dx, dy = float(step.get("dx_um") or 0.0), float(step.get("dy_um") or 0.0)
+            dx, dy = _number(step.get("dx_um") or 0.0), _number(step.get("dy_um") or 0.0)
         except (TypeError, ValueError):
             raise FilmError(f"the step for {hid!r} is not in micrometres", [hid]) from None
         if not (math.isfinite(dx) and math.isfinite(dy)):

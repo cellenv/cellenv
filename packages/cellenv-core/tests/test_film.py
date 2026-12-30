@@ -91,7 +91,7 @@ def test_a_placement_is_read_against_its_film():
     assert p.moved == {"s1": (1.0, 2.0)}
     assert placement_from_dict(None, f).as_dict() == {"x_um": 0.0, "y_um": 0.0, "rotation_deg": 0.0}
     with pytest.raises(FilmError) as bad:
-        placement_from_dict({"moved": {"nope": {"dx_um": 1}}}, f)
+        placement_from_dict({"x_um": 0.0, "y_um": 0.0, "moved": {"nope": {"dx_um": 1}}}, f)
     assert bad.value.holes == ("nope",)
 
 
@@ -170,3 +170,33 @@ def test_a_parameter_that_takes_one_channel_is_filled_with_one(tmp_path=None):
     sites = place(f, Placement(400, 400), GRID.electrodes)
     assert fill({}, f, sites, ["channel"]) == {"channel": 18}
     assert fill({}, f, sites) == {"channel": [18]}
+
+
+def test_a_placement_with_no_position_is_refused_rather_than_laid_in_a_corner():
+    # The array's origin is a corner. A placement that says nothing would put the run there, on electrodes
+    # nobody chose, so it is refused instead.
+    film = film_from_dict({"holes": [{"id": "h1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0}]})
+    with pytest.raises(FilmError, match="where the film sits"):
+        placement_from_dict({}, film)
+    with pytest.raises(FilmError, match="y_um"):
+        placement_from_dict({"x_um": 100.0}, film)
+    assert placement_from_dict({"x_um": 100.0, "y_um": 200.0}, film).rotation_deg == 0.0
+
+
+def test_true_is_not_a_distance():
+    # Python counts True as 1, so a position written as `true` would otherwise be read as one micrometre.
+    with pytest.raises(FilmError, match="position"):
+        film_from_dict({"holes": [{"id": "h1", "param": "channels", "role": "stim", "x_um": True, "y_um": 0}]})
+    film = film_from_dict({"holes": [{"id": "h1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0}]})
+    with pytest.raises(FilmError, match="numbers"):
+        placement_from_dict({"x_um": True, "y_um": 0.0}, film)
+    with pytest.raises(FilmError, match="micrometres"):
+        placement_from_dict({"x_um": 0.0, "y_um": 0.0, "moved": {"h1": {"dx_um": True, "dy_um": 0}}}, film)
+
+
+def test_two_holes_in_one_spot_are_refused_while_the_film_is_written():
+    # Wherever such a film is laid, both holes land on one electrode. Saying so here is the difference
+    # between a film that cannot be written and a study that refuses every run under it.
+    with pytest.raises(FilmError, match="already sits"):
+        film_from_dict({"holes": [{"id": "h1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                                  {"id": "h2", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0}]})

@@ -527,3 +527,32 @@ def test_a_study_shows_the_film_it_registered(client):
     seen = client.get(f"/api/v1/studies/{sid}").json()
     assert [h["id"] for h in seen["film"]["holes"]] == ["s1", "s2"]
     assert client.get("/api/v1/studies").json()[0]["film"]["holes"][0]["param"] == "channels"
+
+
+def test_a_placement_that_is_a_list_of_moved_holes_is_a_refusal_not_a_server_error(client):
+    # `moved` is read here, before the placement itself is read, so what it is keyed by has to be checked
+    # here too: a list where a map belongs was an error with no answer in it.
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, placement={"x_um": 400, "y_um": 400, "rotation_deg": 0, "moved": ["s2"]})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+
+
+def test_a_run_with_an_empty_placement_is_refused_rather_than_laid_in_the_corner(client):
+    # An empty object once passed as a placement and put the film on the array's own origin, a corner.
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, placement={})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_REQUIRED"
+
+
+def test_a_film_that_no_run_could_use_is_refused_at_registration(client):
+    # A study cannot be edited, so a film whose holes stimulate a parameter the template listens to, or
+    # which puts two holes in one spot, is refused while it is being registered rather than at every run.
+    wrong = {"holes": [{"id": "s1", "param": "channels", "role": "observe", "x_um": 0, "y_um": 0}]}
+    r = register(client, **{**FILMED, "film": wrong})
+    assert r.status_code == 422 and "film:" in str(r.json()["detail"])
+    stacked = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                         {"id": "s2", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0}]}
+    r = register(client, **{**FILMED, "film": stacked})
+    assert r.status_code == 422 and "film:" in str(r.json()["detail"])

@@ -174,7 +174,9 @@ export interface Results {
   job: Job; summary: Record<string, unknown> | null; manifest: Manifest | null
   baseline_pre: Record<string, unknown> | null; baseline_post: Record<string, unknown> | null
   heat: { values: number[] | null; kind: string; stim_channels: number[] }
-  trials: number[]; previous: { id: string; summary: Record<string, unknown> | null; trials: number[] } | null
+  trials: number[]
+  previous: { id: string; summary: Record<string, unknown> | null; trials: number[]
+              film?: Job['film']; placement?: Job['placement'] } | null
   audit: AuditEntry[]; job_chain: (ChainStatus & { allowed: number; denied: number }) | null
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError, type JobRequest } from '../api/client'
-import type { Fix, TemplateInfo, Validation } from '../api/types'
+import type { Fix, Study, TemplateInfo, Validation } from '../api/types'
 import { useApi } from '../api/useApi'
 import { dur, num } from '../app/format'
 import { pitchOf, type Site } from '../app/array'
@@ -92,6 +92,9 @@ export function Compose() {
   const kept = useRef(false)                        // a placement carried in from a run, not to be re-laid
   const [spot, setSpot] = useState<Placement>({ x_um: 0, y_um: 0, rotation_deg: 0 })
   const loadedFrom = useRef<string | null>(null)
+  const loadedStudy = useRef<string | null>(null)
+  const studyId = q.get('study')
+  const [study, setStudy] = useState<Study | null>(null)
   const tpl = templates.data?.find((t) => t.id === tplId)
 
   // "Run again" / "Fix and resubmit": start from an earlier job
@@ -122,6 +125,23 @@ export function Compose() {
       }
     })
   }, [q])
+  // A run under a study that registered a film: the study decides the template, the fixed values and the
+  // holes, and the operator decides only where the film sits. Nothing here can be laid out from the study
+  // card, which has no array to lay it on, so the workbench is where such a run is written.
+  useEffect(() => {
+    if (!studyId || loadedStudy.current === studyId) return
+    loadedStudy.current = studyId
+    api.study(studyId).then((st) => {
+      setStudy(st)
+      setTplId(st.template)
+      setParams({ ...st.params })
+      if (st.film) {
+        setByFilm(true)
+        setFrom(st.film)
+        filmTpl.current = st.template
+      }
+    })
+  }, [studyId])
   // A film names the parameters of one template. Changing the template leaves holes that fill parameters
   // the new one does not have, and a channel field hidden behind a film board that cannot fill it. Loading
   // a run sets the template to the film's own, which is not a change: only a template other than the one
@@ -129,7 +149,10 @@ export function Compose() {
   useEffect(() => {
     if (filmTpl.current === null || filmTpl.current === tplId) return
     filmTpl.current = null
+    // The place the old run laid its film says nothing about where a film for another template sits.
+    kept.current = false
     setFrom(null); setByFilm(false)
+    setSpot({ x_um: 0, y_um: 0, rotation_deg: 0 })
   }, [tplId])
   useEffect(() => {
     if (tpl && loadedFrom.current === null) {
@@ -183,13 +206,14 @@ export function Compose() {
   const laid = useMemo(() => (film && dev?.array?.electrodes ? place(film, spot, dev.array.electrodes) : null), [film, spot, dev])
 
   const req: JobRequest = useMemo(() => {
-    const base = { template: tplId, device, culture: culture || undefined, project: project || undefined }
+    const base = { template: tplId, device, culture: culture || undefined, project: project || undefined,
+                   ...(studyId ? { study: studyId } : {}) }
     if (!byFilm || !film) return { ...base, params }
     // The channels come from the holes, so they are not sent: the server works them out and refuses a
     // request that carries both. What this screen drew goes along, for the server to check against.
     const rest = Object.fromEntries(Object.entries(params).filter(([k]) => !chanKeys.includes(k)))
     return { ...base, params: rest, film, placement: { ...spot, ...(laid && 'sites' in laid ? { sites: laid.sites } : {}) } }
-  }, [tplId, params, device, culture, project, byFilm, film, spot, laid, chanKeys])
+  }, [tplId, params, device, culture, project, byFilm, film, spot, laid, chanKeys, studyId])
 
   // Preflight 300 ms after the last edit.
   useEffect(() => {
@@ -261,9 +285,11 @@ export function Compose() {
         <div className="stack">
           <section className="card">
             <h2>{t('템플릿과 대상', 'Template and target')}</h2>
+            {study && <div className="note small">{t(`${study.title} 연구의 실행입니다. 템플릿과 고정 값은 등록된 그대로이고, 필름을 놓을 자리만 정하면 됩니다. 군은 제출할 때 서버가 배정합니다.`,
+              `A run under ${study.title}. The template and the fixed values are the ones it registered; what this screen decides is where the film sits. The server assigns the arm when it is submitted.`)}</div>}
             <div className="form two">
               <label className="field">{t('템플릿', 'Template')}
-                <select value={tplId} onChange={(e) => { loadedFrom.current = null; setTplId(e.target.value) }}>
+                <select value={tplId} disabled={!!study} onChange={(e) => { loadedFrom.current = null; setTplId(e.target.value) }}>
                   {templates.data?.map((t) => <option key={t.id} value={t.id}>{TEMPLATE_TITLE[t.id] ?? (t.title || t.id)}</option>)}
                 </select></label>
               <label className="field">{t('장비', 'Device')}
@@ -300,7 +326,7 @@ export function Compose() {
                   }} /></label>
               )}
               {chanSpecs.length > 0 && (
-                <div className="stack" style={{ gap: 6 }}>
+                <div className="stack chanpick" style={{ gap: 6 }}>
                   <div className="row between"><b>{byFilm ? t('필름', 'Film')
                     : chanKey === 'channels' ? t('자극 채널', 'Stimulation channels')
                     : chanKey === 'input_channels' ? t('입력 채널', 'Input channels') : t('채널', 'Channel')}
