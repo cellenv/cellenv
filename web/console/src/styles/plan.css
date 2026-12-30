@@ -7,11 +7,11 @@
 .plan { display:grid; gap:12px; padding:12px; margin:0 auto 28px; width:calc(100% - 56px); max-width:1664px; background:var(--ink); min-height:calc(100vh - 96px);
   grid-template-areas:'hall hall hall' 'prep gate inc' 'study rec rec'; transition:grid-template-columns .4s ease; --wall:170px; --strip:136px }
 .plan.home { grid-template-columns:minmax(0,1.05fr) 236px minmax(0,1.2fr); grid-template-rows:auto minmax(380px,auto) minmax(300px,1fr) }
-.plan.in-prep { grid-template-columns:minmax(0,1fr) var(--gate,116px) var(--wall); grid-template-rows:auto 1fr var(--strip) }
+.plan.in-prep { grid-template-columns:minmax(0,1fr) var(--gate,140px) var(--wall); grid-template-rows:auto 1fr var(--strip) }
 .plan.in-gate { grid-template-columns:var(--wall) minmax(0,1fr) var(--wall); grid-template-rows:auto 1fr var(--strip) }
-.plan.in-inc { grid-template-columns:var(--wall) var(--gate,116px) minmax(0,1fr); grid-template-rows:auto 1fr var(--strip) }
-.plan.in-rec { grid-template-columns:var(--wall) var(--gate,116px) minmax(0,1fr); grid-template-rows:auto var(--strip) 1fr }
-.plan.in-study { grid-template-columns:minmax(0,1fr) var(--gate,116px) var(--wall); grid-template-rows:auto var(--strip) 1fr }
+.plan.in-inc { grid-template-columns:var(--wall) var(--gate,140px) minmax(0,1fr); grid-template-rows:auto 1fr var(--strip) }
+.plan.in-rec { grid-template-columns:var(--wall) var(--gate,140px) minmax(0,1fr); grid-template-rows:auto var(--strip) 1fr }
+.plan.in-study { grid-template-columns:minmax(0,1fr) var(--gate,140px) var(--wall); grid-template-rows:auto var(--strip) 1fr }
 .fault { grid-column:1/-1; align-self:start }
 
 /* corridor */
