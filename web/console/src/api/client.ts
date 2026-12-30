@@ -68,7 +68,11 @@ const qs = (p: Record<string, string | number | undefined | null>) => {
   return out ? `?${out}` : ''
 }
 
-export interface JobRequest { template: string; params?: Record<string, unknown>; device?: string; culture?: string; project?: string; study?: string; arm?: string }
+export interface JobRequest { template: string; params?: Record<string, unknown>; device?: string; culture?: string; project?: string; study?: string; arm?: string
+  /** In place of channel numbers: the holes of a film, and where it was laid on the array. */
+  film?: { holes: { id: string; param: string; role: string; x_um: number; y_um: number }[] }
+  placement?: { x_um: number; y_um: number; rotation_deg: number; moved?: Record<string, { dx_um: number; dy_um: number }>
+    sites?: { id: string; channel: number; error_um: number }[] } }
 export interface StudyRequest {
   title: string; question: string; hypothesis: string; template: string
   params: Record<string, unknown>; arms: { name: string; params: Record<string, unknown>; planned_n: number }[]

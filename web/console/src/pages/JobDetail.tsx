@@ -7,6 +7,7 @@ import { dur, num, PARAM_UNIT, short, time } from '../app/format'
 import { Bars } from '../components/charts/Series'
 import { DescriptionText } from '../components/experiment/CultureDescription'
 import { Denied } from '../components/experiment/Denied'
+import { Stages, stageOf } from '../components/experiment/Stages'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { CHOICE, PARAM, reason, STATE, t, templateName } from '../i18n'
 
@@ -98,6 +99,12 @@ export function JobDetail() {
   return (
     <>
       <div className="crumb"><Link to="/jobs">{t('실행 기록', 'Runs')}</Link> / {job.id}</div>
+      <Stages at={stageOf(job)} done={!live && !job.manifest}
+              next={job.state === 'QUEUED' ? { text: offline ? t('장비가 연결되면 시작합니다.', 'It starts once the device is connected.') : t('차례가 되면 시작합니다. 할 일은 없습니다.', 'It starts when its turn comes. Nothing to do.') }
+                : live ? { text: t('실행 중입니다. 중단은 언제든 누를 수 있습니다.', 'Running. Stop is always available.') }
+                : job.manifest ? { text: t('결과를 확인하세요.', 'Read the results.'), to: `/jobs/${job.id}/results`, label: t('결과 보기', 'Results') }
+                : job.state === 'REJECTED' ? { text: t('거부된 이유를 고쳐 다시 제출하세요.', 'Fix what it was refused for and submit again.'), to: `/compose?from=${job.id}`, label: t('같은 설정으로 새 실험', 'Reuse these settings') }
+                : { text: t('이 실행은 결과 없이 끝났습니다.', 'This run ended without a result.'), to: `/compose?from=${job.id}`, label: t('같은 설정으로 새 실험', 'Reuse these settings') }} />
       <div className="head">
         <div>
           <h1 className="row">{templateName(job.template)} <StatusBadge s={job.state} /> <SimulatedTag on={job.simulated} /></h1>

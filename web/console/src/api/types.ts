@@ -6,6 +6,9 @@ export interface Me { id: string; name: string; role: 'researcher' | 'approver' 
 export interface TemplateInfo {
   id: string; version: string; title: string; description: string; stimulates: boolean
   estimated_duration_s: number | null; channels: { param: 'channels' | 'input_channels'; min: number | null; max: number | null } | null
+  // Every channel parameter, with what it is for: a hole has a purpose and the schema cannot tell the two
+  // apart, so the server says which parameter is stimulated and which is listened to.
+  channel_params: { param: string; role: 'stim' | 'observe'; min: number | null; max: number | null }[] | null
   params: { properties: Record<string, ParamSchema>; required?: string[] }
   envelope: Record<string, unknown> | null
 }
@@ -89,6 +92,12 @@ export interface Job {
   queue?: { position: number; wait_s: number; culture_rest_s?: number; held?: boolean; score?: number | null }
   events?: JobEvent[]
   provenance?: Provenance | null
+  /** The film this run was submitted with, and where it sat, when it was submitted with one. */
+  film?: { holes: { id: string; param: string; role: 'stim' | 'observe'; x_um: number; y_um: number
+                    rotation_deg?: number }[] } | null
+  placement?: { x_um: number; y_um: number; rotation_deg: number
+                moved?: Record<string, { dx_um: number; dy_um: number }>
+                sites?: { id: string; channel: number; error_um: number }[] } | null
   study_id: string | null; arm: string | null
 }
 /** A preregistered study: what was planned, and what each arm has been given and finished. */

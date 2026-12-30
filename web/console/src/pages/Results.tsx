@@ -5,6 +5,7 @@ import { bytes, num, short, time } from '../app/format'
 import { layerDetail, useLayerName } from '../app/text'
 import { Heatmap } from '../components/charts/Heatmap'
 import { Series } from '../components/charts/Series'
+import { Stages } from '../components/experiment/Stages'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { ChainStatus } from '../components/safety/ChainStatus'
 import { STAGE, VALIDATION_ITEM, VERDICT, t, templateName } from '../i18n'
@@ -90,6 +91,8 @@ export function Results() {
   return (
     <>
       <div className="crumb"><Link to="/jobs">{t('실행 기록', 'Runs')}</Link> / <Link to={`/jobs/${j.id}`}>{j.id}</Link> / {t('결과', 'Results')}</div>
+      <Stages at="result" next={{ text: t('같은 설정으로 다시 돌리거나, 결과를 내보낼 수 있습니다.', 'Run it again with the same settings, or export the result.'),
+                                  to: `/compose?from=${j.id}`, label: t('같은 설정으로 새 실험', 'Reuse these settings') }} />
       <div className="head">
         <div><h1 className="row">{t('결과', 'Results')} · {templateName(j.template)} <StatusBadge s={j.state} /> <SimulatedTag on={j.simulated} /></h1>
           <p className="muted">{j.device_name} · {j.culture_label} · {time(j.started_at)} ~ {time(j.ended_at)}</p></div>

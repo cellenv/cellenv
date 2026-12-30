@@ -103,6 +103,12 @@ where the plan said to listen. `Template.info()` lists those parameters as `chan
 its role and how many channels it takes, and a parameter that takes a single channel is filled by a film
 of one hole.
 
+The console draws the film over the array and measures it as it is moved, which is the same calculation
+the server will do when it is submitted -- `cellenv.film` and the console's `film.ts` are mirrors of each
+other, and a shared fixture holds both to the same answers. Nothing is snapped: a hole that clashes or
+that sits beyond the limit is said, and moving the film onto the electrodes it is nearest is a button a
+person presses.
+
 Where the film sat is the server's own answer, never the submission's. A validation's second item is
 nothing but those distances held against a limit, so a run that stated its own `placement` would be
 grading itself; a stated one is refused, and a filmed run is given the one the server worked out from

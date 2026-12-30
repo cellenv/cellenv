@@ -39,6 +39,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   it takes), so an observation hole dropped into the stimulated parameter is refused rather than quietly
   stimulating where the plan said to listen.
 
+### Console
+
+- **A film can be laid on the array by hand.** The experiment screen offers a film in place of channel
+  numbers: the holes are drawn over the device's own electrodes, dragged or moved with the arrow keys (a
+  quarter of a pitch, or a whole one with Shift) and turned with the bracket keys, with a hole picked out
+  to be moved on its own. A table says which electrode each hole landed on and how far off it was, holes
+  that clash or that sit beyond the limit are said rather than snapped, and a button moves the film onto
+  the electrodes it is nearest -- pressed by a person, never by the screen. A device that does not say
+  where its electrodes are says so and asks for channel numbers.
+- **The five stages of an experiment.** Setting up, the safety check, waiting, running and the result are
+  drawn on the experiment, run and results screens with the current one marked and one line saying what to
+  do next. Which stage a screen is on comes from the run's own state, so a reload shows the same stage and
+  two screens of one run never disagree.
+- **"Reuse these settings" brings the film.** A filmed run is repeated with its film and where it sat,
+  rather than with the channel numbers it happened to land on.
+
 ### Documentation
 
 - **A DOI to cite.** Zenodo archives each GitHub release from 1.0.0 on. The READMEs, `ATTRIBUTION.md`, `CITATION.cff` and

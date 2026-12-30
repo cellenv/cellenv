@@ -4,10 +4,14 @@ import { api, ApiError, type JobRequest } from '../api/client'
 import type { Fix, TemplateInfo, Validation } from '../api/types'
 import { useApi } from '../api/useApi'
 import { dur, num } from '../app/format'
+import { pitchOf } from '../app/array'
 import { space, type Point } from '../app/space'
+import { type Film, type Placement, place } from '../app/film'
 import { Timeline } from '../components/culture/Timeline'
 import { AllowedSpace } from '../components/experiment/AllowedSpace'
 import { ChannelGrid } from '../components/experiment/ChannelGrid'
+import { FilmBoard } from '../components/experiment/FilmBoard'
+import { Stages } from '../components/experiment/Stages'
 import { SimulatedTag, STATUS } from '../components/experiment/StatusBadge'
 import { ParamForm } from '../components/experiment/ParamForm'
 import { SafetyPanel } from '../components/safety/SafetyPanel'
@@ -19,6 +23,33 @@ function defaults(t: TemplateInfo): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [k, s] of Object.entries(t.params.properties)) if (s.default !== undefined) out[k] = s.default
   return out
+}
+
+/** A film for this template: one hole per channel the parameters ask for, in a row at the array's pitch.
+ *
+ *  A film is the lab's own drawing in the end, and 1.1 has no editor for one yet; this is a starting point
+ *  that can be moved, turned and nudged hole by hole, which is what places a plan on an array. The holes
+ *  are laid out from the origin so that the placement, and not the film, says where it sits.
+ */
+/** A film to start from: one hole per channel the template asks for, laid out in a block per parameter.
+ *
+ * The roles come from the template rather than from the parameter's name, because a hole's purpose is the
+ * one thing the schema cannot say -- both parameters are lists of integers -- and a hole in the wrong one
+ * is refused by the server. */
+function filmFor(params: NonNullable<TemplateInfo['channel_params']>, counts: Record<string, number>,
+                 pitch: number): Film {
+  const holes: Film['holes'] = []
+  let row = 0
+  for (const spec of params) {
+    const n = counts[spec.param] ?? 1
+    const wide = Math.ceil(Math.sqrt(n))
+    for (let i = 0; i < n; i++) {
+      holes.push({ id: `${spec.role === 'stim' ? 's' : 'o'}${i + 1}`, param: spec.param, role: spec.role,
+                   x_um: (i % wide) * pitch, y_um: (Math.floor(i / wide) + row) * pitch })
+    }
+    row += Math.ceil(n / wide) + 1
+  }
+  return { holes }
 }
 
 /** The pulse in these parameters, or null for a template without one, or while a field is empty. */
@@ -48,6 +79,9 @@ export function Compose() {
   const [verr, setVerr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [byFilm, setByFilm] = useState(false)                                    // channels from a film, not by number
+  const [from, setFrom] = useState<Film | null>(null)                            // the film of a run being repeated
+  const [spot, setSpot] = useState<Placement>({ x_um: 0, y_um: 0, rotation_deg: 0 })
   const loadedFrom = useRef<string | null>(null)
   const tpl = templates.data?.find((t) => t.id === tplId)
 
@@ -58,10 +92,19 @@ export function Compose() {
     loadedFrom.current = from
     api.job(from).then((j) => {
       setTplId(j.template); setDevice(j.device_name ?? 'sim-01'); setCulture(j.culture_label ?? ''); setProject(j.project ?? '')
-      // `declared` is the lab's own registration, which the server fills in: carrying a copy of it into a
-      // new submission is not the operator saying anything about the device.
-      setParams(Object.fromEntries(Object.entries(j.params).filter(([k]) => k !== 'declared')))
+      // `declared` is the lab's own registration and `placement` is where the server worked out the film
+      // sat: both are the server's own answers, and carrying a copy of either into a new submission is not
+      // the operator saying anything. The server refuses a submission that states them, so they are dropped
+      // and the film itself is carried instead -- which is what the run was about.
+      const own = ['declared', 'placement']
+      setParams(Object.fromEntries(Object.entries(j.params).filter(([k]) => !own.includes(k))))
       if (Array.isArray(j.params.inputs)) setInputsText(JSON.stringify(j.params.inputs))
+      if (j.film) {
+        setByFilm(true)
+        setFrom(j.film)
+        if (j.placement) setSpot({ x_um: j.placement.x_um, y_um: j.placement.y_um,
+                                   rotation_deg: j.placement.rotation_deg, moved: j.placement.moved })
+      }
     })
   }, [q])
   useEffect(() => {
@@ -81,8 +124,36 @@ export function Compose() {
     return (cultures.data ?? []).filter((c) => c.device_id === d?.id)
   }, [devices.data, cultures.data, device])
 
-  const req: JobRequest = useMemo(() => ({ template: tplId, params, device, culture: culture || undefined, project: project || undefined }),
-    [tplId, params, device, culture, project])
+  const dev = devices.data?.find((x) => x.name === device || x.id === device)
+  const chanSpecs = useMemo(() => (tpl?.channel_params ?? []).filter((c) => tpl?.params.properties[c.param]), [tpl])
+  const chanKeys = useMemo(() => chanSpecs.map((c) => c.param), [chanSpecs])
+  const canFilm = !!dev?.array?.electrodes?.length && chanSpecs.length > 0
+  const film = useMemo(() => {
+    if (!tpl || !canFilm) return null
+    // A run being repeated brings its own film: the holes are the experiment, and a fresh block of holes
+    // in their place would be a different one.
+    if (from && from.holes.every((h) => chanKeys.includes(h.param))) return from
+    const counts = Object.fromEntries(chanSpecs.map((c) => {
+      const got = params[c.param]
+      const n = Array.isArray(got) ? got.length : typeof got === 'number' ? 1 : 0
+      // A parameter that takes one channel gets one hole; otherwise two, which is a film and not a dot.
+      return [c.param, c.max === 1 ? 1 : n || 2]
+    }))
+    // A device that does not say its pitch is measured from its own coordinates, because a film whose
+    // holes start a hundred micrometres apart on a two-hundred micrometre array lands two on one site.
+    const pitch = dev?.array?.pitch_um ?? pitchOf(dev?.array?.electrodes ?? []) ?? 100
+    return filmFor(chanSpecs, counts, pitch)
+  }, [tpl, canFilm, chanSpecs, params, dev, from, chanKeys])
+  const laid = useMemo(() => (film && dev?.array?.electrodes ? place(film, spot, dev.array.electrodes) : null), [film, spot, dev])
+
+  const req: JobRequest = useMemo(() => {
+    const base = { template: tplId, device, culture: culture || undefined, project: project || undefined }
+    if (!byFilm || !film) return { ...base, params }
+    // The channels come from the holes, so they are not sent: the server works them out and refuses a
+    // request that carries both. What this screen drew goes along, for the server to check against.
+    const rest = Object.fromEntries(Object.entries(params).filter(([k]) => !chanKeys.includes(k)))
+    return { ...base, params: rest, film, placement: { ...spot, ...(laid && 'sites' in laid ? { sites: laid.sites } : {}) } }
+  }, [tplId, params, device, culture, project, byFilm, film, spot, laid, chanKeys])
 
   // Preflight 300 ms after the last edit.
   useEffect(() => {
@@ -113,7 +184,6 @@ export function Compose() {
   const chosen = chanKey ? (params[chanKey] as number[] | undefined) ?? [] : []
   const blocked = v?.checks.find((c) => c.code === 'CHANNELS')?.blocked_by_policy ?? []
   const fix = (f: Fix) => setParams({ ...params, [f.param]: f.value })
-  const dev = devices.data?.find((x) => x.name === device || x.id === device)
   const offline = !!dev && dev.status !== 'online'
   const sim = devices.data?.find((x) => x.kind === 'sim' && x.driver === 'inproc')
 
@@ -127,8 +197,16 @@ export function Compose() {
   }
   const canSubmit = !!v?.allowed && !busy && !submitting && (me?.can.includes('submit') ?? true)
 
+  // The first stage, until a run exists; what to do next is whatever the safety check is waiting on.
+  const next = verr ? { text: t('안전 검사를 다시 받으려면 값을 고쳐 주세요.', 'Fix the values so the safety check can run again.') }
+    : busy ? { text: t('안전 검사 결과를 기다리는 중입니다.', 'Waiting for the safety check.') }
+    : v && !v.allowed ? { text: t('안전 패널에 표시된 항목을 고치세요.', 'Fix the items in the safety panel.') }
+    : byFilm && laid && 'refused' in laid ? { text: t('필름의 구멍이 겹칩니다. 필름을 옮기거나 돌리세요.', 'Two holes of the film land on one electrode. Move or turn it.') }
+    : { text: t(`${device}에 제출할 수 있습니다.`, `Ready to submit to ${device}.`) }
+
   return (
     <>
+      <Stages at={v && !v.allowed ? 'check' : 'compose'} next={next} />
       <div className="head">
         <div><h1 className="row">{t('작업대', 'Workbench')}{shown && ` · ${shown}`} {tl.data && <SimulatedTag on={!!tl.data.culture.simulated} />}</h1>
           <p className="muted">{t('배양체의 자극 이력을 확인하고, 허용 범위 안에서 다음 실험의 값을 설정합니다.', 'Check what this culture has already received and set the next experiment within the allowed range.')}</p></div>
@@ -182,10 +260,23 @@ export function Compose() {
               )}
               {chanKey && (
                 <div className="stack" style={{ gap: 6 }}>
-                  <div className="row between"><b>{chanKey === 'channels' ? t('자극 채널', 'Stimulation channels') : t('입력 채널', 'Input channels')} ({t(`${chosen.length}개 선택`, `${chosen.length} selected`)})</b>
-                    <span className="small muted">{t('회색: 정책상 금지 채널. 클릭하거나 방향키와 스페이스 키로 선택하세요.', 'Grey channels are blocked by policy. Click, or use the arrow keys and space.')}</span></div>
-                  <ChannelGrid selected={chosen} blocked={blocked} array={dev?.array}
-                               max={tpl.channels?.max ?? undefined} onChange={(c) => setParams({ ...params, [chanKey]: c })} />
+                  <div className="row between"><b>{byFilm ? t('필름', 'Film')
+                    : chanKey === 'channels' ? t('자극 채널', 'Stimulation channels') : t('입력 채널', 'Input channels')}
+                    {!byFilm && ` (${t(`${chosen.length}개 선택`, `${chosen.length} selected`)})`}</b>
+                    {canFilm && <label className="small row" style={{ gap: 6 }}>
+                      <input type="checkbox" checked={byFilm} onChange={(e) => setByFilm(e.target.checked)} />
+                      {t('번호 대신 필름으로 고르기', 'Place a film instead of picking numbers')}</label>}</div>
+                  {byFilm && film
+                    ? <>
+                        <p className="small muted" style={{ margin: 0 }}>{t('구멍의 위치가 전극 번호를 정합니다. 배열이 다른 장비에서도 같은 계획으로 돌릴 수 있습니다.',
+                          'The holes decide the channel numbers, so the same plan runs on a device with another array.')}</p>
+                        <FilmBoard array={dev?.array} film={film} placement={spot} onPlacement={setSpot} blocked={blocked} />
+                      </>
+                    : <>
+                        <span className="small muted">{t('회색: 정책상 금지 채널. 클릭하거나 방향키와 스페이스 키로 선택하세요.', 'Grey channels are blocked by policy. Click, or use the arrow keys and space.')}</span>
+                        <ChannelGrid selected={chosen} blocked={blocked} array={dev?.array}
+                                     max={tpl.channels?.max ?? undefined} onChange={(c) => setParams({ ...params, [chanKey]: c })} />
+                      </>}
                 </div>
               )}
             </section>

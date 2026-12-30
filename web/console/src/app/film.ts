@@ -63,3 +63,22 @@ export function channels(film: Film, sites: Placed[]): Record<string, number[]> 
   }
   return out
 }
+
+/** The electrode each hole is nearest, several holes to one where that is the truth of it.
+ *
+ * `place` answers with one electrode per hole and so answers with nothing at all when two holes want the
+ * same one -- which is exactly when somebody needs to see how far off the holes are and reach for the
+ * button that moves the film onto the sites. This measures regardless, for the picture; whether the film
+ * can be submitted is still `place`'s answer, and the server's.
+ */
+export function nearest(film: Film, spot: Placement, sites: Site[]): Placed[] {
+  return film.holes.map((hole) => {
+    const [hx, hy] = at(hole, spot)
+    let best = sites[0], far = Infinity
+    for (const e of sites) {
+      const d = (e.x_um - hx) ** 2 + (e.y_um - hy) ** 2
+      if (d < far) { far = d; best = e }
+    }
+    return { id: hole.id, channel: best.channel, error_um: Math.round(Math.sqrt(far) * 1000) / 1000 }
+  })
+}
