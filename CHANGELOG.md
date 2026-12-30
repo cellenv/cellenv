@@ -100,12 +100,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   into the workbench with the study loaded -- the template and its fixed values locked, the film on the
   board -- because where the film sits is the one thing such a run decides and a study card has no array
   to lay it on. The server assigns the arm as it always did.
-- **A run under a study cannot be written into a deviation.** The values the study fixed are shown with
-  the study named beside them and cannot be typed over or dragged in the allowed-range picture, what the
-  arm decides says so rather than showing a number the server is about to replace, and the film moves and
-  turns as a whole, because a hole moved on its own is a deviation the gateway refuses. What the gateway
-  refuses, the screen no longer offers; and leaving the study for an ordinary experiment gives the fields
-  back.
+- **A run under a study cannot be written into a deviation.** No value of such a run is typed over or
+  dragged in the allowed-range picture: each field says who decided it -- the study, the arm the server
+  will assign, or the template -- because the gateway refuses a run that departs from the registration in
+  any value, registered or left out. The film moves and turns as a whole, because a hole moved on its own
+  is a deviation too. What the gateway refuses, the screen no longer offers; and leaving the study for an
+  ordinary experiment gives the fields back.
 - **Smaller things.** A new hole takes the role of the parameter it fills; a hole added after another was
   removed gets a name that is free; the hole table scrolls at phone width; a hole that listens is drawn as
   a dashed outline and one dragged past the edge of the array is held at the edge rather than drawn outside

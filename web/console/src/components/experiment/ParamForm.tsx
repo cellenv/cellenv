@@ -10,7 +10,7 @@ function base(s: ParamSchema): ParamSchema {
 }
 
 /** Fields generated from the template's JSON schema. Channel lists and input matrices are edited elsewhere. */
-export function ParamForm({ tpl, params, onChange, checks, skip, fixed = [], byArm = [] }: {
+export function ParamForm({ tpl, params, onChange, checks, skip, fixed = [], byArm = [], allFixed = false }: {
   tpl: TemplateInfo; params: Record<string, unknown>; onChange: (p: Record<string, unknown>) => void
   checks: Check[]; skip: string[]
   /** Values a study registered. They are shown, because they are part of what the run is, and they cannot
@@ -21,6 +21,10 @@ export function ParamForm({ tpl, params, onChange, checks, skip, fixed = [], byA
    *  and not what the run will use: the field says who decides it rather than showing a number that is
    *  about to be replaced. */
   byArm?: string[]
+  /** A run under a study. What the study did not register is not the operator's to set either: the server
+   *  refuses any value that departs from the registration, and a parameter it left out has no registered
+   *  value for a submitted one to agree with. So every field is shown and none of them is typed over. */
+  allFixed?: boolean
 }) {
   const props = tpl.params.properties
   return (
@@ -35,11 +39,14 @@ export function ParamForm({ tpl, params, onChange, checks, skip, fixed = [], byA
           : check ? `${t('한도', 'limit')} ${num(check.limit)} ${unit(check.unit)}`.trim()
           : limits[1] !== undefined ? `${limits[0] ?? ''}–${num(limits[1])} ${UNIT[k] ?? ''}`.trim() : PARAM_ABOUT[k] ?? s.description ?? raw.description ?? ''
         const arm = byArm.includes(k)
-        const lock = fixed.includes(k) || arm
+        const lock = fixed.includes(k) || arm || allFixed
+        const who = arm ? t('군이 정함', 'set by the arm')
+          : fixed.includes(k) ? t('연구가 고정', 'fixed by the study')
+          : t('템플릿이 정함', "the template's own value")
         return (
           <label key={k} className="field">
             <span>{PARAM[k] ?? s.title ?? k} {UNIT[k] && <span className="muted small">({UNIT[k]})</span>}
-              {lock && <span className="muted small"> · {arm ? t('군이 정함', 'set by the arm') : t('연구가 고정', 'fixed by the study')}</span>}</span>
+              {lock && <span className="muted small"> · {who}</span>}</span>
             {s.type === 'boolean' ? (
               <input type="checkbox" disabled={lock} checked={!!v} style={{ alignSelf: 'flex-start' }} onChange={(e) => onChange({ ...params, [k]: e.target.checked })} />
             ) : s.type === 'array' ? (

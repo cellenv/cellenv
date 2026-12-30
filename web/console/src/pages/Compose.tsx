@@ -139,6 +139,9 @@ export function Compose() {
     if (loadedStudy.current === studyId) return
     loadedStudy.current = studyId
     api.study(studyId).then((st) => {
+      // A study that arrives after the screen has left it belongs to nobody: taking it would lock the
+      // fields back to a study the submission no longer carries.
+      if (loadedStudy.current !== studyId) return
       setStudy(st)
       setTplId(st.template)
       setParams({ ...st.params })
@@ -193,10 +196,6 @@ export function Compose() {
     setSpot(middle(sites))
   }, [byFilm, dev])
 
-  // Everything a study decides: what it registered for every arm, and what the arm it assigns will bring.
-  const studyFixed = useMemo(() => (study
-    ? [...Object.keys(study.params ?? {}), ...study.arms.flatMap((a) => Object.keys(a.params ?? {}))]
-    : []), [study])
   const chanSpecs = useMemo(() => (tpl?.channel_params ?? []).filter((c) => tpl?.params.properties[c.param]), [tpl])
   const chanKeys = useMemo(() => chanSpecs.map((c) => c.param), [chanSpecs])
   const canFilm = !!dev?.array?.electrodes?.length && chanSpecs.length > 0
@@ -328,8 +327,9 @@ export function Compose() {
             <section className="card stack">
               <h2 style={{ margin: 0 }}>{sp ? t('자극 값과 허용 범위', 'Values and allowed range') : t('설정 값', 'Values')}</h2>
               {sp && at && <AllowedSpace s={sp} at={at} onMove={move} runs={past} active={active}
-                                         fixed={!!study && ['width_us', 'amplitude_ua'].some((k) => studyFixed.includes(k))} />}
+                                         fixed={!!study} />}
               <ParamForm tpl={tpl} params={params} onChange={setParams} checks={v?.checks ?? []}
+                         allFixed={!!study}
                          fixed={study ? Object.keys(study.params ?? {}) : []}
                          byArm={study ? [...new Set(study.arms.flatMap((a) => Object.keys(a.params ?? {})))] : []}
                          skip={['channels', 'input_channels', 'inputs', 'declared', 'placement',
