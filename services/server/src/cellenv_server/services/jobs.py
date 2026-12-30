@@ -413,6 +413,13 @@ class Jobs:
         """
         raw = req.get("film")
         if raw is None:
+            # A placement without a film measures nothing. It would be written with the run all the same,
+            # and read later as where the holes sat, so it is refused rather than kept: a record of a
+            # position nobody worked out is worse than no record.
+            if req.get("placement") is not None:
+                raise JobError(422, "a placement says where a film sat, so it cannot be submitted without one; "
+                                    "submit the film too, or leave the placement out",
+                               {"code": "PLACEMENT_INVALID", "holes": []})
             return req
         device = self.inv.device(req.get("device") or "sim-01") or {}
         array = array_at(device, self.sim)
@@ -423,13 +430,17 @@ class Jobs:
                 raise FilmError(f"device {device.get('name') or req.get('device')} does not say where its electrodes "
                                 "are, so a film cannot be placed on it; submit the channels instead")
             params = dict(req.get("params") or {})
-            named = [p for p in film.params if params.get(p)]
+            # `is not None`, not truth: channel 0 is an electrode like any other, and a run that named it
+            # alongside a film would otherwise have been quietly moved to wherever the holes landed.
+            named = [p for p in film.params if params.get(p) is not None]
             if named:
                 raise FilmError(f"this run carries a film and names {', '.join(named)} as well; a film says which "
                                 "electrodes to use, so the channels come from the holes")
             self._film_fits(req.get("template") or "", film)
             sites = place(film, spot, [Electrode(int(e["channel"]), float(e["x_um"]), float(e["y_um"]))
                                        for e in array["electrodes"]])
+            # A saved run's placement carries the array it was worked out against; sending it back is how a
+            # run is repeated, so the array is this server's own answer to give and is not compared.
             mine = differences(sites, (req.get("placement") or {}).get("sites"))
             if mine:
                 raise FilmError("the film was drawn on other electrodes than it lands on here: "

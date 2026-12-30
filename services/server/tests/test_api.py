@@ -1401,3 +1401,29 @@ def test_a_placement_that_names_a_hole_the_film_lacks_names_that_hole(client):
 def test_a_filmed_preflight_answers_where_the_holes_landed(client):
     out = client.post("/api/v1/jobs:validate", json=FILMED).json()
     assert [s["channel"] for s in out["placement"]["sites"]] == [18, 19]
+
+
+def test_a_placement_without_a_film_is_refused_rather_than_written_down(client):
+    """It measures nothing, and would be read later as where the holes sat."""
+    r = submit(client, {**SR, "placement": {"x_um": 0, "y_um": 0, "rotation_deg": 0,
+                                            "sites": [{"id": "s1", "channel": 50, "error_um": 0.0}]}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+    assert "without one" in r.json()["detail"]["message"]
+
+
+def test_channel_zero_named_beside_a_film_is_refused_like_any_other(client):
+    """Channel 0 is an electrode, so a run that names it is not a run that named nothing."""
+    one = {"holes": [{"id": "s1", "param": "channel", "role": "stim", "x_um": 0, "y_um": 0}]}
+    r = submit(client, {"template": "validation", "film": one, "params": {"channel": 0, "trials": 0,
+                                                                          "round_trip_n": 1, "baseline_s": 1}})
+    assert r.status_code == 422
+    assert "names channel as well" in r.json()["detail"]["message"]
+
+
+def test_a_saved_run_is_repeated_by_sending_its_film_and_placement_back(client):
+    """The placement carries the array the server wrote with it; that is the server's own answer, not a claim."""
+    first = submit(client, FILMED).json()
+    again = submit(client, {**FILMED, "placement": first["placement"]})
+    assert again.status_code == 202, again.json()
+    assert again.json()["params"]["channels"] == [18, 19]

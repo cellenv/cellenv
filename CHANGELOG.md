@@ -31,6 +31,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
   own coordinates; a submission that states its own `placement` is refused, so item 2 is a measurement and
   not a repetition of what the run was told. A preflight now answers the matched electrodes and distances as
   well, so a screen shows what a submission would land on before anything is submitted.
+- **A placement without a film is refused.** It measures nothing, and would be written with the run all the
+  same and read later as where the holes sat; channel 0 named beside a film is refused like any other
+  channel; and a saved run's placement can be sent straight back, which is how a filmed run is repeated.
 - **A hole's purpose is checked against the parameter it fills.** A template says what each of its channel
   parameters is for (`channel_params` on `Template.info()`, with each parameter's role and how many channels
   it takes), so an observation hole dropped into the stimulated parameter is refused rather than quietly

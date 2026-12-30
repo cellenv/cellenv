@@ -140,7 +140,10 @@ def placement_from_dict(data: object, film: Film) -> Placement:
         return Placement()
     if not isinstance(data, dict):
         raise FilmError("a placement is an object")
-    extra = sorted(set(data) - {"x_um", "y_um", "rotation_deg", "moved", "sites"})
+    # `array` is this server's own answer, written with a run so that a rewired rig cannot change what the
+    # run says it did. Sending a saved placement back is how a run is repeated, so it is read and ignored
+    # rather than refused -- the electrodes are read from the device again either way.
+    extra = sorted(set(data) - {"x_um", "y_um", "rotation_deg", "moved", "sites", "array"})
     if extra:
         raise FilmError(f"a placement names {', '.join(extra)}, which is not part of a placement")
     try:
