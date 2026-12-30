@@ -41,6 +41,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ### Console
 
+- **The console is laid out as a lab.** Five rooms take the place of the sidebar: the library (studies,
+  ontology), the prep room (workbench, templates), the safety gate (policy), the incubator (cultures and
+  devices) and the archive (runs, audit log). The first screen is the floor plan with every room at work;
+  entering one makes it large and leaves the others as its walls. Every address is the same as before.
+- **The corridor says where the experiment is.** A line through the rooms shows the run in progress, or the
+  one that ended in the last ten minutes: waiting, on the device, rejected and at which check, or stored.
+- **A device is drawn from what it sends.** The incubator shows every device with its electrodes at their own
+  positions, where each fact came from, and what was not provided. It warns when the lab policy blocks
+  channels that the array does not have.
+- **Buttons, cards, tables, badges and forms are one set**, and the safety policy screen explains the three
+  checks a stimulus passes.
 - **Every window of a run is reported as it happens, and drawn three ways against one clock.** A run now
   says, for each recording it takes, what each electrode saw, how long the device took to answer beyond the
   recording itself, and whether a pulse was delivered since the window before. The run screen draws the

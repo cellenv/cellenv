@@ -41,7 +41,7 @@ export function Heatmap({ values, stim = [], label, array }: {
           const s = by.get(i)
           return s === undefined ? null : cell(i, v, {
             position: 'absolute', left: `${s.x * 100}%`, top: `${s.y * 100}%`,
-            width: `${geom.dot * 100}%`, transform: 'translate(-50%,-50%)',
+            width: `${geom.dot * 150}%`, transform: 'translate(-50%,-50%)',
           })
         })}
       </div>

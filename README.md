@@ -175,7 +175,7 @@ culture, so it is planned, limited and recorded like one.
 
 ![a validation record: pass, and the six items with what each measured -- the declared spec, film placement (not run), three limits refused as asked, the round trip, the evoked response with its interval, and the activity before and after -- and which of them refuse a run](docs/assets/console-validation.png)
 
-The console is in English and Korean (switch at the bottom of the sidebar, or add `?lang=ko`).
+The console is in English and Korean (switch at the top right, or add `?lang=ko`).
 
 Containers, configuration, backups, upgrades and security: [docs/ops/operations.md](docs/ops/operations.md)
 (Korean for now).

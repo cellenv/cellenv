@@ -3,7 +3,6 @@ import { Layout } from './Layout'
 import { Audit } from '../pages/Audit'
 import { Catalog } from '../pages/Catalog'
 import { Compose } from '../pages/Compose'
-import { Dashboard } from '../pages/Dashboard'
 import { JobDetail } from '../pages/JobDetail'
 import { Jobs } from '../pages/Jobs'
 import { Lab } from '../pages/Lab'
@@ -16,7 +15,7 @@ import { Terms } from '../pages/Terms'
 export const router = createBrowserRouter([
   {
     path: '/', element: <Layout />, children: [
-      { index: true, element: <Dashboard /> },
+      { index: true, element: null },
       { path: 'catalog', element: <Catalog /> },
       { path: 'compose', element: <Compose /> },
       { path: 'jobs', element: <Jobs /> },

@@ -175,7 +175,7 @@ cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 
 ![검증 기록: 합격 판정과 여섯 항목이 측정한 값 — 등록된 명세, 필름 위치(측정 안 함), 기대대로 거부된 한도 3건, 왕복 시간, 유발 반응과 구간, 전후 활동 — 그리고 각 항목이 실행을 거부하는지](docs/assets/console-validation.png)
 
-콘솔은 영어와 한국어를 지원합니다. 사이드바 아래 버튼이나 `?lang=ko`로 바꿀 수 있습니다.
+콘솔은 영어와 한국어를 지원합니다. 오른쪽 위 버튼이나 `?lang=ko`로 바꿀 수 있습니다.
 
 컨테이너, 설정, 백업, 업그레이드, 보안은 [docs/ops/operations.md](docs/ops/operations.md)에 있습니다.
 

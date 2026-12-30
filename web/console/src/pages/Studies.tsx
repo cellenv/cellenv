@@ -305,7 +305,7 @@ export function Studies() {
   return (
     <>
       <div className="head">
-        <div><h1>{t('연구', 'Studies')}</h1>
+        <div><h1 className="in-bar">{t('연구', 'Studies')}</h1>
           <p className="muted">{t('실행 전에 질문, 가설, 프로토콜, 군별 계획 횟수를 등록합니다. 실행별 군 배정은 서버가 수행합니다.',
             'The question, the hypothesis, the protocol and how many runs each arm plans for, registered before the first run. The server decides which arm each run is.')}</p></div>
         {me?.can.includes('submit') && !adding && <button className="btn" onClick={() => setAdding(true)}>{t('연구 사전등록', 'Preregister a study')}</button>}

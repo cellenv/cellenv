@@ -18,9 +18,9 @@ const WIDTHS = [1280, 1024, 390]
 function tooWide() {
   const out = new Set(), page = document.documentElement
   if (page.scrollWidth > page.clientWidth) out.add(`the page is ${page.scrollWidth}px wide`)
-  for (const e of document.querySelectorAll('.card *')) {
-    if (e.closest('svg') || e.closest('.scroll, .tl, .tl-list, pre')) continue
-    const r = e.getBoundingClientRect(), over = Math.round(r.right - e.closest('.card').getBoundingClientRect().right)
+  for (const e of document.querySelectorAll('.card *, .room *')) {
+    if (e.closest('svg') || e.closest('.scroll, .tl, .tl-list, pre, .in-bar')) continue
+    const r = e.getBoundingClientRect(), over = Math.round(r.right - e.closest('.card, .room').getBoundingClientRect().right)
     if (r.width && over > 1) out.add(`${e.tagName.toLowerCase()} runs ${over}px past its card: ${e.textContent.trim().slice(0, 30)}`)
   }
   return [...out].slice(0, 5)
