@@ -9,6 +9,7 @@ import { Copy } from '../components/Copy'
 import { DescriptionForm, DescriptionText } from '../components/experiment/CultureDescription'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { BudgetMeter } from '../components/safety/BudgetMeter'
+import { DeviceShelf } from '../components/plan/DeviceShelf'
 import type { Device, Hold } from '../api/types'
 import { ROLE, VERDICT, t, templateName, problem } from '../i18n'
 
@@ -166,9 +167,10 @@ export function Lab() {
 
   return (
     <>
-      <div className="head"><div><h1>{t('배양체·장비', 'Cultures and devices')}</h1><p className="muted">{t('배양체의 상태와 건강 점수, 장비 연결, 사용자를 관리합니다.', 'Culture status and health, device agent connections, and users.')}</p></div></div>
+      <div className="head"><div><h1 className="in-bar">{t('배양체·장비', 'Cultures and devices')}</h1><p className="muted">{t('배양체의 상태와 건강 점수, 장비 연결, 사용자를 관리합니다.', 'Culture status and health, device agent connections, and users.')}</p></div></div>
       {err && <div className="alert">{err}</div>}
       {secret && <Secret {...secret} onClose={() => setSecret(null)} />}
+      <DeviceShelf devices={devices.data ?? []} />
       <section className="card stack">
         <h2 style={{ margin: 0 }}>{t('배양체', 'Cultures')}</h2>
         <div className="scroll"><table>

@@ -31,6 +31,20 @@ BASELINE = {"template": "baseline", "params": {}}
 # declaration, and it is here so the console has a validation record to show.
 VALIDATION = {"template": "validation", "params": {"channel": 27, "round_trip_n": 200, "trials": 20,
                                                   "decide_every_ms": 50, "baseline_s": 5}}
+# A film: the same experiment written as holes in a sheet rather than as channel numbers. Two runs of it
+# are laid a pitch apart, so the console has a pair to compare hole by hole.
+FILM = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                  {"id": "s2", "param": "channels", "role": "stim", "x_um": 200, "y_um": 0},
+                  {"id": "o1", "param": "sense_channels", "role": "observe", "x_um": 0, "y_um": 400},
+                  {"id": "o2", "param": "sense_channels", "role": "observe", "x_um": 200, "y_um": 400}]}
+
+
+def filmed(x_um: float) -> dict:
+    params = {k: v for k, v in CLAMP["params"].items() if k not in ("channels", "sense_channels")}
+    return {"template": "activity_clamp", "params": params, "film": FILM,
+            "placement": {"x_um": x_um, "y_um": 400.0, "rotation_deg": 0.0}}
+
+
 KILLED = "killed"      # the run after this marker is cut off by ending the process
 # days ago -> what ran
 WEEK: dict[int, list] = {
@@ -40,8 +54,8 @@ WEEK: dict[int, list] = {
     5: [sr(2.0, 400, 500), KILLED, sr(2.5, 400, 400)],
     3: [BASELINE, sr(1.0, 200, 500)],
     2: [sr(1.0, 400, 500), sr(1.5, 300, 500), CLAMP],
-    1: [sr(2.0, 300, 500), sr(2.0, 400, 500), sr(1.5, 400, 500)],
-    0: [sr(1.5, 200, 500), sr(2.0, 300, 500)],
+    1: [sr(2.0, 300, 500), sr(2.0, 400, 500), sr(1.5, 400, 500), filmed(400.0)],
+    0: [sr(1.5, 200, 500), sr(2.0, 300, 500), filmed(600.0)],
 }
 
 

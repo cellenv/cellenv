@@ -1281,3 +1281,179 @@ def test_a_run_keeps_the_array_it_was_assigned_against(client):
     lab.db.update("devices", "id", sim["id"], info={**(sim["info"] or {}), "electrodes": moved})
     after = (lab.db.one("SELECT provenance FROM jobs WHERE id=?", (jid,))["provenance"] or {})["device"]["array"]
     assert after["electrodes"] == array["electrodes"]        # the finished run is drawn as it was run
+
+
+# ---------------- a film in place of channel numbers ----------------
+FILM = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                  {"id": "s2", "param": "channels", "role": "stim", "x_um": 200, "y_um": 0}]}
+FILMED = {"template": "stim_response", "params": {"trials": 5, "baseline_s": 1},
+          "film": FILM, "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0}}
+
+
+def test_a_film_decides_the_channels_from_where_the_holes_land(client):
+    """The grid runs from (0, 0) at a 200 um pitch, so a film laid at (400, 400) sits on 18 and 19."""
+    job = submit(client, FILMED).json()
+    assert job["params"]["channels"] == [18, 19]
+    assert [s["channel"] for s in job["placement"]["sites"]] == [18, 19]
+    assert all(s["error_um"] == 0.0 for s in job["placement"]["sites"])
+    assert job["film"]["holes"][0]["id"] == "s1"
+    # the array it was worked out against is written with the run, not read again later
+    assert len(job["placement"]["array"]["electrodes"]) == 64
+
+
+def test_a_film_and_channel_numbers_together_are_refused(client):
+    r = submit(client, {**FILMED, "params": {**FILMED["params"], "channels": [1, 2]}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+
+
+def test_two_holes_on_one_electrode_name_the_holes(client):
+    close = {"holes": [dict(FILM["holes"][0]), {**FILM["holes"][1], "x_um": 20}]}
+    r = submit(client, {**FILMED, "film": close})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+    assert r.json()["detail"]["detail"]["holes"] == ["s1", "s2"]
+
+
+def test_a_client_that_drew_other_electrodes_is_refused(client):
+    drawn = {**FILMED["placement"], "sites": [{"id": "s1", "channel": 18}, {"id": "s2", "channel": 27}]}
+    r = submit(client, {**FILMED, "placement": drawn})
+    assert r.status_code == 422
+    body = r.json()["detail"]
+    assert body["code"] == "PLACEMENT_INVALID" and body["detail"]["holes"] == ["s2"]
+
+
+def test_a_film_whose_holes_the_template_cannot_take_is_refused_with_the_count(client):
+    many = {"holes": [{"id": f"s{i}", "param": "channels", "role": "stim", "x_um": i * 200, "y_um": 0}
+                      for i in range(9)]}                     # stim_response takes at most eight channels
+    r = submit(client, {**FILMED, "film": many})
+    assert r.status_code == 422
+    assert "at most 8" in r.json()["detail"]["message"]
+
+
+def test_a_preflight_answers_what_a_filmed_submission_would(client):
+    out = client.post("/api/v1/jobs:validate", json=FILMED).json()
+    assert out["allowed"] is True and out["spec_errors"] == []
+
+
+def test_a_rewired_rig_stops_a_filmed_run_instead_of_moving_it(client):
+    """The channels were worked out from coordinates; if those change, the run does not start."""
+    lab = client.app.state.lab
+    sim = lab.inventory.devices()[0]
+    lab.jobs.can_start = lambda job, dev: False               # hold it in the queue while the rig changes
+    try:
+        jid = submit(client, FILMED).json()["id"]
+        moved = [{"channel": i, "x_um": i * 17.5, "y_um": 0.0} for i in range(64)]
+        lab.db.update("devices", "id", sim["id"], info={**(sim["info"] or {}), "electrodes": moved})
+    finally:
+        lab.jobs.can_start = None
+    job = wait(client, jid)
+    assert job["state"] == "FAILED" and job["code"] == "ARRAY_CHANGED"
+    assert job["params"]["channels"] == [18, 19]              # what it would have stimulated, left on the record
+
+
+def test_a_run_without_a_film_is_taken_as_it_was_in_1_0(client):
+    job = wait(client, submit(client, SR).json()["id"])
+    assert job["state"] == "COMPLETED" and job["film"] is None and job["placement"] is None
+
+
+def test_a_submission_cannot_write_the_placement_a_check_is_supposed_to_measure(client):
+    """Item 2 of a validation is the film's own distances; a stated one would be the run grading itself."""
+    r = submit(client, {"template": "validation", "params": {"channel": 18, "trials": 0, "round_trip_n": 1,
+                                                             "baseline_s": 1, "placement": {"worst_um": 0.0,
+                                                                                            "sites": []}}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+    assert "not stated by a submission" in r.json()["detail"]["message"]
+
+
+def test_a_validation_carries_a_film_and_measures_where_it_sat(client):
+    """A check stimulates one electrode, so a film of one hole fills its single channel."""
+    one = {"holes": [{"id": "s1", "param": "channel", "role": "stim", "x_um": 0, "y_um": 0}]}
+    job = wait(client, submit(client, {"template": "validation", "film": one,
+                                       "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0},
+                                       "params": {"trials": 0, "round_trip_n": 1, "baseline_s": 1}}).json()["id"])
+    assert job["state"] == "COMPLETED" and job["params"]["channel"] == 18
+    # the check is handed the distances the server worked out, which is what item 2 is judged on
+    spot = job["params"]["placement"]
+    assert spot["sites"][0]["channel"] == 18 and spot["sites"][0]["error_um"] == 0.0
+    assert "array" not in spot
+
+
+def test_a_hole_meant_for_listening_is_not_dropped_into_the_stimulated_parameter(client):
+    """The schema cannot tell the two apart -- both are lists of integers -- so the template says which."""
+    wrong = {"holes": [{"id": "o1", "param": "channels", "role": "observe", "x_um": 0, "y_um": 0}]}
+    r = submit(client, {**FILMED, "film": wrong})
+    assert r.status_code == 422
+    assert "is not a stim hole" in r.json()["detail"]["message"]
+    assert r.json()["detail"]["detail"]["holes"] == ["o1"]
+
+
+def test_a_placement_that_names_a_hole_the_film_lacks_names_that_hole(client):
+    r = submit(client, {**FILMED, "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0,
+                                                "sites": [{"id": "s1", "channel": 18},
+                                                          {"id": "s2", "channel": 19},
+                                                          {"id": "s9", "channel": 20}]}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["detail"]["holes"] == ["s9"]
+
+
+def test_a_filmed_preflight_answers_where_the_holes_landed(client):
+    out = client.post("/api/v1/jobs:validate", json=FILMED).json()
+    assert [s["channel"] for s in out["placement"]["sites"]] == [18, 19]
+
+
+def test_a_placement_without_a_film_is_refused_rather_than_written_down(client):
+    """It measures nothing, and would be read later as where the holes sat."""
+    r = submit(client, {**SR, "placement": {"x_um": 0, "y_um": 0, "rotation_deg": 0,
+                                            "sites": [{"id": "s1", "channel": 50, "error_um": 0.0}]}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+    assert "without one" in r.json()["detail"]["message"]
+
+
+def test_channel_zero_named_beside_a_film_is_refused_like_any_other(client):
+    """Channel 0 is an electrode, so a run that names it is not a run that named nothing."""
+    one = {"holes": [{"id": "s1", "param": "channel", "role": "stim", "x_um": 0, "y_um": 0}]}
+    r = submit(client, {"template": "validation", "film": one, "params": {"channel": 0, "trials": 0,
+                                                                          "round_trip_n": 1, "baseline_s": 1}})
+    assert r.status_code == 422
+    assert "names channel as well" in r.json()["detail"]["message"]
+
+
+def test_a_saved_run_is_repeated_by_sending_its_film_and_placement_back(client):
+    """The placement carries the array the server wrote with it; that is the server's own answer, not a claim."""
+    first = submit(client, FILMED).json()
+    again = submit(client, {**FILMED, "placement": first["placement"]})
+    assert again.status_code == 202, again.json()
+    assert again.json()["params"]["channels"] == [18, 19]
+
+
+def test_the_earlier_run_carries_its_film_so_two_runs_can_be_compared_hole_by_hole(client):
+    # Two runs of one film can sit on different electrodes and both be right. A reader needs the holes of
+    # the earlier run to see which ones moved, so the results answer carries its film and placement.
+    film = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                      {"id": "s2", "param": "channels", "role": "stim", "x_um": 200, "y_um": 0}]}
+    body = {"template": "stim_response", "device": "sim-01", "culture": "SIM-01", "params": {"trials": 2},
+            "film": film}
+    first = submit(client, {**body, "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0}}).json()
+    assert wait(client, first["id"])["state"] == "COMPLETED"
+    second = submit(client, {**body, "placement": {"x_um": 600, "y_um": 400, "rotation_deg": 0}}).json()
+    assert wait(client, second["id"])["state"] == "COMPLETED"
+    seen = client.get(f"/api/v1/jobs/{second['id']}/results").json()
+    assert seen["previous"]["id"] == first["id"]
+    assert [h["id"] for h in seen["previous"]["film"]["holes"]] == ["s1", "s2"]
+    mine = {s["id"]: s["channel"] for s in seen["job"]["placement"]["sites"]}
+    theirs = {s["id"]: s["channel"] for s in seen["previous"]["placement"]["sites"]}
+    assert mine != theirs, "the film was laid a pitch along, so the holes sat on other electrodes"
+
+
+def test_a_film_with_no_placement_at_all_is_refused(client):
+    # An omitted placement was read as the array's own origin, which is a corner: the run stimulated
+    # whatever happened to sit there. It is refused like an empty one.
+    film = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0}]}
+    r = submit(client, {"template": "stim_response", "device": "sim-01", "culture": "SIM-01",
+                        "params": {"trials": 2}, "film": film})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+    assert "where it sits" in r.json()["detail"]["message"]

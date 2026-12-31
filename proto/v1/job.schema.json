@@ -77,6 +77,34 @@
       "default": null,
       "description": "only with `study`, and only to repeat a run of an arm already given",
       "title": "Arm"
+    },
+    "film": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "the holes of a film, in place of channel numbers: the server works out which electrode each hole sits on from the device's own coordinates",
+      "title": "Film"
+    },
+    "placement": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "where the film was laid: position in micrometres, angle, holes moved on their own, and the sites a client worked out, which the server checks against its own",
+      "title": "Placement"
     }
   },
   "required": [

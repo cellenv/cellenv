@@ -54,7 +54,7 @@ export function Terms() {
   return (
     <>
       <div className="head">
-        <div><h1>{t('온톨로지', 'Ontology')}</h1>
+        <div><h1 className="in-bar">{t('온톨로지', 'Ontology')}</h1>
           <p className="muted">{rings ? t('배양체의 실행 이력을 나이테 형태로 표시합니다. 안쪽일수록 오래된 실행입니다. 고리를 선택하면 해당 실행이 열립니다.', 'The runs of a culture, drawn like tree rings with the oldest in the middle. Select a ring to open that run.')
             : t('실행 1건을 세포 형태로 표시합니다. 세포막은 안전 한도, 점은 템플릿이 요청한 펄스입니다. 이름을 선택하면 정의와 관계를 확인할 수 있습니다.', 'One run, drawn as a cell. The membrane is the safety limits and the dots are the pulses the template asked for. Select a name for its meaning and relations.')}</p></div>
         {rings ? <label className="field" style={{ minWidth: 0, maxWidth: '100%' }}>{t('배양체', 'Culture')}

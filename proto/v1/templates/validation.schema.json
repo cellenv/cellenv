@@ -107,6 +107,20 @@
         "title": "Position Um",
         "type": "number"
       },
+      "placement": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "where the film sat, as the server worked it out: every hole, the electrode it was matched to, and how far off",
+        "title": "Placement"
+      },
       "confirmed_by": {
         "anyOf": [
           {

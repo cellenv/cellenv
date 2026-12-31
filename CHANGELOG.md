@@ -4,7 +4,137 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+### Devices
+
+- **A film in place of channel numbers.** A run can be submitted with a film -- holes at positions in
+  micrometres -- and the server works out which electrode each hole sits on from the device's own
+  coordinates, records the distance for every hole, and fills the template's channel parameters in the
+  film's own order. The same plan then runs on arrays that number their channels differently.
+  `cellenv.film` holds the calculation, so the console draws what the server decides with.
+- **A film is refused rather than quietly moved.** Two holes on one electrode, a film whose holes the
+  template has no parameter for or more holes than it accepts, a submission that carries a film and channel
+  numbers both, or a client whose own placement names other electrodes: all answered with
+  `PLACEMENT_INVALID` and the holes at fault. A device that does not say where its electrodes are takes no
+  film.
+- **Every filmed run is held to the placement limit.** A validation measures the film it was run with,
+  which says nothing about the next film, so each submission is refused if one of its own holes sits
+  further than `CELLENV_FILM_ERROR_UM` (75 µm by default) from the electrode it lands on. `0` turns the
+  check off and leaves the distances on the record.
+- **A rewired rig stops a filmed run.** The film, the placement and the array it was worked out against are
+  written with the run; if the electrodes move while it waits, it fails at assignment with `ARRAY_CHANGED`
+  and nothing is delivered. Runs submitted with channel numbers are unaffected.
+- **Validation item 2 measures.** The placement item of a validation holds every hole's distance against its
+  limit (75 µm by default), names the holes that sat further out, and writes them into `validation.json`.
+  A validation stimulates one electrode, and a film of one hole fills that single channel, so a check can be
+  run with a film like any other run. A run that carries no film still cannot gate a submission.
+- **A check cannot grade its own placement.** Where a film sat is worked out by the server from the device's
+  own coordinates; a submission that states its own `placement` is refused, so item 2 is a measurement and
+  not a repetition of what the run was told. A preflight now answers the matched electrodes and distances as
+  well, so a screen shows what a submission would land on before anything is submitted.
+- **A placement says where the film sits.** A film submitted with no placement at all, with an empty one,
+  or with only one of the two coordinates, is refused: an empty one was read as the array's own origin, which is a corner, so the run stimulated
+  whatever happened to sit there. A position written as `true` is refused too, rather than read as one
+  micrometre, and two holes in one spot are refused while the film is being written rather than at the
+  first attempt to lay it.
+- **A placement without a film is refused.** It measures nothing, and would be written with the run all the
+  same and read later as where the holes sat; channel 0 named beside a film is refused like any other
+  channel; and a saved run's placement can be sent straight back, which is how a filmed run is repeated.
+- **A hole's purpose is checked against the parameter it fills.** A template says what each of its channel
+  parameters is for (`channel_params` on `Template.info()`, with each parameter's role and how many channels
+  it takes), so an observation hole dropped into the stimulated parameter is refused rather than quietly
+  stimulating where the plan said to listen.
+
+### Console
+
+- **The console is laid out as a lab.** Five rooms take the place of the sidebar: the library (studies,
+  ontology), the prep room (workbench, templates), the safety gate (policy), the incubator (cultures and
+  devices) and the archive (runs, audit log). The first screen is the floor plan with every room at work;
+  entering one makes it large and leaves the others as its walls. Every address is the same as before.
+- **The corridor says where the experiment is.** A line through the rooms shows the run in progress, or the
+  one that ended in the last ten minutes: waiting, on the device, rejected and at which check, or stored.
+- **A device is drawn from what it sends.** The incubator shows every device with its electrodes at their own
+  positions, where each fact came from, and what was not provided. It warns when the lab policy blocks
+  channels that the array does not have.
+- **Buttons, cards, tables, badges and forms are one set**, and the safety policy screen explains the three
+  checks a stimulus passes.
+- **Every window of a run is reported as it happens, and drawn three ways against one clock.** A run now
+  says, for each recording it takes, what each electrode saw, how long the device took to answer beyond the
+  recording itself, and whether a pulse was delivered since the window before. The run screen draws the
+  electrodes, the window totals and the round trip on the same time axis, so a slow answer and a quiet
+  electrode line up by eye instead of being compared across three pictures with three scales. A device that
+  answers with no wait says so rather than drawing an empty picture. A check takes hundreds of
+  one-millisecond observations to measure its round trip and reports its own summary instead.
+- **A film can be laid on the array by hand.** The experiment screen offers a film in place of channel
+  numbers: the holes are drawn over the device's own electrodes, dragged or moved with the arrow keys (a
+  quarter of a pitch, or a whole one with Shift) and turned with the bracket keys, with a hole picked out
+  to be moved on its own. A table says which electrode each hole landed on and how far off it was, holes
+  that clash or that sit beyond the limit are said rather than snapped, and a button moves the film onto
+  the electrodes it is nearest -- pressed by a person, never by the screen. A device that does not say
+  where its electrodes are says so and asks for channel numbers.
+- **The five stages of an experiment.** Setting up, the safety check, waiting, running and the result are
+  drawn on the experiment, run and results screens with the current one marked and one line saying what to
+  do next. Which stage a screen is on comes from the run's own state, so a reload shows the same stage and
+  two screens of one run never disagree.
+- **A film can be laid on a check.** The film section is about the template's channel parameters rather
+  than only the ones a grid can draw, so a validation -- which stimulates a single electrode -- is placed
+  with a film of one hole like any other run. A film also belongs to the template it was drawn for and is
+  dropped when the template changes, instead of leaving holes that fill parameters the new one does not
+  have.
+- **A hole is moved in the directions of the array.** A step is turned back by the film's angle before it
+  is taken, so pressing right moves a hole right on a film sitting at any angle; and a hole that is picked
+  out is the thing a drag moves, rather than the film sliding out from under it.
+- **A film starts over the middle of the array**, on the electrode nearest its centre, instead of at the
+  origin -- which is channel 0 on a grid, blocked by many policies, and a whole pitch off the corner of an
+  array whose corner has no electrode.
+- **The placement limit comes from the gateway** (`film_error_um`, now on `/environment`), so a film the
+  screen calls fine is a film the server accepts; and no button offers to rewrite channel numbers a film
+  decides, because dropping a hole would leave the rest where the policy refused them.
+- **"Reuse these settings" brings the film.** A filmed run is repeated with its film and where it sat,
+  rather than with the channel numbers it happened to land on.
+- **A result says where the film sat.** A filmed run shows each hole, what it fills, what it is for, the
+  electrode it got and how far off it was, and the combination they make. Where the run before it on the
+  same culture used the same film, the electrode each hole had then stands beside it and the holes that
+  moved are named: two runs of one film land on different channels when the array is another one or the
+  film was laid elsewhere, and both are right. A different film is said in words rather than compared.
+- **A run under a filmed study is written at the workbench.** A study that registered a film offers a way
+  into the workbench with the study loaded -- the template and its fixed values locked, the film on the
+  board -- because where the film sits is the one thing such a run decides and a study card has no array
+  to lay it on. The server assigns the arm as it always did.
+- **A run under a study cannot be written into a deviation.** No value of such a run is typed over or
+  dragged in the allowed-range picture: each field says who decided it -- the study, the arm the server
+  will assign, or the template -- because the gateway refuses a run that departs from the registration in
+  any value, registered or left out. The film moves and turns as a whole, because a hole moved on its own
+  is a deviation too. What the gateway refuses, the screen no longer offers -- the safety panel's one-click
+  fixes included, because a study registered above a limit is answered by registering another one and not
+  by typing over what it fixed; and leaving the study for an ordinary experiment gives the fields back.
+- **Smaller things.** A new hole takes the role of the parameter it fills; a hole added after another was
+  removed gets a name that is free; the hole table scrolls at phone width; a hole that listens is drawn as
+  a dashed outline and one dragged past the edge of the array is held at the edge rather than drawn outside
+  the board; changing the template drops the placement carried in from the run that was opened; and the
+  line under the submit button says a request was refused instead of saying the check is still running.
+
+### Studies
+
+- **A study registers a film instead of channel numbers.** What is fixed is the holes -- what each one is
+  for and where it sits in micrometres -- so the same registered protocol runs on a device whose array is
+  numbered differently, which a study registered with channel numbers cannot. Each run records where its
+  film was laid and which electrode every hole landed on. Moving or turning the whole film is not a
+  deviation even though the numbers come out different, because the geometry of the experiment is
+  unchanged; moving one hole away from the rest is, and is refused with `STUDY_MISMATCH`, as is submitting
+  another film, or any film at all under a study that registered numbers. A study registered before films
+  existed keeps the digest it was registered with and compares channel numbers as it always did.
+- **A study's film is read when it is registered.** A study cannot be edited once registered, so a film
+  that cannot be read, that fills a parameter the template does not have, that stimulates one the template
+  listens to, or that has more holes than a parameter takes is refused at registration rather than at every
+  run under it. A run under a filmed study says where the film sits or is refused with
+  `PLACEMENT_REQUIRED`; a hole recorded as moved by nothing is not a deviation; and moved holes sent as a
+  list are a refusal rather than a server error.
+
 ### Documentation
+
+- **The readme says what the console is now**, with the floor plan, the film and the windows reported while
+  a run is going, and the console pictures taken again from a server on the demo lab, which now contains
+  two runs of one film laid a pitch apart.
 
 - **A DOI to cite.** Zenodo archives each GitHub release from 1.0.0 on. The READMEs, `ATTRIBUTION.md`, `CITATION.cff` and
   `codemeta.json` give the DOI that stands for every version, [10.5281/zenodo.25771076](https://doi.org/10.5281/zenodo.25771076); 1.0.0 itself is

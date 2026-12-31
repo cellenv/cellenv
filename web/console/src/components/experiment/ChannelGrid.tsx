@@ -66,7 +66,7 @@ export function ChannelGrid({ selected, blocked, onChange, count = 64, max, arra
            style={{ aspectRatio: String(geom.aspect) }}>
         {geom.sites.map((s) => button(s.channel, {
           position: 'absolute', left: `${s.x * 100}%`, top: `${s.y * 100}%`,
-          width: `${geom.dot * 100}%`, aspectRatio: '1', transform: 'translate(-50%,-50%)',
+          width: `${geom.dot * 150}%`, aspectRatio: '1', transform: 'translate(-50%,-50%)',
         }))}
       </div>
       <p className="muted small" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>

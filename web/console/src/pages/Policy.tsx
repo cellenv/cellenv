@@ -67,8 +67,16 @@ export function Policy() {
 
   return (
     <>
-      <div className="head"><div><h1>{t('안전 정책', 'Safety policy')}</h1>
+      <div className="head"><div><h1 className="in-bar">{t('안전 정책', 'Safety policy')}</h1>
         <p className="muted">{t('장비, 연구실, 프로젝트, 템플릿의 한도 중 가장 엄격한 값을 적용합니다. 한도를 변경하려면 제안 후 다른 사용자의 승인이 필요합니다.', 'Device, lab, project and template limits stack and the strictest value wins. To change one, propose it; it applies once someone else approves it.')}</p></div></div>
+      <section className="card" aria-label={t('검사 순서', 'Order of the checks')}>
+        <h2>{t('3단계 안전 검사', 'Checked three times')}</h2>
+        <ol className="checks3">
+          <li><b>{t('제출 검사', 'On submission')}</b>{t('서버가 전체 자극 계획을 검사합니다. 한도를 초과하면 대기열에 등록되지 않습니다.', 'The server checks the whole stimulation plan. A run over a limit never joins the queue.')}</li>
+          <li><b>{t('장비 검사', 'At the device')}</b>{t('장비 한도를 함께 적용해 다시 검사합니다. 서버는 장비 한도를 완화할 수 없습니다.', 'Checked again with the limits of the device, which the server cannot loosen.')}</li>
+          <li><b>{t('펄스별 검사', 'Every pulse')}</b>{t('실행 중 모든 펄스를 검사합니다. 거부된 펄스는 장비에 전달되지 않습니다.', 'Every pulse is checked during the run. A denied one is not delivered.')}</li>
+        </ol>
+      </section>
       {pending.map((p) => <Pending key={p.id} id={p.id} onDone={pol.reload} />)}
       <section className="card stack">
         <div className="row between">

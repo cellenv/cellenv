@@ -1,10 +1,12 @@
 import { Link, useParams } from 'react-router'
 import { api, download } from '../api/client'
+import type { Job, Results } from '../api/types'
 import { useApi } from '../api/useApi'
 import { bytes, num, short, time } from '../app/format'
 import { layerDetail, useLayerName } from '../app/text'
 import { Heatmap } from '../components/charts/Heatmap'
 import { Series } from '../components/charts/Series'
+import { Stages } from '../components/experiment/Stages'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { ChainStatus } from '../components/safety/ChainStatus'
 import { STAGE, VALIDATION_ITEM, VERDICT, t, templateName } from '../i18n'
@@ -13,6 +15,55 @@ const KPI: Record<string, string> = {
   response_probability: t('반응 확률', 'Response probability'), mean_evoked_spikes_per_trial: t('반복당 유발 스파이크', 'Evoked spikes per trial'), trials: t('반복 횟수', 'Trials'), mean_spikes_per_input: t('입력당 스파이크', 'Spikes per input'),
   feature_spread: t('특징 값 분산도', 'Feature spread'), mean_rate_hz: t('평균 발화 빈도 (Hz)', 'Mean rate (Hz)'), active_channels: t('활동한 채널 수', 'Active channels'), total_spikes: t('총 스파이크', 'Total spikes'),
   pulses: t('펄스 수', 'Pulses'), at_or_above_target: t('목표 달성 비율', 'At or above target'), mean_sense_spikes_per_window: t('관찰 시간당 감지 스파이크', 'Sense spikes per window'),
+}
+
+/** What each hole of a film landed on, this run beside the one before it.
+ *
+ *  A film is registered as holes, so two runs of the same film can sit on different electrodes -- another
+ *  array, or the film moved on this one -- and both be right. What a reader of the result needs is which
+ *  electrode each hole actually got, and whether that is the same combination as last time: a comparison
+ *  of channel numbers alone says two runs differ when they do not, and says nothing when they do.
+ */
+function FilmRecord({ job, previous }: { job: Job; previous: Results['previous'] }) {
+  const film = job.film, spot = job.placement
+  if (!film?.holes?.length) return null
+  const mine = new Map((spot?.sites ?? []).map((s) => [s.id, s]))
+  const sameFilm = previous?.film?.holes?.length === film.holes.length
+    && previous.film.holes.every((h, i) => h.id === film.holes[i].id && h.param === film.holes[i].param
+                                           && h.x_um === film.holes[i].x_um && h.y_um === film.holes[i].y_um)
+  const theirs = new Map((sameFilm ? previous?.placement?.sites ?? [] : []).map((s) => [s.id, s]))
+  const moved = film.holes.filter((h) => theirs.has(h.id) && theirs.get(h.id)!.channel !== mine.get(h.id)?.channel)
+  const combination = film.holes.map((h) => mine.get(h.id)?.channel).join(', ')
+  return (
+    <section className="card stack filmrecord">
+      <h2 style={{ margin: 0 }}>{t('필름이 앉은 자리', 'Where the film sat')}</h2>
+      <div className="scroll"><table>
+        <thead><tr><th>{t('구멍', 'Hole')}</th><th>{t('채우는 값', 'Fills')}</th><th>{t('용도', 'For')}</th>
+          <th>{t('이 실행의 채널', 'Channel this run')}</th><th>{t('어긋난 거리', 'Off by')}</th>
+          {theirs.size > 0 && <th>{t('이전 실행의 채널', 'Channel last run')}</th>}</tr></thead>
+        <tbody>{film.holes.map((h) => {
+          const m = mine.get(h.id), o = theirs.get(h.id)
+          return (
+            <tr key={h.id}>
+              <td className="nowrap">{h.id}</td><td className="small mono">{h.param}</td>
+              <td className="small">{h.role === 'stim' ? t('자극', 'Stimulate') : t('관찰', 'Observe')}</td>
+              <td className="mono">{m ? m.channel : '—'}</td>
+              <td className="small">{m ? `${num(m.error_um, 1)} µm` : '—'}</td>
+              {theirs.size > 0 && <td className="mono">{o ? o.channel : '—'}
+                {o && m && o.channel !== m.channel && <span className="small muted">{t(' 옮겨 앉음', ' moved')}</span>}</td>}
+            </tr>)
+        })}</tbody></table></div>
+      <div className="small muted">{t(`채널 조합: ${combination}`, `The combination: ${combination}`)}
+        {spot && ` · ${t(`필름 위치 (${num(spot.x_um, 1)}, ${num(spot.y_um, 1)}) µm, ${num(spot.rotation_deg, 1)}° 회전`,
+                         `laid at (${num(spot.x_um, 1)}, ${num(spot.y_um, 1)}) µm, turned ${num(spot.rotation_deg, 1)}°`)}`}</div>
+      {previous && !sameFilm && <div className="small muted">{t('이전 실행은 다른 필름이어서 구멍끼리 비교하지 않았습니다.',
+        'The previous run used another film, so the holes are not compared.')}</div>}
+      {theirs.size > 0 && (moved.length === 0
+        ? <div className="note small">{t('이전 실행과 같은 전극 조합입니다.', 'The same electrodes as the previous run.')}</div>
+        : <div className="note small">{t(`이전 실행과 다른 전극에 앉은 구멍: ${moved.map((h) => h.id).join(', ')}. 같은 필름이므로 배열이 다르거나 필름을 옮긴 것입니다.`,
+            `Holes that sat on another electrode than last run: ${moved.map((h) => h.id).join(', ')}. The film is the same, so either the array is or the film was moved.`)}</div>)}
+    </section>
+  )
 }
 
 /** One line about what a validation item measured, from the numbers it recorded. */
@@ -90,6 +141,8 @@ export function Results() {
   return (
     <>
       <div className="crumb"><Link to="/jobs">{t('실행 기록', 'Runs')}</Link> / <Link to={`/jobs/${j.id}`}>{j.id}</Link> / {t('결과', 'Results')}</div>
+      <Stages at="result" next={{ text: t('같은 설정으로 다시 돌리거나, 결과를 내보낼 수 있습니다.', 'Run it again with the same settings, or export the result.'),
+                                  to: `/compose?from=${j.id}`, label: t('같은 설정으로 새 실험', 'Reuse these settings') }} />
       <div className="head">
         <div><h1 className="row">{t('결과', 'Results')} · {templateName(j.template)} <StatusBadge s={j.state} /> <SimulatedTag on={j.simulated} /></h1>
           <p className="muted">{j.device_name} · {j.culture_label} · {time(j.started_at)} ~ {time(j.ended_at)}</p></div>
@@ -102,6 +155,7 @@ export function Results() {
       </div>
       {j.simulated && <div className="note">{t('시뮬레이터 데이터입니다. 실제 배양체 결과와 함께 사용하지 마세요. 다운로드한 파일 이름에도 SIMULATED가 표시됩니다.', 'Simulator data. Do not mix it with results from real cultures. Downloaded file names carry SIMULATED too.')}</div>}
       {r.summary?.spec === 'cellenv-validation/1' && <ValidationRecord summary={r.summary} />}
+      <FilmRecord job={j} previous={r.previous} />
       <div className="kpis">
         {kpis.map(([k, v]) => (
           <div key={k} className="card kpi"><div className="l">{KPI[k]}</div><div className="v">{num(v)}</div>

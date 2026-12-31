@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from cellenv import Cancelled, Envelope, JobState, LocalRunner, RunContext, Template, TemplateConfig, load_backend
+from cellenv import Cancelled, Envelope, JobState, LocalRunner, Pulse, RunContext, Template, TemplateConfig, load_backend
 from cellenv.envelope import Guard
 from cellenv.template import firing_stats
 from cellenv.templates import REGISTRY
@@ -132,3 +132,56 @@ def test_a_bound_of_zero_or_less_is_refused(tmp_path):
             LocalRunner(load_backend("sim"), out_root=str(tmp_path), max_stop_s=bad)
         with pytest.raises(ValueError, match="max_stop_s"):
             RunContext(counting_device([]), TemplateConfig(), Guard(Envelope(), "cul", 1.0), max_stop_s=bad)
+
+
+# ---------------- every window is reported as it happens ----------------
+def _seen(**kw):
+    """A context that keeps the events it emitted, and the list they went to as they happened."""
+    out: list[dict] = []
+    ctx = RunContext(counting_device([]), TemplateConfig(), Guard(Envelope(), "cul", 1.0),
+                     on_event=out.append, max_stop_s=60, **kw)
+    return ctx, out
+
+
+def test_a_window_is_reported_with_the_spikes_each_electrode_saw():
+    ctx, out = _seen()
+    window = ctx.observe(0.2)
+    events = [e for e in out if e["kind"] == "window"]
+    assert len(events) == 1
+    ev = events[0]
+    assert ev["n"] == 1 and ev["start_s"] == round(window.start_s, 6) and ev["end_s"] == round(window.end_s, 6)
+    assert ev["counts"] == [int(c) for c in window.counts]
+    assert ev["spikes"] == sum(ev["counts"])
+    assert ev["stimulated"] is False
+    assert ev["round_trip_ms"] >= 0            # what the call cost beyond the recording, never negative
+
+
+def test_the_windows_are_numbered_in_the_order_they_were_taken():
+    ctx, out = _seen()
+    for _ in range(3):
+        ctx.observe(0.05)
+    assert [e["n"] for e in out if e["kind"] == "window"] == [1, 2, 3]
+
+
+def test_a_window_says_whether_a_pulse_was_delivered_in_it():
+    ctx, out = _seen()
+    ctx.observe(0.05)
+    ctx.stim([0], Pulse(width_us=200, amplitude_ua=1.0))
+    ctx.observe(0.05)
+    ctx.observe(0.05)
+    assert [e["stimulated"] for e in out if e["kind"] == "window"] == [False, True, False]
+
+
+def test_a_sliced_recording_is_still_one_window():
+    """A stop is seen every max_stop_s, which is how the recording is taken, not what it is."""
+    out: list[dict] = []
+    ctx = RunContext(counting_device([]), TemplateConfig(), Guard(Envelope(), "cul", 1.0),
+                     on_event=out.append, max_stop_s=0.1)
+    ctx.observe(0.5)
+    assert len([e for e in out if e["kind"] == "window"]) == 1
+
+
+def test_a_check_reports_no_windows_because_its_observations_are_a_measurement():
+    ctx, out = _seen(windows=False)
+    ctx.observe(0.001)
+    assert [e for e in out if e["kind"] == "window"] == []

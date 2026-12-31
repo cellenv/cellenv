@@ -58,7 +58,7 @@ def _entries(language: str) -> dict[str, str]:
 
 def _nav_labels(language: str) -> set[str]:
     """What the console calls its own pages, as the navigation spells them."""
-    text = (ROOT / "web/console/src/app/Layout.tsx").read_text()
+    text = (ROOT / "web/console/src/components/plan/names.ts").read_text()
     pairs = re.findall(r"t\('([^']+)', '([^']+)'\)", text)
     return {ko if language == "ko" else en for ko, en in pairs}
 

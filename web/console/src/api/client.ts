@@ -68,11 +68,16 @@ const qs = (p: Record<string, string | number | undefined | null>) => {
   return out ? `?${out}` : ''
 }
 
-export interface JobRequest { template: string; params?: Record<string, unknown>; device?: string; culture?: string; project?: string; study?: string; arm?: string }
+export interface JobRequest { template: string; params?: Record<string, unknown>; device?: string; culture?: string; project?: string; study?: string; arm?: string
+  /** In place of channel numbers: the holes of a film, and where it was laid on the array. */
+  film?: { holes: { id: string; param: string; role: string; x_um: number; y_um: number }[] }
+  placement?: { x_um: number; y_um: number; rotation_deg: number; moved?: Record<string, { dx_um: number; dy_um: number }>
+    sites?: { id: string; channel: number; error_um: number }[] } }
 export interface StudyRequest {
   title: string; question: string; hypothesis: string; template: string
   params: Record<string, unknown>; arms: { name: string; params: Record<string, unknown>; planned_n: number }[]
   control?: string | null; notes?: string | null
+  film?: { holes: { id: string; param: string; role: string; x_um: number; y_um: number }[] } | null
   approval?: { authority: string; protocol_id: string; approved_on: string; expires_on: string | null; scope_note: string | null } | null
 }
 
@@ -84,6 +89,7 @@ export const api = {
   overview: () => request<Overview>('/overview'),
   terms: () => (vocabulary ??= request<Vocabulary>('/terms').catch((e) => { vocabulary = null; throw e })),
   templates: () => request<TemplateInfo[]>('/templates'),
+  environment: () => request<{ film_error_um?: number; max_stop_s?: number }>('/environment'),
   template: (id: string) => request<TemplateInfo>(`/templates/${id}`),
   devices: () => request<Device[]>('/devices'),
   addDevice: (name: string, kind: string) => post<Device & { token: string }>('/devices', { name, kind }),

@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field, model_validator
@@ -35,6 +35,7 @@ class ActivityClampConfig(TemplateConfig):
 class ActivityClamp(Template[ActivityClampConfig]):
     """Closed loop: stimulate whenever activity on the sense channels drops below a target, to hold it there."""
     id = "activity_clamp"
+    channel_roles: ClassVar[dict[str, str]] = {"channels": "stim", "sense_channels": "observe"}
     title = "Activity clamp"
     Config = ActivityClampConfig
     envelope = Envelope(max_amplitude_ua=3.0, max_width_us=400, max_charge_per_run_nc=5_000.0)

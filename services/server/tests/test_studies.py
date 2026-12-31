@@ -416,3 +416,151 @@ def test_a_run_that_turns_out_to_be_a_replay_leaves_the_study(client, monkeypatc
     assert arms["control"]["completed"] == 0
     denied = client.get("/api/v1/audit", params={"decision": "deny"}).json()["items"]
     assert any(e["code"] == "REPLAY_DEVICE" for e in denied)
+
+
+# ---------------- a study that registers a film instead of channel numbers ----------------
+FILM = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                  {"id": "s2", "param": "channels", "role": "stim", "x_um": 200, "y_um": 0}]}
+FILMED = {**PREREG, "params": {k: v for k, v in PREREG["params"].items() if k != "channels"}, "film": FILM}
+
+
+def filmed_run(client, sid, **over):
+    return submit(client, {"study": sid, "template": "stim_response", "device": "sim-01", "culture": "SIM-01",
+                           "placement": {"x_um": 400, "y_um": 400, "rotation_deg": 0}, **over})
+
+
+def test_a_study_registers_a_film_so_the_plan_runs_on_another_array(client):
+    sid = register(client, **FILMED).json()["id"]
+    job = filmed_run(client, sid).json()
+    assert job["params"]["channels"] == [18, 19]        # the holes decided them, not the registration
+    assert [h["id"] for h in job["film"]["holes"]] == ["s1", "s2"]
+    assert job["study_id"] == sid
+
+
+def test_the_whole_film_may_be_moved_and_turned_because_the_geometry_is_the_same(client):
+    sid = register(client, **FILMED).json()["id"]
+    one = filmed_run(client, sid, placement={"x_um": 400, "y_um": 400, "rotation_deg": 0}).json()
+    two = filmed_run(client, sid, placement={"x_um": 800, "y_um": 600, "rotation_deg": 90}).json()
+    assert one["params"]["channels"] != two["params"]["channels"]     # other electrodes
+    assert two["state"] != "REJECTED"                                 # and no deviation
+
+
+def test_moving_one_hole_away_from_the_rest_is_a_deviation(client):
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, placement={"x_um": 400, "y_um": 400, "rotation_deg": 0,
+                                           "moved": {"s2": {"dx_um": 200, "dy_um": 0}}})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "STUDY_MISMATCH"
+    assert "s2" in r.json()["detail"]["message"]
+
+
+def test_another_film_is_a_deviation(client):
+    sid = register(client, **FILMED).json()["id"]
+    other = {"holes": [{**FILM["holes"][0]}, {**FILM["holes"][1], "x_um": 400}]}
+    r = filmed_run(client, sid, film=other)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "STUDY_MISMATCH"
+
+
+def test_the_same_film_submitted_again_is_not_a_deviation(client):
+    sid = register(client, **FILMED).json()["id"]
+    assert filmed_run(client, sid, film=FILM).status_code == 202
+
+
+def test_a_study_registered_with_channel_numbers_takes_no_film(client):
+    sid = register(client).json()["id"]
+    r = filmed_run(client, sid, film=FILM)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "STUDY_MISMATCH"
+    assert "not a film" in r.json()["detail"]["message"]
+
+
+def test_a_film_is_part_of_what_the_digest_fixes(client):
+    plain = register(client).json()
+    filmed = register(client, **FILMED).json()
+    assert plain["digest"] != filmed["digest"]
+
+
+def test_a_run_under_a_filmed_study_says_where_the_film_sits(client):
+    # Without a placement the film would be laid at the array's origin, which is a corner: the run would
+    # stimulate electrodes nobody chose. The study asks for the placement instead of guessing one.
+    sid = register(client, **FILMED).json()["id"]
+    r = submit(client, {"study": sid, "template": "stim_response", "device": "sim-01", "culture": "SIM-01"})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_REQUIRED"
+    assert "where the film sits" in r.json()["detail"]["message"]
+
+
+def test_a_hole_moved_by_nothing_is_not_a_deviation(client):
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, placement={"x_um": 400, "y_um": 400, "rotation_deg": 0,
+                                           "moved": {"s2": {"dx_um": 0, "dy_um": 0}}})
+    assert r.status_code == 202
+
+
+def test_a_film_whose_hole_has_no_position_is_refused_at_registration(client):
+    # A study cannot be edited once registered, so a film that cannot be read has to be caught here.
+    bad = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": "left", "y_um": 0}]}
+    r = register(client, **{**FILMED, "film": bad})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "SPEC_INVALID"
+    assert "position in micrometres" in r.json()["detail"]["message"]
+
+
+def test_a_film_that_fills_a_parameter_the_template_does_not_have_is_refused(client):
+    bad = {"holes": [{"id": "s1", "param": "pressure", "role": "stim", "x_um": 0, "y_um": 0}]}
+    r = register(client, **{**FILMED, "film": bad})
+    assert r.status_code == 422
+    assert "no parameter called pressure" in r.json()["detail"]["message"]
+
+
+def test_a_study_with_an_unreadable_film_still_compares_rather_than_failing(client):
+    # Registered before films were read at registration. Reading two studies as the same thing must not
+    # raise, so an old row stays answerable instead of becoming a server error.
+    from cellenv_server.services.studies import _holes
+    assert _holes({"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": "left", "y_um": 0}]}) \
+        == _holes({"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": "left", "y_um": 0}]})
+
+
+def test_a_study_shows_the_film_it_registered(client):
+    # The console needs it to say what the study fixed; without it a filmed study looks like one with no
+    # channels registered at all.
+    sid = register(client, **FILMED).json()["id"]
+    seen = client.get(f"/api/v1/studies/{sid}").json()
+    assert [h["id"] for h in seen["film"]["holes"]] == ["s1", "s2"]
+    assert client.get("/api/v1/studies").json()[0]["film"]["holes"][0]["param"] == "channels"
+
+
+def test_a_placement_that_is_a_list_of_moved_holes_is_a_refusal_not_a_server_error(client):
+    # `moved` is read here, before the placement itself is read, so what it is keyed by has to be checked
+    # here too: a list where a map belongs was an error with no answer in it.
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, placement={"x_um": 400, "y_um": 400, "rotation_deg": 0, "moved": ["s2"]})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_INVALID"
+
+
+def test_a_run_with_an_empty_placement_is_refused_rather_than_laid_in_the_corner(client):
+    # An empty object once passed as a placement and put the film on the array's own origin, a corner.
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, placement={})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "PLACEMENT_REQUIRED"
+
+
+def test_a_film_that_no_run_could_use_is_refused_at_registration(client):
+    # A study cannot be edited, so a film whose holes stimulate a parameter the template listens to, or
+    # which puts two holes in one spot, is refused while it is being registered rather than at every run.
+    wrong = {"holes": [{"id": "s1", "param": "channels", "role": "observe", "x_um": 0, "y_um": 0}]}
+    r = register(client, **{**FILMED, "film": wrong})
+    assert r.status_code == 422 and "film:" in str(r.json()["detail"])
+    stacked = {"holes": [{"id": "s1", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0},
+                         {"id": "s2", "param": "channels", "role": "stim", "x_um": 0, "y_um": 0}]}
+    r = register(client, **{**FILMED, "film": stacked})
+    assert r.status_code == 422 and "film:" in str(r.json()["detail"])
+
+
+def test_a_run_under_a_filmed_study_keeps_the_values_the_study_fixed(client):
+    # The console locks these fields; the gateway is what makes the lock true.
+    sid = register(client, **FILMED).json()["id"]
+    r = filmed_run(client, sid, params={**FILMED["params"], "trials": 3})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "STUDY_MISMATCH"

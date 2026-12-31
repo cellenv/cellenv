@@ -30,6 +30,8 @@ from pydantic import ValidationError
 from cellenv import JobState, LocalRunner, load_backend, recover_run
 from cellenv import layout as layouts
 from cellenv.crate import PackageError, export_crate
+from cellenv.device import Electrode
+from cellenv.film import FilmError, differences, fill, film_from_dict, place, placement_from_dict
 from cellenv.templates import REGISTRY
 from cellenv_envelope import CultureStore, Policy, evaluate, unknown_key, verify_chain
 from cellenv_envelope.audit import is_signed
@@ -181,6 +183,54 @@ class EventBus:
             pass
 
 
+def shape_of(spec: dict) -> tuple[dict | None, bool]:
+    """The array part of a property's schema, and whether it takes a single channel instead."""
+    shape = spec if spec.get("type") == "array" else next(
+        (a for a in spec.get("anyOf", []) if a.get("type") == "array"), None)
+    one = (spec.get("type") == "integer") or any(a.get("type") == "integer" for a in spec.get("anyOf", []))
+    return shape, one and shape is None
+
+
+def film_fits(template: str, film) -> None:
+    """Whether this template has the parameters the film's holes fill, and whether they take channels.
+
+    A film written for one template and submitted against another would otherwise be filled into a
+    parameter that does not exist, and refused a step later as a schema error that says nothing about
+    the holes. The counts are the template's own: a film with more holes than `channels` accepts is
+    refused here, naming them, rather than at the end of a long form.
+    """
+    tpl = REGISTRY.get(template)
+    if tpl is None:
+        return
+    props = tpl.Config.model_json_schema().get("properties", {})
+    roles = {p["param"]: p["role"] for p in (tpl.info().get("channel_params") or [])}
+    for param in film.params:
+        spec = props.get(param)
+        holes = [h for h in film.holes if h.param == param]
+        ids = [h.id for h in holes]
+        if spec is None:
+            raise FilmError(f"template {template} has no {param}, which {len(ids)} of this film's holes fill", ids)
+        # A hole says what it is for and a parameter is either stimulated or listened to; the schema
+        # cannot tell them apart, so the template says which is which and a hole in the wrong one is
+        # refused rather than quietly stimulating where the plan said to listen.
+        want = roles.get(param)
+        wrong = [h.id for h in holes if want is not None and h.role != want]
+        if wrong:
+            said = "stimulated" if want == "stim" else "listened to"
+            raise FilmError(f"{param} is {said}, and {', '.join(wrong)} is not a {want} hole", wrong)
+        shape, one = shape_of(spec)
+        if one:
+            if len(ids) != 1:
+                raise FilmError(f"{param} takes one channel and this film has {len(ids)} holes for it", ids)
+            continue
+        if shape is None:
+            raise FilmError(f"{param} is not a list of channels, so holes cannot fill it", ids)
+        most = shape.get("maxItems")
+        if most is not None and len(ids) > int(most):
+            raise FilmError(f"{param} takes at most {int(most)} channels and this film has {len(ids)} holes "
+                            f"for it", ids)
+
+
 class Jobs:
     def __init__(self, settings: Settings, db: Database, audit: LabAudit, policies: Policies, inventory: Inventory,
                  studies: Studies | None = None):
@@ -228,8 +278,10 @@ class Jobs:
             errors = [str(e)]
         return tpl, cfg, device, culture, errors
 
-    def validate(self, req: dict) -> dict:
-        req = self._declared_for(req)       # so a preflight answers what a submission would
+    def validate(self, req: dict, filmed: bool = False) -> dict:
+        # So that a preflight answers what a submission would. `filmed` is for `submit`, which has to keep
+        # the film it worked out and so resolves it before calling this; a film is placed once per request.
+        req = self._declared_for(req) if filmed else self._filmed(self._measured_not_stated(self._declared_for(req)))
         tpl, cfg, device, culture, errors = self._resolve(req)
         project = req.get("project") or None
         try:
@@ -245,6 +297,10 @@ class Jobs:
             "layers": [{"kind": l.kind, "name": l.name, "digest": l.policy.digest} for l in layers],
             "spec_errors": errors,
         }
+        # A preflight of a filmed run answers where the holes landed, so a screen can show the electrodes and
+        # the distances before anything is submitted rather than drawing its own guess and hoping they agree.
+        if req.get("placement") is not None and req.get("film") is not None:
+            out["placement"] = req["placement"]
         if errors:
             out.update(allowed=False, denied=["SPEC_INVALID"], checks=[], estimate=None, budget=None, policy=None, fixes={})
             return out
@@ -388,7 +444,102 @@ class Jobs:
         except StudyError as e:
             self.studies.refused(study, str(e), e.code)
             raise JobError(e.status, str(e), {"code": e.code} if e.code else None) from None
-        return {**req, "template": plan["template"], "params": plan["params"]}, plan
+        # A study that registered a film gives the film as well: a run under it uses the holes that were
+        # registered, laid wherever the operator laid them on this device's own array.
+        out = {**req, "template": plan["template"], "params": plan["params"]}
+        if plan.get("film"):
+            out["film"] = plan["film"]
+        return out, plan
+
+    def _filmed(self, req: dict) -> dict:
+        """Turn a film into channels, or refuse: the holes decide which electrodes a run touches.
+
+        This runs before the parameters are checked against the template's schema and long before the
+        guard sees a pulse, because a filmed run has no channel numbers of its own until the array has been
+        read. Everything geometric is settled here, in one place: which electrode each hole sits on, how far
+        off it was, and the array that answer was worked out against, which is written with the run so that
+        a rig rewired next week cannot change what this run says it did.
+
+        A client works the same thing out to draw it. Where its answer differs from this one the submission
+        is refused rather than quietly admitted on other electrodes: the picture somebody approved and the
+        run that goes to the culture have to be the same experiment.
+        """
+        raw = req.get("film")
+        if raw is None:
+            # A placement without a film measures nothing. It would be written with the run all the same,
+            # and read later as where the holes sat, so it is refused rather than kept: a record of a
+            # position nobody worked out is worse than no record.
+            if req.get("placement") is not None:
+                raise JobError(422, "a placement says where a film sat, so it cannot be submitted without one; "
+                                    "submit the film too, or leave the placement out",
+                               {"code": "PLACEMENT_INVALID", "holes": []})
+            return req
+        device = self.inv.device(req.get("device") or "sim-01") or {}
+        array = array_at(device, self.sim)
+        try:
+            film = film_from_dict(raw)
+            if array is None:
+                raise FilmError(f"device {device.get('name') or req.get('device')} does not say where its electrodes "
+                                "are, so a film cannot be placed on it; submit the channels instead")
+            params = dict(req.get("params") or {})
+            # `is not None`, not truth: channel 0 is an electrode like any other, and a run that named it
+            # alongside a film would otherwise have been quietly moved to wherever the holes landed.
+            named = [p for p in film.params if params.get(p) is not None]
+            if named:
+                raise FilmError(f"this run carries a film and names {', '.join(named)} as well; a film says which "
+                                "electrodes to use, so the channels come from the holes")
+            film_fits(req.get("template") or "", film)
+            # Read last of the shape checks: a run that named channels beside its film, or whose film the
+            # template cannot take, is answered about that rather than about where the film sits.
+            spot = placement_from_dict(req.get("placement"), film)
+            sites = place(film, spot, [Electrode(int(e["channel"]), float(e["x_um"]), float(e["y_um"]))
+                                       for e in array["electrodes"]])
+            # A saved run's placement carries the array it was worked out against; sending it back is how a
+            # run is repeated, so the array is this server's own answer to give and is not compared.
+            mine = differences(sites, (req.get("placement") or {}).get("sites"))
+            if mine:
+                raise FilmError("the film was drawn on other electrodes than it lands on here: "
+                                + "; ".join(why for _, why in mine), [hid for hid, _ in mine if hid])
+            # A validation measures the film it was run with, which says nothing about the next film: a run
+            # whose holes sit further out than the lab allows is refused here, on its own distances, rather
+            # than admitted because some other film once passed on this device.
+            limit = float(self.s.film_error_um or 0.0)
+            far = [site.id for site in sites if limit and site.error_um > limit]
+            if far:
+                worst = max(site.error_um for site in sites)
+                raise FilmError(f"{', '.join(far)} sits further than {limit:g} um from the electrode it lands on "
+                                f"(worst {worst:g} um); move the film or the holes", far)
+        except FilmError as e:
+            raise JobError(422, str(e), {"code": "PLACEMENT_INVALID", "holes": list(e.holes)}) from None
+        spot_out = {**spot.as_dict(), "sites": [s.as_dict() for s in sites], "array": array}
+        tpl = REGISTRY.get(req.get("template") or "")
+        props = tpl.Config.model_json_schema().get("properties", {}) if tpl else {}
+        scalars = [p for p in film.params if shape_of(props.get(p, {}))[1]]
+        filled = fill(params, film, sites, scalars)
+        # A check that measures the film needs to be told where it sat; a template that does not take a
+        # placement is not given one, because an unknown parameter is a submission the schema refuses.
+        if "placement" in props:
+            filled["placement"] = {k: v for k, v in spot_out.items() if k != "array"}
+        return {**req, "params": filled, "film": film.as_dict(), "placement": spot_out}
+
+    def _measured_not_stated(self, req: dict) -> dict:
+        """A run never states what a check is supposed to measure.
+
+        `placement` is worked out by the server from the film and the device's own coordinates, and item 2
+        of a validation is nothing but those distances held against a limit. A submission that carries its
+        own `placement` would therefore grade itself: "every hole sat on its electrode" would be a claim in
+        `validation.json` that nobody measured. So a stated one is refused here, in the same way a stated
+        declaration is, and a filmed run gets the server's own a step later.
+        """
+        params = req.get("params") or {}
+        if params.get("placement") is None:
+            return req
+        tpl = REGISTRY.get(req.get("template") or "")
+        if tpl is None or "placement" not in tpl.Config.model_json_schema().get("properties", {}):
+            return req
+        raise JobError(422, "where a film sat is worked out by this server from the device's own coordinates, "
+                            "not stated by a submission; submit the film and the placement it was laid at",
+                       {"code": "PLACEMENT_INVALID", "holes": []})
 
     def _declared_for(self, req: dict) -> dict:
         """A validation is measured against what the lab declared, never against what a submission says.
@@ -581,8 +732,8 @@ class Jobs:
         if existing:
             return self.get(existing["id"])
         req, plan = self._under_study(req)
-        req = self._declared_for(req)
-        v = self.validate(req)
+        req = self._filmed(self._measured_not_stated(self._declared_for(req)))
+        v = self.validate(req, filmed=True)
         tpl = REGISTRY[v["template"]["id"]]
         layers = self.policies.layers(self.inv.device(v["device"]["id"]), v["project"], None)
         site = layers[0].policy
@@ -604,6 +755,7 @@ class Jobs:
                 bad = [c for c in v["checks"] if not c["ok"]]
                 error = "SAFETY_ENVELOPE: " + "; ".join(f"{c['code']}: {c['message']}" for c in bad)
         row = {"id": jid, "template": tpl.id, "template_version": tpl.version, "params": req.get("params") or {},
+               "film": req.get("film"), "placement": req.get("placement"),
                "study_id": plan["study"]["id"] if plan else None, "arm": plan["arm"] if plan else None,
                "device_id": v["device"]["id"], "culture_id": v["culture"]["id"], "project": v["project"],
                "state": "QUEUED" if allowed else "REJECTED", "code": code, "error": error,
@@ -773,6 +925,14 @@ class Jobs:
                 continue                                    # that agent cannot run this template version yet
             if self.can_start is not None and not self.can_start(job, dev):
                 continue
+            # A film was turned into channel numbers when it was submitted. If the rig has been rewired
+            # since, those numbers point somewhere else, so the run stops here rather than stimulating a
+            # place nobody chose. Nothing is recalculated quietly: the film is placed again by a person.
+            if job.get("film") and self._array_moved(job, dev):
+                self._finish(job["id"], "FAILED", "ARRAY_CHANGED",
+                             "ARRAY_CHANGED: this device's electrodes are not where they were when the film "
+                             "was placed; place the film again and submit")
+                continue
             lease = now + (job["estimate_s"] or 60) * self.s.lease_factor + 30
             self.db.update("jobs", "id", job["id"], state="ASSIGNED", assigned_at=now, lease_until=lease,
                            provenance=self.provenance(job, dev, cul, now))
@@ -785,6 +945,20 @@ class Jobs:
                 self._start_inproc(job, cul)
             elif not self._assign_agent(job, dev, cul, lease):
                 self.db.update("jobs", "id", job["id"], state="QUEUED", assigned_at=None, lease_until=None)
+
+    def _array_moved(self, job: dict, dev: dict) -> bool:
+        """Whether this device's electrodes have moved since a filmed run was submitted.
+
+        Only the positions count. A device that has stopped saying where its electrodes are has moved them
+        as far as a film is concerned, because there is nothing left to check the channel numbers against.
+        """
+        was = ((job.get("placement") or {}).get("array") or {}).get("electrodes")
+        now = (array_at(dev, self.sim) or {}).get("electrodes")
+        if not was or not now:
+            return True
+        def flat(sites):
+            return [(int(e["channel"]), round(float(e["x_um"]), 3), round(float(e["y_um"]), 3)) for e in sites]
+        return flat(was) != flat(now)
 
     def provenance(self, job: dict, dev: dict, cul: dict, now: float) -> dict:
         """What research analysis needs on every run, fixed at assignment."""
@@ -1122,13 +1296,17 @@ class Jobs:
             heat = (src or {}).get("per_channel_hz")
             heat_kind = "spikes_per_s"
         trials = [e["data"].get("spikes") for e in self.events(job_id) if e["kind"] == "trial"]
-        prev = self.db.one("SELECT id, summary, created_at FROM jobs WHERE template=? AND culture_id=? AND state='COMPLETED' "
-                           "AND created_at<? ORDER BY created_at DESC LIMIT 1", (job["template"], job["culture_id"], job["created_at"]))
+        # The film and where it sat come with the earlier run too: two runs of one film are compared hole by
+        # hole, and the electrodes a hole landed on can differ between them without either being wrong.
+        prev = self.db.one("SELECT id, summary, created_at, film, placement FROM jobs WHERE template=? AND culture_id=? "
+                           "AND state='COMPLETED' AND created_at<? ORDER BY created_at DESC LIMIT 1",
+                           (job["template"], job["culture_id"], job["created_at"]))
         prev_trials = [e["data"].get("spikes") for e in self.events(prev["id"]) if e["kind"] == "trial"] if prev else []
         audit_rows = self.db.all("SELECT seq, stage, decision, code, message, ts FROM audit WHERE job_id=? ORDER BY seq", (job_id,))
         return {"job": job, "summary": job["summary"], "manifest": job["manifest"], "baseline_pre": read("baseline_pre.json"),
                 "baseline_post": post, "heat": {"values": heat, "kind": heat_kind, "stim_channels": stim_channels},
-                "trials": trials, "previous": {"id": prev["id"], "summary": prev["summary"], "trials": prev_trials} if prev else None,
+                "trials": trials, "previous": {"id": prev["id"], "summary": prev["summary"], "trials": prev_trials,
+                                               "film": prev["film"], "placement": prev["placement"]} if prev else None,
                 "audit": audit_rows, "job_chain": self.verify_job_chain(job_id)}
 
     def verify_job_chain(self, job_id: str) -> dict | None:

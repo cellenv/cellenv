@@ -1,0 +1,876 @@
+{
+  "note": "Film placement cases, read by the Python tests and by the console's own tests, so that the two agree about which electrode a hole lands on. The arrays are written out here, from cellenv.layout, so both languages place the film on exactly the same geometry. Positions are micrometres; a case with `refused` is one that has to be refused, naming the holes.",
+  "arrays": {
+    "grid-8x8": {
+      "pitch_um": 200.0,
+      "electrodes": [
+        {
+          "channel": 0,
+          "x_um": 0.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 1,
+          "x_um": 200.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 2,
+          "x_um": 400.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 3,
+          "x_um": 600.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 4,
+          "x_um": 800.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 5,
+          "x_um": 1000.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 6,
+          "x_um": 1200.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 7,
+          "x_um": 1400.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 8,
+          "x_um": 0.0,
+          "y_um": 200.0
+        },
+        {
+          "channel": 9,
+          "x_um": 200.0,
+          "y_um": 200.0
+        },
+        {
+          "channel": 10,
+          "x_um": 400.0,
+          "y_um": 200.0
+        },
+        {
+          "channel": 11,
+          "x_um": 600.0,
+          "y_um": 200.0
+        },
+        {
+          "channel": 12,
+          "x_um": 800.0,
+          "y_um": 200.0
+        },
+        {
+          "channel": 13,
+          "x_um": 1000.0,
+          "y_um": 200.0
+        },
+        {
+          "channel": 14,
+          "x_um": 1200.0,
+          "y_um": 200.0
+        },
+        {
+          "channel": 15,
+          "x_um": 1400.0,
+          "y_um": 200.0
+        },
+        {
+          "channel": 16,
+          "x_um": 0.0,
+          "y_um": 400.0
+        },
+        {
+          "channel": 17,
+          "x_um": 200.0,
+          "y_um": 400.0
+        },
+        {
+          "channel": 18,
+          "x_um": 400.0,
+          "y_um": 400.0
+        },
+        {
+          "channel": 19,
+          "x_um": 600.0,
+          "y_um": 400.0
+        },
+        {
+          "channel": 20,
+          "x_um": 800.0,
+          "y_um": 400.0
+        },
+        {
+          "channel": 21,
+          "x_um": 1000.0,
+          "y_um": 400.0
+        },
+        {
+          "channel": 22,
+          "x_um": 1200.0,
+          "y_um": 400.0
+        },
+        {
+          "channel": 23,
+          "x_um": 1400.0,
+          "y_um": 400.0
+        },
+        {
+          "channel": 24,
+          "x_um": 0.0,
+          "y_um": 600.0
+        },
+        {
+          "channel": 25,
+          "x_um": 200.0,
+          "y_um": 600.0
+        },
+        {
+          "channel": 26,
+          "x_um": 400.0,
+          "y_um": 600.0
+        },
+        {
+          "channel": 27,
+          "x_um": 600.0,
+          "y_um": 600.0
+        },
+        {
+          "channel": 28,
+          "x_um": 800.0,
+          "y_um": 600.0
+        },
+        {
+          "channel": 29,
+          "x_um": 1000.0,
+          "y_um": 600.0
+        },
+        {
+          "channel": 30,
+          "x_um": 1200.0,
+          "y_um": 600.0
+        },
+        {
+          "channel": 31,
+          "x_um": 1400.0,
+          "y_um": 600.0
+        },
+        {
+          "channel": 32,
+          "x_um": 0.0,
+          "y_um": 800.0
+        },
+        {
+          "channel": 33,
+          "x_um": 200.0,
+          "y_um": 800.0
+        },
+        {
+          "channel": 34,
+          "x_um": 400.0,
+          "y_um": 800.0
+        },
+        {
+          "channel": 35,
+          "x_um": 600.0,
+          "y_um": 800.0
+        },
+        {
+          "channel": 36,
+          "x_um": 800.0,
+          "y_um": 800.0
+        },
+        {
+          "channel": 37,
+          "x_um": 1000.0,
+          "y_um": 800.0
+        },
+        {
+          "channel": 38,
+          "x_um": 1200.0,
+          "y_um": 800.0
+        },
+        {
+          "channel": 39,
+          "x_um": 1400.0,
+          "y_um": 800.0
+        },
+        {
+          "channel": 40,
+          "x_um": 0.0,
+          "y_um": 1000.0
+        },
+        {
+          "channel": 41,
+          "x_um": 200.0,
+          "y_um": 1000.0
+        },
+        {
+          "channel": 42,
+          "x_um": 400.0,
+          "y_um": 1000.0
+        },
+        {
+          "channel": 43,
+          "x_um": 600.0,
+          "y_um": 1000.0
+        },
+        {
+          "channel": 44,
+          "x_um": 800.0,
+          "y_um": 1000.0
+        },
+        {
+          "channel": 45,
+          "x_um": 1000.0,
+          "y_um": 1000.0
+        },
+        {
+          "channel": 46,
+          "x_um": 1200.0,
+          "y_um": 1000.0
+        },
+        {
+          "channel": 47,
+          "x_um": 1400.0,
+          "y_um": 1000.0
+        },
+        {
+          "channel": 48,
+          "x_um": 0.0,
+          "y_um": 1200.0
+        },
+        {
+          "channel": 49,
+          "x_um": 200.0,
+          "y_um": 1200.0
+        },
+        {
+          "channel": 50,
+          "x_um": 400.0,
+          "y_um": 1200.0
+        },
+        {
+          "channel": 51,
+          "x_um": 600.0,
+          "y_um": 1200.0
+        },
+        {
+          "channel": 52,
+          "x_um": 800.0,
+          "y_um": 1200.0
+        },
+        {
+          "channel": 53,
+          "x_um": 1000.0,
+          "y_um": 1200.0
+        },
+        {
+          "channel": 54,
+          "x_um": 1200.0,
+          "y_um": 1200.0
+        },
+        {
+          "channel": 55,
+          "x_um": 1400.0,
+          "y_um": 1200.0
+        },
+        {
+          "channel": 56,
+          "x_um": 0.0,
+          "y_um": 1400.0
+        },
+        {
+          "channel": 57,
+          "x_um": 200.0,
+          "y_um": 1400.0
+        },
+        {
+          "channel": 58,
+          "x_um": 400.0,
+          "y_um": 1400.0
+        },
+        {
+          "channel": 59,
+          "x_um": 600.0,
+          "y_um": 1400.0
+        },
+        {
+          "channel": 60,
+          "x_um": 800.0,
+          "y_um": 1400.0
+        },
+        {
+          "channel": 61,
+          "x_um": 1000.0,
+          "y_um": 1400.0
+        },
+        {
+          "channel": 62,
+          "x_um": 1200.0,
+          "y_um": 1400.0
+        },
+        {
+          "channel": 63,
+          "x_um": 1400.0,
+          "y_um": 1400.0
+        }
+      ]
+    },
+    "hex-61": {
+      "pitch_um": 100.0,
+      "electrodes": [
+        {
+          "channel": 0,
+          "x_um": 0.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 1,
+          "x_um": 100.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 2,
+          "x_um": 50.0,
+          "y_um": 86.60254
+        },
+        {
+          "channel": 3,
+          "x_um": -50.0,
+          "y_um": 86.60254
+        },
+        {
+          "channel": 4,
+          "x_um": -100.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 5,
+          "x_um": -50.0,
+          "y_um": -86.60254
+        },
+        {
+          "channel": 6,
+          "x_um": 50.0,
+          "y_um": -86.60254
+        },
+        {
+          "channel": 7,
+          "x_um": 200.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 8,
+          "x_um": 150.0,
+          "y_um": 86.60254
+        },
+        {
+          "channel": 9,
+          "x_um": 100.0,
+          "y_um": 173.205081
+        },
+        {
+          "channel": 10,
+          "x_um": 0.0,
+          "y_um": 173.205081
+        },
+        {
+          "channel": 11,
+          "x_um": -100.0,
+          "y_um": 173.205081
+        },
+        {
+          "channel": 12,
+          "x_um": -150.0,
+          "y_um": 86.60254
+        },
+        {
+          "channel": 13,
+          "x_um": -200.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 14,
+          "x_um": -150.0,
+          "y_um": -86.60254
+        },
+        {
+          "channel": 15,
+          "x_um": -100.0,
+          "y_um": -173.205081
+        },
+        {
+          "channel": 16,
+          "x_um": 0.0,
+          "y_um": -173.205081
+        },
+        {
+          "channel": 17,
+          "x_um": 100.0,
+          "y_um": -173.205081
+        },
+        {
+          "channel": 18,
+          "x_um": 150.0,
+          "y_um": -86.60254
+        },
+        {
+          "channel": 19,
+          "x_um": 300.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 20,
+          "x_um": 250.0,
+          "y_um": 86.60254
+        },
+        {
+          "channel": 21,
+          "x_um": 200.0,
+          "y_um": 173.205081
+        },
+        {
+          "channel": 22,
+          "x_um": 150.0,
+          "y_um": 259.807621
+        },
+        {
+          "channel": 23,
+          "x_um": 50.0,
+          "y_um": 259.807621
+        },
+        {
+          "channel": 24,
+          "x_um": -50.0,
+          "y_um": 259.807621
+        },
+        {
+          "channel": 25,
+          "x_um": -150.0,
+          "y_um": 259.807621
+        },
+        {
+          "channel": 26,
+          "x_um": -200.0,
+          "y_um": 173.205081
+        },
+        {
+          "channel": 27,
+          "x_um": -250.0,
+          "y_um": 86.60254
+        },
+        {
+          "channel": 28,
+          "x_um": -300.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 29,
+          "x_um": -250.0,
+          "y_um": -86.60254
+        },
+        {
+          "channel": 30,
+          "x_um": -200.0,
+          "y_um": -173.205081
+        },
+        {
+          "channel": 31,
+          "x_um": -150.0,
+          "y_um": -259.807621
+        },
+        {
+          "channel": 32,
+          "x_um": -50.0,
+          "y_um": -259.807621
+        },
+        {
+          "channel": 33,
+          "x_um": 50.0,
+          "y_um": -259.807621
+        },
+        {
+          "channel": 34,
+          "x_um": 150.0,
+          "y_um": -259.807621
+        },
+        {
+          "channel": 35,
+          "x_um": 200.0,
+          "y_um": -173.205081
+        },
+        {
+          "channel": 36,
+          "x_um": 250.0,
+          "y_um": -86.60254
+        },
+        {
+          "channel": 37,
+          "x_um": 400.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 38,
+          "x_um": 350.0,
+          "y_um": 86.60254
+        },
+        {
+          "channel": 39,
+          "x_um": 300.0,
+          "y_um": 173.205081
+        },
+        {
+          "channel": 40,
+          "x_um": 250.0,
+          "y_um": 259.807621
+        },
+        {
+          "channel": 41,
+          "x_um": 200.0,
+          "y_um": 346.410162
+        },
+        {
+          "channel": 42,
+          "x_um": 100.0,
+          "y_um": 346.410162
+        },
+        {
+          "channel": 43,
+          "x_um": 0.0,
+          "y_um": 346.410162
+        },
+        {
+          "channel": 44,
+          "x_um": -100.0,
+          "y_um": 346.410162
+        },
+        {
+          "channel": 45,
+          "x_um": -200.0,
+          "y_um": 346.410162
+        },
+        {
+          "channel": 46,
+          "x_um": -250.0,
+          "y_um": 259.807621
+        },
+        {
+          "channel": 47,
+          "x_um": -300.0,
+          "y_um": 173.205081
+        },
+        {
+          "channel": 48,
+          "x_um": -350.0,
+          "y_um": 86.60254
+        },
+        {
+          "channel": 49,
+          "x_um": -400.0,
+          "y_um": 0.0
+        },
+        {
+          "channel": 50,
+          "x_um": -350.0,
+          "y_um": -86.60254
+        },
+        {
+          "channel": 51,
+          "x_um": -300.0,
+          "y_um": -173.205081
+        },
+        {
+          "channel": 52,
+          "x_um": -250.0,
+          "y_um": -259.807621
+        },
+        {
+          "channel": 53,
+          "x_um": -200.0,
+          "y_um": -346.410162
+        },
+        {
+          "channel": 54,
+          "x_um": -100.0,
+          "y_um": -346.410162
+        },
+        {
+          "channel": 55,
+          "x_um": 0.0,
+          "y_um": -346.410162
+        },
+        {
+          "channel": 56,
+          "x_um": 100.0,
+          "y_um": -346.410162
+        },
+        {
+          "channel": 57,
+          "x_um": 200.0,
+          "y_um": -346.410162
+        },
+        {
+          "channel": 58,
+          "x_um": 250.0,
+          "y_um": -259.807621
+        },
+        {
+          "channel": 59,
+          "x_um": 300.0,
+          "y_um": -173.205081
+        },
+        {
+          "channel": 60,
+          "x_um": 350.0,
+          "y_um": -86.60254
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "a film laid on two sites of the grid",
+      "array": "grid-8x8",
+      "film": [
+        {
+          "id": "s1",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 0,
+          "y_um": 0
+        },
+        {
+          "id": "o1",
+          "param": "sense_channels",
+          "role": "observe",
+          "x_um": 200,
+          "y_um": 0
+        }
+      ],
+      "placement": {
+        "x_um": 400,
+        "y_um": 400,
+        "rotation_deg": 0
+      },
+      "sites": [
+        {
+          "id": "s1",
+          "channel": 18,
+          "error_um": 0
+        },
+        {
+          "id": "o1",
+          "channel": 19,
+          "error_um": 0
+        }
+      ]
+    },
+    {
+      "name": "40 um off centre is still that electrode",
+      "array": "grid-8x8",
+      "film": [
+        {
+          "id": "s1",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 0,
+          "y_um": 0
+        }
+      ],
+      "placement": {
+        "x_um": 440,
+        "y_um": 400,
+        "rotation_deg": 0
+      },
+      "sites": [
+        {
+          "id": "s1",
+          "channel": 18,
+          "error_um": 40
+        }
+      ]
+    },
+    {
+      "name": "a quarter turn goes from x towards y",
+      "array": "grid-8x8",
+      "film": [
+        {
+          "id": "s1",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 200,
+          "y_um": 0
+        }
+      ],
+      "placement": {
+        "x_um": 400,
+        "y_um": 400,
+        "rotation_deg": 90
+      },
+      "sites": [
+        {
+          "id": "s1",
+          "channel": 26,
+          "error_um": 0
+        }
+      ]
+    },
+    {
+      "name": "a hole moved on its own moves before the film turns",
+      "array": "grid-8x8",
+      "film": [
+        {
+          "id": "s1",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 0,
+          "y_um": 0
+        }
+      ],
+      "placement": {
+        "x_um": 400,
+        "y_um": 400,
+        "rotation_deg": 90,
+        "moved": {
+          "s1": {
+            "dx_um": 200,
+            "dy_um": 0
+          }
+        }
+      },
+      "sites": [
+        {
+          "id": "s1",
+          "channel": 26,
+          "error_um": 0
+        }
+      ]
+    },
+    {
+      "name": "halfway between two sites goes to the lower channel",
+      "array": "grid-8x8",
+      "film": [
+        {
+          "id": "s1",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 0,
+          "y_um": 0
+        }
+      ],
+      "placement": {
+        "x_um": 100,
+        "y_um": 0,
+        "rotation_deg": 0
+      },
+      "sites": [
+        {
+          "id": "s1",
+          "channel": 0,
+          "error_um": 100
+        }
+      ]
+    },
+    {
+      "name": "a turn whose arithmetic does not come out evenly still ties to the lower channel",
+      "array": "grid-8x8",
+      "film": [
+        {
+          "id": "s1",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 100,
+          "y_um": 0
+        }
+      ],
+      "placement": {
+        "x_um": 0,
+        "y_um": 0,
+        "rotation_deg": 37
+      },
+      "sites": [
+        {
+          "id": "s1",
+          "channel": 0,
+          "error_um": 100
+        }
+      ]
+    },
+    {
+      "name": "two holes on one electrode are refused",
+      "array": "grid-8x8",
+      "film": [
+        {
+          "id": "s1",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 0,
+          "y_um": 0
+        },
+        {
+          "id": "s2",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 20,
+          "y_um": 0
+        }
+      ],
+      "placement": {
+        "x_um": 400,
+        "y_um": 400,
+        "rotation_deg": 0
+      },
+      "refused": [
+        "s1",
+        "s2"
+      ]
+    },
+    {
+      "name": "the origin of a hexagonal array, and the site beside it",
+      "array": "hex-61",
+      "film": [
+        {
+          "id": "s1",
+          "param": "channels",
+          "role": "stim",
+          "x_um": 0,
+          "y_um": 0
+        },
+        {
+          "id": "o1",
+          "param": "sense_channels",
+          "role": "observe",
+          "x_um": 100,
+          "y_um": 0
+        }
+      ],
+      "placement": {
+        "x_um": 0,
+        "y_um": 0,
+        "rotation_deg": 0
+      },
+      "sites": [
+        {
+          "id": "s1",
+          "channel": 0,
+          "error_um": 0
+        },
+        {
+          "id": "o1",
+          "channel": 1,
+          "error_um": 0
+        }
+      ]
+    }
+  ]
+}

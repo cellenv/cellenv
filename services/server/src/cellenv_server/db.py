@@ -98,9 +98,18 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE devices ADD COLUMN declared TEXT;
     """,
+    # 9: the film a run was submitted with, and where it sat on the array it was worked out against
+    """
+    ALTER TABLE jobs ADD COLUMN film TEXT;
+    ALTER TABLE jobs ADD COLUMN placement TEXT;
+    """,
+    # 10: the film a study registered, in place of the channel numbers it used to fix
+    """
+    ALTER TABLE studies ADD COLUMN film TEXT;
+    """,
 ]
 
-JSON_COLUMNS = {"description", "provenance", "params", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "declared", "body", "data", "arms", "approval"}
+JSON_COLUMNS = {"description", "provenance", "params", "film", "placement", "policy", "progress", "summary", "manifest", "limits", "templates", "info", "declared", "body", "data", "arms", "approval"}
 
 
 class Database:

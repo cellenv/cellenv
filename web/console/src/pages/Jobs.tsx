@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { ago, dur } from '../app/format'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
+import { Spines } from '../components/plan/Spines'
 import { reason, STATE, t, templateName } from '../i18n'
 
 export function Jobs() {
@@ -12,7 +13,7 @@ export function Jobs() {
   const { data, error } = useApi(() => api.jobs({ state, template, limit: 200 }), [state, template], 3000)
   return (
     <>
-      <div className="head"><div><h1>{t('실행 기록', 'Runs')}</h1><p className="muted">{t('제출한 실험 목록입니다. 선택하면 진행 상황과 결과를 확인할 수 있습니다.', 'Every experiment submitted so far. Open one for its progress and results.')}</p></div></div>
+      <div className="head"><div><h1 className="in-bar">{t('실행 기록', 'Runs')}</h1><p className="muted">{t('제출한 실험 목록입니다. 선택하면 진행 상황과 결과를 확인할 수 있습니다.', 'Every experiment submitted so far. Open one for its progress and results.')}</p></div></div>
       {error && <div className="alert">{error}</div>}
       <section className="card stack">
         <div className="row">
@@ -21,6 +22,7 @@ export function Jobs() {
           </select>
           {template && <button className="btn sm ghost" onClick={() => setQ({ state })}>{t('템플릿', 'Template')}: {templateName(template)} ✕</button>}
         </div>
+        {!!data?.length && <Spines jobs={data.slice(0, 60)} quiet />}
         <div className="scroll"><table>
           <thead><tr><th>{t('실험', 'Experiment')}</th><th>{t('장비 · 배양체', 'Device · culture')}</th><th>{t('상태', 'State')}</th><th className="opt">{t('예상 소요 시간', 'Expected time')}</th><th>{t('제출', 'Submitted')}</th></tr></thead>
           <tbody>{data?.map((j) => (

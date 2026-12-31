@@ -23,7 +23,7 @@ export function Audit() {
   const range = `${total ? page * PAGE + 1 : 0}–${Math.min(total, (page + 1) * PAGE)}`
   return (
     <>
-      <div className="head"><div><h1>{t('감사 로그', 'Audit log')}</h1><p className="muted">{t('제출부터 결과까지의 모든 검사와 정책 변경을 순서대로 기록합니다. 각 기록은 해시로 연결되어 변조 여부를 확인할 수 있습니다. 내용은 영어 원문으로 표시됩니다.', 'Every check and policy change, from submission to result, in order. Entries are chained by hash, so a change in the middle shows.')}</p></div>
+      <div className="head"><div><h1 className="in-bar">{t('감사 로그', 'Audit log')}</h1><p className="muted">{t('제출부터 결과까지의 모든 검사와 정책 변경을 순서대로 기록합니다. 각 기록은 해시로 연결되어 변조 여부를 확인할 수 있습니다. 내용은 영어 원문으로 표시됩니다.', 'Every check and policy change, from submission to result, in order. Entries are chained by hash, so a change in the middle shows.')}</p></div>
         <button className="btn ghost" onClick={() => download('/api/v1/audit/export.csv', 'cellenv-audit.csv')}>{t('CSV 내보내기', 'Export CSV')}</button></div>
       <section className="card row between">
         <ChainStatus c={c} />

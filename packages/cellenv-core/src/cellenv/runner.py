@@ -209,7 +209,7 @@ class LocalRunner:
                 # nowhere as a file. Recording it makes the digest checkable from the package alone.
                 _write_json(out / "policy.json", guard.base_policy.to_dict())
                 # second safety check, at every stimulation
-                ctx = RunContext(device, cfg, guard, keep, should_stop, self.max_stop_s)
+                ctx = RunContext(device, cfg, guard, keep, should_stop, self.max_stop_s, windows=tpl.windows)
                 if cfg.record:
                     device.start_recording(str(out / "recording"))
                     recording = True

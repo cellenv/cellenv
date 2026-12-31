@@ -40,6 +40,11 @@ multi-electrode arrays (organoid intelligence, biocomputing, in-vitro electrophy
   [`cellenv-envelope/1`](spec/cellenv-envelope-1/SPEC.md) is specified, not just shipped, with a
   [conformance suite](packages/cellenv-envelope/src/cellenv_envelope/conformance) of 54 cases, so the same envelope can be written
   in another language and checked: `cellenv-envelope conformance`.
+- **Films, not channel numbers.** An experiment can say which electrodes it wants as a sheet of holes in
+  micrometres rather than as channel numbers. The holes are laid on the array of the device the run is
+  going to, each hole takes the electrode under it, and the distance is recorded. The same plan runs on an
+  array numbered or spaced differently, and a preregistered study can fix the geometry instead of the
+  numbering.
 - **Provenance.** Each run writes a result package with a manifest, the parameters, the policy that
   applied, a hash-chained audit log of every admitted and denied pulse, and the software it was carried out
   under. `cellenv env --against <run>` says what has moved since, package by package.
@@ -141,6 +146,13 @@ cellenv check stim_response -P 'channels=[27,28]' -P amplitude_ua=3    # every c
 cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
 ```
 
+**The console is laid out as a lab.** The front page is a floor plan: the library where studies and terms
+are registered, the prep room where a run is written, the safety gate it has to pass, the queue and the
+incubator where it runs, and the archive it ends in. A run moves through the same five rooms on the
+workbench, so what has happened and what is left are the same thing on both screens.
+
+![the Cellenv console floor plan: the five rooms as a strip along the top with nothing running on it, and below it the prep room with its templates, the safety gate with the limits in force, the incubator with the culture and its devices, and the archive as a bar per run](docs/assets/console-plan.png)
+
 **The workbench** is where an experiment is written, on top of the history of the culture it is for:
 
 - **Culture timeline.** One column per day, as tall as that day's charge limit. The blocks are runs; hatched blocks
@@ -149,11 +161,30 @@ cellenv submit stim_response -P 'channels=[27,28]' --device sim-01 --wait
   limits, the health score and today's remaining charge leave open. Drag the point; if it leaves the area, the
   console names the limit it crossed and the nearest point that is allowed. Grey dots are earlier runs.
 - **Safety panel.** The server's own answer: every check, the layer that set the limit, and a fix.
+- **While it runs.** Each window is reported as it happens -- the spikes on every channel and how long the
+  round trip took -- drawn against one clock, so a closed loop that is drifting is visible before it ends.
 
 ![the Cellenv workbench: nine days of a culture as columns with the runs in them and today's draft in orange, below it the allowed area of pulse width and amplitude with the point inside it, and the safety panel listing every check](docs/assets/console-workbench.png)
 
 <sub>Simulator data: real runs on the built-in simulator, made with the clock set back day by day
 (`scripts/docs/demo_lab.py`). No living culture was involved.</sub>
+
+**A film** is how an experiment says which electrodes it wants without naming channel numbers. It is a sheet
+of holes in micrometres -- what each one fills, whether it stimulates or listens, where it sits -- laid on
+the array of the device the run is going to. The electrode under each hole is the channel, and the distance
+between them is recorded. The same film runs on a device whose array is numbered differently, or spaced
+differently, and it is the same experiment. A study registers a film instead of channel numbers, and a run
+under it decides only where the film sits; moving or turning the whole film is not a deviation, moving one
+hole is.
+
+![the film board: an 8x8 array with four holes laid on it, two stimulating and two listening, the scale bar reading 250 µm at a 200 µm pitch, the controls that move and turn the film, and a table of the electrode each hole landed on with its distance](docs/assets/console-film.png)
+
+**What a run did** is read in the same terms it was written in. A filmed run says which electrode each hole
+sat on and how far off it was, beside the electrode the same hole sat on in the run before it: two runs of
+one film land on different channels when the array is another one or the film was laid elsewhere, and both
+are right. The combination is stated, and the holes that moved are named.
+
+![the film record of a result: four holes with what they fill, what they are for, the channel this run and the channel last run, the combination they make, and a note naming the holes that sat on another electrode](docs/assets/console-film-result.png)
 
 **Share or export** is how a run leaves the lab. It is told in sentences, and every number in them opens to the audit
 entries it was counted from. Before the download, a check says which files and numbers hold up and what nobody has
@@ -163,9 +194,10 @@ stated yet, such as a licence. A run that does not match its own records is not 
 ![the share page: the run in sentences with its numbers highlighted, the charge opened to the value stated, the value counted again and the audit entries behind it, and below it the checklist before export](docs/assets/console-share.png)
 
 **Devices** is where a lab says what it has. A device is declared before it is run on: the array it is wired as, how
-many channels, and the calls its adapter offers. What the device itself reports is shown beside the fields and never
-written into them, because a declaration filled in from the device would only compare the device with itself. Each
-real device also carries the validation that stands for it, or says plainly that experiments on it are refused.
+many channels, where its electrodes sit, and the calls its adapter offers. What the device itself reports is shown
+beside the fields and never written into them, because a declaration filled in from the device would only compare
+the device with itself. Each real device also carries the validation that stands for it, or says plainly that
+experiments on it are refused.
 
 ![the devices page: the simulator with the validation that stands for it -- pass, how long ago, the round trip -- and a rig declared as mea-60 with 60 channels whose runs are refused because no validation stands](docs/assets/console-devices.png)
 
@@ -173,9 +205,9 @@ real device also carries the validation that stands for it, or says plainly that
 the six items what was measured and whether a failure refuses a run. Checking a device is itself an experiment on a
 culture, so it is planned, limited and recorded like one.
 
-![a validation record: pass, and the six items with what each measured -- the declared spec, film placement (not run), three limits refused as asked, the round trip, the evoked response with its interval, and the activity before and after -- and which of them refuse a run](docs/assets/console-validation.png)
+![a validation record: pass, and the six items with what each measured -- the declared spec, film placement, three limits refused as asked, the round trip, the evoked response with its interval, and the activity before and after -- and which of them refuse a run](docs/assets/console-validation.png)
 
-The console is in English and Korean (switch at the bottom of the sidebar, or add `?lang=ko`).
+The console is in English and Korean (switch at the top right, or add `?lang=ko`).
 
 Containers, configuration, backups, upgrades and security: [docs/ops/operations.md](docs/ops/operations.md)
 (Korean for now).

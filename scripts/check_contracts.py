@@ -51,6 +51,7 @@ PUBLIC_MODULES = (
     "cellenv.template",
     "cellenv.device",
     "cellenv.layout",
+    "cellenv.film",
     "cellenv.runner",
     "cellenv.client",
     "cellenv.backends",

@@ -4,9 +4,12 @@ import { api, streamEvents } from '../api/client'
 import type { Job, JobEvent } from '../api/types'
 import { useApi } from '../api/useApi'
 import { dur, num, PARAM_UNIT, short, time } from '../app/format'
+import { windowsOf } from '../app/windows'
 import { Bars } from '../components/charts/Series'
 import { DescriptionText } from '../components/experiment/CultureDescription'
 import { Denied } from '../components/experiment/Denied'
+import { Stages, stageOf } from '../components/experiment/Stages'
+import { Windows } from '../components/experiment/Windows'
 import { SimulatedTag, StatusBadge } from '../components/experiment/StatusBadge'
 import { CHOICE, PARAM, reason, STATE, t, templateName } from '../i18n'
 
@@ -83,6 +86,7 @@ export function JobDetail() {
   if (!job) return <div className="muted">{t('불러오는 중…', 'Loading…')}</div>
   const steps = stepState(job)
   const lastTrial = [...events].reverse().find((e) => e.kind === 'trial')
+  const windows = windowsOf(events)
   const counts = (lastTrial?.data.counts as number[] | undefined) ?? null
   const stim = ((job.params.channels ?? job.params.input_channels) as number[] | undefined) ?? []
   const pct = job.progress ? (100 * job.progress.done) / Math.max(job.progress.total, 1) : job.state === 'COMPLETED' ? 100 : 0
@@ -98,6 +102,12 @@ export function JobDetail() {
   return (
     <>
       <div className="crumb"><Link to="/jobs">{t('실행 기록', 'Runs')}</Link> / {job.id}</div>
+      <Stages at={stageOf(job)} done={!live && !job.manifest}
+              next={job.state === 'QUEUED' ? { text: offline ? t('장비가 연결되면 시작합니다.', 'It starts once the device is connected.') : t('차례가 되면 시작합니다. 할 일은 없습니다.', 'It starts when its turn comes. Nothing to do.') }
+                : live ? { text: t('실행 중입니다. 중단은 언제든 누를 수 있습니다.', 'Running. Stop is always available.') }
+                : job.manifest ? { text: t('결과를 확인하세요.', 'Read the results.'), to: `/jobs/${job.id}/results`, label: t('결과 보기', 'Results') }
+                : job.state === 'REJECTED' ? { text: t('거부된 이유를 고쳐 다시 제출하세요.', 'Fix what it was refused for and submit again.'), to: `/compose?from=${job.id}`, label: t('같은 설정으로 새 실험', 'Reuse these settings') }
+                : { text: t('이 실행은 결과 없이 끝났습니다.', 'This run ended without a result.'), to: `/compose?from=${job.id}`, label: t('같은 설정으로 새 실험', 'Reuse these settings') }} />
       <div className="head">
         <div>
           <h1 className="row">{templateName(job.template)} <StatusBadge s={job.state} /> <SimulatedTag on={job.simulated} /></h1>
@@ -126,12 +136,16 @@ export function JobDetail() {
               <span className="small muted">{job.progress && `${num(job.progress.done)}/${num(job.progress.total)} · `}{t('예상 소요 시간', 'expected time')} {dur(job.estimate_s)}</span></div>
             <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
             {job.state === 'QUEUED' && job.queue && <div className="small muted">{t(`대기 순서 ${job.queue.position}번`, `Position ${job.queue.position} in the queue`)}{job.queue.score != null && job.queue.position > 1 ? ` (${t(`배양체 점수 ${job.queue.score.toFixed(2)}`, `culture score ${job.queue.score.toFixed(2)}`)})` : ''} · {offline ? t(`${job.device_name} 장비 연결 대기 중. 연결되면 시작합니다`, `${job.device_name} is not connected. The run starts once it is`) : job.queue.held ? t('템플릿 보류 중. 운영자가 해제하면 시작합니다', 'The template is on hold. The run starts once an operator releases it') : job.queue.wait_s ? t(`약 ${dur(job.queue.wait_s)} 후 시작`, `starts in about ${dur(job.queue.wait_s)}`) : t('곧 시작', 'starts soon')}{job.queue.culture_rest_s ? ` (${t(`배양체 휴식이 ${dur(job.queue.culture_rest_s)} 남음`, `culture rests ${dur(job.queue.culture_rest_s)} more`)})` : ''}</div>}
+            {windows.length > 0 && (
+              <><div className="small muted">{t('창마다 전극이 본 스파이크, 창별 합계, 장비의 왕복 시간', 'What each electrode saw per window, the window totals, and the device round trip')}</div>
+                <Windows windows={windows} stim={stim} limit_ms={(job.params.decide_every_ms as number | null) ?? null} /></>
+            )}
             {counts ? (<><div className="small muted">{t('마지막 반복의 채널별 스파이크 수 (주황: 자극 채널)', 'Spikes per channel in the last trial (orange: stimulated)')}</div><Bars values={counts} highlight={stim} /></>)
               : <div className="small muted">{job.state === 'RUNNING' ? t('첫 반복 결과를 기다리는 중입니다.', 'Waiting for the first trial.') : live ? t('실행이 시작되면 채널별 스파이크 수가 표시됩니다.', 'Spikes per channel appear here once the run starts.') : t('채널별로 표시할 기록이 없습니다.', 'There are no records per channel.')}</div>}
           </section>
           <section className="card">
             <h2>{t('처리 이력', 'History')}</h2>
-            <table><tbody>{[...events].reverse().filter((e) => e.kind !== 'progress' && (e.kind !== 'trial' || e === lastTrial)).slice(0, 60).map((e) => (
+            <table><tbody>{[...events].reverse().filter((e) => e.kind !== 'progress' && e.kind !== 'window' && (e.kind !== 'trial' || e === lastTrial)).slice(0, 60).map((e) => (
               <tr key={e.seq}><td className="small muted nowrap" style={{ width: 150 }}>{time(e.ts)}</td>
                 <td className="small">{EVENT[e.kind]?.(e.data) ?? `${e.kind} ${JSON.stringify(e.data)}`}</td></tr>))}</tbody></table>
           </section>

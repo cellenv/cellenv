@@ -67,6 +67,82 @@ device that agrees with its declaration is not thereby safe to run on.
 An adapter written before specs existed answers nothing, and the check says so rather than inventing a
 layout ([writing-backends.md](writing-backends.md), [cli.md](cli.md)).
 
+### A study, registered with a film
+
+A study fixes a protocol, and until now that included the channel numbers, which are a fact about one rig.
+A study may now register a film instead: the holes, what each is for and where each sits. The same
+registration then runs on a device whose array is numbered differently, which is the whole point of a film.
+
+Moving or turning the whole film is not a deviation. The numbers come out different and the experiment is
+the same: the holes sit where they sat relative to each other. Moving one hole away from the rest is a
+deviation, because that is a different experiment, and it is refused with `STUDY_MISMATCH` -- as is
+submitting another film, or submitting any film under a study that registered numbers.
+
+## Every window, as it happens
+
+A run records in windows, and each one is reported as it is taken: the spikes each electrode saw, how long
+the device took to answer beyond the recording itself, and whether a pulse was delivered since the window
+before. Three pictures are drawn from the same events against the same clock, because a reader comparing a
+slow answer with a quiet electrode across three pictures with three scales is comparing three guesses at
+one run.
+
+The round trip is what the call cost beyond the recording: a device asked for a tenth of a second that
+answers in a tenth of a second is not slow, and one that answers in half a second is. A device that
+answers with no wait reports zero, which is the truth about it and is said in words rather than drawn as an
+empty picture.
+
+A template says whether its observations are windows of a culture's activity (`windows` on `Template`). A
+validation's round-trip item takes hundreds of one-millisecond observations, which are a measurement and
+not a recording, so it reports its own summary and leaves the stream alone.
+
+## A film, in place of channel numbers
+
+A study that names channel 27 names a place on one array and nowhere in particular on another. A **film** names
+the holes instead: for each one, where it sits in micrometres, which template parameter it fills, and whether it
+stimulates or only listens. A **placement** says where the film was laid -- a position, an angle, and any hole
+moved on its own -- and the server works out which electrode each hole sits on from the device's own
+coordinates, writing the matched channel and the distance for every hole.
+
+The calculation lives in `cellenv.film`, in one place, because the console draws the film and the server decides
+with it. A hole goes to the nearest electrode, and where two are equally near, to the lower channel. Two holes on
+one electrode is a refusal (`PLACEMENT_INVALID`), naming the holes, rather than a quiet move to the next
+electrode along; so is a film whose holes the template has no parameter for, or more holes than that parameter
+accepts, or a submission that carries a film and channel numbers both. A client sends the sites it drew, the
+server works them out again, and a disagreement is refused: the picture somebody approved and the run that
+reaches the culture have to be the same experiment.
+
+How far a hole may sit from its electrode is the lab's to set (`CELLENV_FILM_ERROR_UM`, 75 µm by default), and
+every filmed submission is held to it: a validation measured the film it was run with, which says nothing about
+the next one. Two electrodes within a thousandth of a micrometre of equally distant are a tie, so that a turn
+whose arithmetic does not come out evenly is not rounded one way by the console and the other by the server; the
+cases both read are in `tests/fixtures/film-cases.json`.
+
+The holes decide the order the channels are passed in, because for a template that reads its inputs in order a
+different order is a different experiment. The film, the placement and the array it was worked out against are
+written with the run. If the rig is rewired while the run waits, the channel numbers point somewhere else, so the
+run fails at assignment with `ARRAY_CHANGED` and nothing is delivered: the film is placed again by a person
+rather than recalculated quietly. A device that does not say where its electrodes are takes no film, and a run
+submitted with channel numbers is taken exactly as it was in 1.0.
+
+A hole says what it is for, and a template says what each of its channel parameters is for -- a check
+stimulates one electrode, an activity clamp stimulates some channels and listens on others -- so a hole
+meant for listening dropped into the stimulated parameter is refused rather than quietly stimulating
+where the plan said to listen. `Template.info()` lists those parameters as `channel_params`, each with
+its role and how many channels it takes, and a parameter that takes a single channel is filled by a film
+of one hole.
+
+The console draws the film over the array and measures it as it is moved, which is the same calculation
+the server will do when it is submitted -- `cellenv.film` and the console's `film.ts` are mirrors of each
+other, and a shared fixture holds both to the same answers. Nothing is snapped: a hole that clashes or
+that sits beyond the limit is said, and moving the film onto the electrodes it is nearest is a button a
+person presses.
+
+Where the film sat is the server's own answer, never the submission's. A validation's second item is
+nothing but those distances held against a limit, so a run that stated its own `placement` would be
+grading itself; a stated one is refused, and a filmed run is given the one the server worked out from
+the device's own coordinates. A preflight answers it too, so a screen can show the matched electrodes
+and the distances before anything is submitted.
+
 ## Policy, guard and envelope
 
 A policy (`cellenv-envelope/1`) is a set of limits: amplitude, width and its step, channels per pulse,

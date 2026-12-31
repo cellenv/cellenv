@@ -3,7 +3,7 @@ export const CHECK_LABEL: Record<string, string> = {
   HEALTH: '배양체 건강', CHANNELS: '채널', AMPLITUDE: '진폭', WIDTH: '펄스 폭', RATE: '자극 빈도',
   RUN_BUDGET: '실행당 전하', CULTURE_BUDGET: '배양체 일일 전하', CULTURE_UNAVAILABLE: '배양체', CULTURE_DEGRADED: '배양체 건강', TEMPLATE_HELD: '활동 급감 보류', SPEC_INVALID: '입력값',
   REAL_ACCESS: '실제 장비 접근', QUOTA_EXCEEDED: '월 사용 한도',
-  VALIDATION_REQUIRED: '장비 검증', LOOP_TOO_SLOW: '왕복 시간',
+  VALIDATION_REQUIRED: '장비 검증', LOOP_TOO_SLOW: '왕복 시간', PLACEMENT_INVALID: '필름 위치', PLACEMENT_REQUIRED: '필름 위치', ARRAY_CHANGED: '배열 변경',
 }
 
 export const REASON: Record<string, { text: string; fix: string; wide?: boolean }> = {
@@ -44,6 +44,9 @@ export const REASON: Record<string, { text: string; fix: string; wide?: boolean 
   DECLARATION_REQUIRED: { text: '이 장비에는 등록된 명세가 없어서, 검증해도 비교할 것이 없습니다.', fix: '장비 화면에서 배열·채널 수·호출을 등록한 뒤 검증을 실행하세요.' },
   VALIDATION_REQUIRED: { text: '이 장비에는 지금 쓸 수 있는 검증 기록이 없거나, 기록이 왕복 시간을 재지 않았습니다.', fix: '작업대에서 장비 검증 템플릿을 한 번 실행한 뒤 다시 제출하세요.' },
   LOOP_TOO_SLOW: { text: '이 장비의 왕복 시간이 이 실행의 판단 간격보다 깁니다.', fix: '관찰 시간을 늘리거나 더 빠른 장비에서 실행하세요. 다시 검증해도 빨라지지는 않습니다.', wide: true },
+  PLACEMENT_INVALID: { text: '필름을 이 장비에 놓을 수 없습니다.', fix: '표시된 구멍을 옮기거나 필름을 다시 맞춘 뒤 제출하세요.', wide: true },
+  PLACEMENT_REQUIRED: { text: '이 연구는 필름을 등록했으므로, 실행에는 필름을 놓은 자리가 필요합니다.', fix: '배열 위에 필름을 놓은 뒤 다시 제출하세요.', wide: true },
+  ARRAY_CHANGED: { text: '대기하는 동안 장비의 전극 배열이 바뀌어 실행하지 않았습니다.', fix: '필름을 다시 맞춘 뒤 제출하세요.', wide: true },
   REPLAY_DEVICE: { text: '기록을 되돌리는 장비는 연구의 군에 넣을 수 없습니다.', fix: '재생은 독립 실행으로 수행하고, 군은 실제 장비나 시뮬레이터로 채우세요.' },
   BUSY: { text: '장비가 다른 실행을 하고 있어 대기열로 돌아갔습니다.', fix: '기다리면 차례가 됩니다. 급하면 다른 장비를 선택하세요.' },
   NOT_FOUND: { text: '요청한 것을 찾을 수 없습니다.', fix: '목록에서 다시 선택하세요. 사이에 지워졌을 수 있습니다.', wide: true },
