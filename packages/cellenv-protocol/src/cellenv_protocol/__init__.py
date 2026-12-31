@@ -1,5 +1,5 @@
 """cellenv-protocol: the Cellenv agent protocol v1 and the device agent runtime."""
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 from .messages import (
     LEGACY_PROTOCOLS,
