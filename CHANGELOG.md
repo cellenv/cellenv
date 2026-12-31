@@ -4,6 +4,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All packages s
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-31
+
+### What 1.1.0 adds
+
+- **An experiment can name its electrodes by where they are.** A film -- holes at positions in micrometres
+  -- is laid on the array of the device a run is going to, and the same plan then runs on an array numbered
+  or spaced differently. A preregistered study can fix the geometry of an experiment rather than the
+  numbering of one rig.
+- **The console is laid out as a lab**, and an array is drawn where its electrodes are rather than as eight
+  sites to a row, which [1.0.0](#100---2026-12-30) listed as a known limit.
+- The frozen surface of the 1.x line is unchanged: 9 schemas, 18 modules, 131 recorded names, 8 reason
+  codes. A template, an adapter or a policy written against 1.0.0 keeps working, and everything here is an
+  optional field or a new screen.
+
+### Upgrading from 1.0.0
+
+- **Back up the server's data folder first.** The database moves to schema 10 when the server starts
+  (schema 9 records the film a run was submitted with and where each hole sat, schema 10 the film a study
+  registered in place of channel numbers). A folder 1.1.0 has started once cannot be opened by a 1.0.0
+  server again, which refuses a schema newer than its own, so the backup is what makes going back possible.
+- **Nothing else is required.** A device agent that says nothing about its geometry is listed by channel
+  number as before, a run submitted with channel numbers is unaffected, and a study registered with channel
+  numbers keeps running.
+
 ### Devices
 
 - **A film in place of channel numbers.** A run can be submitted with a film -- holes at positions in

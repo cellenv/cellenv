@@ -12,7 +12,7 @@ pipeline, from that tag?".
 ## The release files
 
 ```bash
-gh release download v1.0.0 --repo cellenv/cellenv
+gh release download v1.1.0 --repo cellenv/cellenv
 ```
 
 | File | What it is |
@@ -25,9 +25,9 @@ gh release download v1.0.0 --repo cellenv/cellenv
 
 ```bash
 uvx sigstore verify identity \
-  --cert-identity "https://github.com/cellenv/cellenv/.github/workflows/release.yml@refs/tags/v1.0.0" \
+  --cert-identity "https://github.com/cellenv/cellenv/.github/workflows/release.yml@refs/tags/v1.1.0" \
   --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
-  cellenv-1.0.0-py3-none-any.whl
+  cellenv-1.1.0-py3-none-any.whl
 ```
 
 The tag in `--cert-identity` is the release you are checking; a signature made for a different tag does not
@@ -41,7 +41,7 @@ Publishing, and `pip` checks them when it is told to:
 
 ```bash
 pip install --require-hashes -r requirements.txt   # with hashes you pinned yourself
-pip download cellenv==1.0.0 --no-deps              # then verify the files as above
+pip download cellenv==1.1.0 --no-deps              # then verify the files as above
 ```
 
 A hash you pinned is the stronger check of the two in day-to-day use, because it is yours. The signature
@@ -50,7 +50,7 @@ answers a different question: who built it.
 ## Reading the SBOM
 
 ```bash
-python3 -c "import json;d=json.load(open('cellenv-1.0.0-sbom.cdx.json'));print(len(d['components']))"
+python3 -c "import json;d=json.load(open('cellenv-1.1.0-sbom.cdx.json'));print(len(d['components']))"
 uvx cyclonedx-py --help   # the same tool that generated it
 ```
 
@@ -62,8 +62,8 @@ are per build.
 ## The container image
 
 ```bash
-docker pull ghcr.io/cellenv/cellenv-server:1.0.0
-docker inspect ghcr.io/cellenv/cellenv-server:1.0.0 --format '{{json .Config.Labels}}'
+docker pull ghcr.io/cellenv/cellenv-server:1.1.0
+docker inspect ghcr.io/cellenv/cellenv-server:1.1.0 --format '{{json .Config.Labels}}'
 ```
 
 The labels carry the source repository, licence and version. The image is not signed yet; it is built in
