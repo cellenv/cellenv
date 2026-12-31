@@ -66,4 +66,9 @@ its template's safety envelope.
 
 ## License
 
-CC-BY-4.0. Code that produced it: Apache-2.0. Cite the repository ([CITATION.cff](https://github.com/cellenv/cellenv/blob/main/CITATION.cff)).
+CC-BY-4.0. Code that produced it: Apache-2.0 ([NOTICE](https://github.com/cellenv/cellenv/blob/main/NOTICE)). Cite the repository ([CITATION.cff](https://github.com/cellenv/cellenv/blob/main/CITATION.cff)).
+
+To credit the data, copy this line, and add what you changed if you changed anything:
+
+> Data: [cellenv/sim-runs](https://huggingface.co/datasets/cellenv/sim-runs) by the Cellenv project,
+> [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Simulated data.

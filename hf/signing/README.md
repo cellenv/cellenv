@@ -57,4 +57,6 @@ download of this repository, `node verify.mjs` runs every case. The Python runne
 Passing means that signatures are computed and checked as specified. It says nothing about whether an order is safe
 for a culture: that is the [safety envelope](https://huggingface.co/datasets/cellenv/envelope-conformance). Cellenv is a
 research project validated on its simulator only, and is not for clinical use:
-[DISCLAIMER.md](https://github.com/cellenv/cellenv/blob/main/DISCLAIMER.md). Apache-2.0.
+[DISCLAIMER.md](https://github.com/cellenv/cellenv/blob/main/DISCLAIMER.md).
+
+Apache-2.0: [LICENSE](https://huggingface.co/datasets/cellenv/gateway-signing-conformance/blob/main/LICENSE), [NOTICE](https://huggingface.co/datasets/cellenv/gateway-signing-conformance/blob/main/NOTICE).

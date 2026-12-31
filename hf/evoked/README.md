@@ -69,4 +69,9 @@ next. Every run has spike noise of its own and went through the runner and the `
 
 ## License
 
-CC-BY-4.0. Code that produced it: Apache-2.0. Cite the repository ([CITATION.cff](https://github.com/cellenv/cellenv/blob/main/CITATION.cff)).
+CC-BY-4.0. Code that produced it: Apache-2.0 ([NOTICE](https://github.com/cellenv/cellenv/blob/main/NOTICE)). Cite the repository ([CITATION.cff](https://github.com/cellenv/cellenv/blob/main/CITATION.cff)).
+
+To credit the data, copy this line, and add what you changed if you changed anything:
+
+> Data: [cellenv/sim-evoked](https://huggingface.co/datasets/cellenv/sim-evoked) by the Cellenv project,
+> [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Simulated data.

@@ -73,4 +73,6 @@ responses overlap, makes up for that by underestimating elsewhere, and leaves ro
 
 `hf/model/train.py` in the [Cellenv repository](https://github.com/cellenv/cellenv) with Cellenv {{VERSION}}: Poisson
 maximum likelihood with non-negative weights, the kernel's size chosen on the validation cultures. `metrics.json` holds
-the numbers above and the SHA-256 of the data files it was trained on. Apache-2.0.
+the numbers above and the SHA-256 of the data files it was trained on.
+
+Apache-2.0: [LICENSE](https://huggingface.co/cellenv/sim-evoked-baseline/blob/main/LICENSE), [NOTICE](https://huggingface.co/cellenv/sim-evoked-baseline/blob/main/NOTICE).
