@@ -134,7 +134,7 @@ jobs:
       # Keyless signatures: the bundle records which repository, workflow and tag produced each file, so a
       # download can be traced to this pipeline rather than to a key somebody holds. Verification:
       # docs/release/verifying.md. PyPI adds its own PEP 740 attestations when the pypi job publishes.
-      - uses: sigstore/gh-action-sigstore-python@v3.0.0
+      - uses: sigstore/gh-action-sigstore-python@v3.5.0
         with:
           inputs: dist/*.whl dist/*.tar.gz dist/*-sbom.cdx.json
       - uses: softprops/action-gh-release@v3
